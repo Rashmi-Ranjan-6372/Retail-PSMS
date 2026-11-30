@@ -1,0 +1,5324 @@
+
+============================================================
+FILE: accounts/models.py
+============================================================
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+from django.conf import settings
+from django.utils import timezone
+from branches.models import Branch
+import uuid
+class Retailer(models.Model):
+    name = models.CharField(max_length=255)
+    owner_name = models.CharField(max_length=255)
+    mobile = models.CharField(max_length=15)
+    email = models.EmailField(unique=True)
+    address = models.TextField(null=True, blank=True)
+    gst_number = models.CharField(max_length=50, null=True, blank=True)
+    license_number = models.CharField(max_length=100, null=True, blank=True)
+    logo = models.ImageField(upload_to="retailer_logos/", null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    is_deleted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_retailers"
+    )
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["name"]),
+            models.Index(fields=["mobile"]),
+        ]
+
+class RetailerBranchAutoFillMixin(models.Model):
+    retailer = models.ForeignKey(Retailer,on_delete=models.CASCADE, null=True,blank=True, related_name="%(class)s_set")
+    branch = models.ForeignKey(Branch,on_delete=models.SET_NULL, null=True,blank=True, related_name="%(class)s_set")
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+
+        if hasattr(self, "_current_user"):
+
+            if not self.retailer:
+                self.retailer = self._current_user.retailer
+
+            if not self.branch:
+                self.branch = self._current_user.branch
+
+        super().save(*args, **kwargs)
+
+class PasswordSetupToken(models.Model):
+    PURPOSE_CHOICES = (
+        ("initial_setup", "Initial Setup"),
+        ("password_reset", "Password Reset"),
+    )
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="password_setup_tokens")
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+    otp = models.CharField(max_length=6, null=True, blank=True)
+    otp_expires_at = models.DateTimeField(null=True, blank=True)
+    is_otp_verified = models.BooleanField(default=False)
+    purpose = models.CharField(max_length=20, choices=PURPOSE_CHOICES, default="initial_setup")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def is_valid(self):
+        return (
+            not self.is_used
+            and self.expires_at > timezone.now()
+        )
+
+    def is_otp_valid(self):
+        return (
+            self.is_valid()
+            and self.is_otp_verified
+            and self.otp_expires_at
+            and self.otp_expires_at > timezone.now()
+        )
+
+    def __str__(self):
+        return f"{self.user.username} - {self.token}"
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["token"]),
+            models.Index(fields=["is_used"]),
+            models.Index(fields=["expires_at"]),
+            models.Index(fields=["user", "is_used"]),
+        ]
+
+
+class User(AbstractUser):
+    ROLE_CHOICES = (
+        ("platform_owner", "Platform Owner"),
+        ("superadmin", "Super Admin"),
+        ("admin", "Admin"),
+        ("pharmacist", "Pharmacist"),
+        ("store_manager", "Store Manager"),
+        ("cashier", "Cashier"),
+        ("staff", "Staff"),
+    )
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="staff")
+    phone = models.CharField(max_length=15, blank=True, null=True)
+    address = models.TextField(blank=True, null=True)
+    profile_picture = models.ImageField(upload_to="profiles/", blank=True, null=True)
+    employee_id = models.CharField(max_length=50,unique=True,null=True,blank=True)
+    joining_date = models.DateField(null=True, blank=True)
+    date_of_birth = models.DateField(null=True, blank=True)
+    license_number = models.CharField(max_length=100,blank=True,null=True)
+    license_expiry = models.DateField(null=True,blank=True)
+    retailer = models.ForeignKey(Retailer,on_delete=models.CASCADE,null=True,blank=True,related_name="users")
+    branch = models.ForeignKey(Branch,on_delete=models.SET_NULL,null=True,blank=True,related_name="users")
+    password_changed_at = models.DateTimeField(null=True,blank=True)
+    last_login_ip = models.GenericIPAddressField(null=True,blank=True)
+    failed_login_attempts = models.PositiveIntegerField(default=0)
+    account_locked_until = models.DateTimeField(null=True,blank=True)
+    is_two_factor_enabled = models.BooleanField(default=False)
+    otp_secret = models.CharField(max_length=255,blank=True,null=True)
+    is_deleted = models.BooleanField(default=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="created_users")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.is_superuser:
+            self.role = "platform_owner"
+
+        password_changed = False
+
+        if self.pk:
+            old_user = User.objects.filter(pk=self.pk).only("password").first()
+
+            if old_user and old_user.password != self.password:
+                self.password_changed_at = timezone.now()
+                password_changed = True
+
+        update_fields = kwargs.get("update_fields")
+
+        if password_changed and update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"password_changed_at"}
+
+        super().save(*args, **kwargs)
+
+    def is_account_locked(self):
+        return (
+            self.account_locked_until
+            and self.account_locked_until > timezone.now()
+        )
+
+    @property
+    def is_platform_owner(self):
+        return (
+            self.is_active
+            and self.role == "platform_owner"
+        )
+
+    @property
+    def is_super_admin_user(self):
+        return (
+            self.is_active
+            and self.role == "superadmin"
+        )
+
+    @property
+    def is_admin_user(self):
+        return (
+            self.is_active
+            and self.role == "admin"
+        )
+
+    @property
+    def is_store_manager_user(self):
+        return (
+            self.is_active
+            and self.role == "store_manager"
+        )
+
+    @property
+    def is_pharmacist_user(self):
+        return (
+            self.is_active
+            and self.role == "pharmacist"
+        )
+
+    @property
+    def is_cashier_user(self):
+        return (
+            self.is_active
+            and self.role == "cashier"
+        )
+
+    @property
+    def is_staff_member(self):
+        return (
+            self.is_active
+            and self.role == "staff"
+        )
+
+    def __str__(self):
+        return f"{self.username} ({self.get_role_display()})"
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(fields=["username"]),
+            models.Index(fields=["email"]),
+            models.Index(fields=["role"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["is_active"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "role"]),
+            models.Index(fields=["retailer", "is_active"]),
+        ]
+
+        permissions = [
+            ("can_manage_inventory", "Can manage inventory"),
+            ("can_manage_sales", "Can manage sales"),
+            ("can_manage_purchases", "Can manage purchases"),
+            ("can_view_reports", "Can view reports"),
+        ]
+
+class EmailOTP(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="otps")
+    otp = models.CharField(max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_verified = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.user.username} - {self.otp}"
+    
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["otp"]),
+            models.Index(fields=["is_verified"]),
+            models.Index(fields=["expires_at"]),
+
+            models.Index(
+                fields=["user", "otp", "is_verified"]
+            ),
+        ]
+    
+class LoginLog(RetailerBranchAutoFillMixin):
+    STATUS_CHOICES = (
+        ("success", "Success"),
+        ("failed", "Failed"),
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
+
+    login_time = models.DateTimeField(auto_now_add=True)
+    logout_time = models.DateTimeField(null=True, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.TextField(null=True, blank=True)
+
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default="success"
+    )
+
+    def __str__(self):
+        return f"{self.user} - {self.status} - {self.login_time}"
+
+    class Meta:
+        ordering = ["-login_time"]
+
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["login_time"]),
+        ]
+
+
+class UserSession(RetailerBranchAutoFillMixin):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sessions"
+    )
+
+    device_id = models.CharField(max_length=255)
+    refresh_token = models.TextField()
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.TextField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_activity = models.DateTimeField(auto_now=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    def revoke(self):
+        self.is_active = False
+        self.revoked_at = timezone.now()
+        self.save(update_fields=["is_active", "revoked_at"])
+
+    def __str__(self):
+        return f"{self.user} - {self.device_id} - Active: {self.is_active}"
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["is_active"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["refresh_token"]),
+        ]
+
+class AuditLog(RetailerBranchAutoFillMixin):
+    ACTION_CHOICES = (
+        ("create", "Create"),
+        ("update", "Update"),
+        ("delete", "Delete"),
+        ("login", "Login"),
+        ("logout", "Logout"),
+        ("view", "View"),
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    model_name = models.CharField(max_length=255)
+    object_id = models.CharField(max_length=50)
+    description = models.TextField(blank=True, null=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+
+        if self.user:
+
+            if not self.retailer:
+                self.retailer = self.user.retailer
+
+            if not self.branch:
+                self.branch = self.user.branch
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.user} - {self.action} - {self.model_name}"
+
+    class Meta:
+        ordering = ["-timestamp"]
+
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["action"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["timestamp"]),
+        ]
+============================================================
+FILE: backups/models.py
+============================================================
+
+from django.db import models
+from django.conf import settings
+
+from accounts.models import Retailer
+
+
+class BackupLog(models.Model):
+
+    class BackupType(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        AUTOMATIC = "automatic", "Automatic"
+
+    class BackupScope(models.TextChoices):
+        DATABASE = "database", "Database"
+        MEDIA = "media", "Media"
+        FULL = "full", "Full"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        IN_PROGRESS = "in_progress", "In Progress"
+        SUCCESS = "success", "Success"
+        FAILED = "failed", "Failed"
+        RESTORED = "restored", "Restored"
+
+    retailer = models.ForeignKey(Retailer,on_delete=models.CASCADE,null=True,blank=True,related_name="backups")
+    backup_type = models.CharField(max_length=20,choices=BackupType.choices)
+    backup_scope = models.CharField(max_length=20,choices=BackupScope.choices,default=BackupScope.DATABASE)
+    status = models.CharField(max_length=20,choices=Status.choices,default=Status.PENDING)
+    file_name = models.CharField(max_length=255)
+    file_path = models.TextField(null=True,blank=True)
+    file_size = models.BigIntegerField(default=0,help_text="Size in bytes")
+    checksum = models.CharField(max_length=255,null=True,blank=True)
+    download_count = models.PositiveIntegerField(default=0)
+    notes = models.TextField(null=True,blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="created_backups")
+    restored_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="restored_backups")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    restored_at = models.DateTimeField(null=True,blank=True)
+
+    def __str__(self):
+        return f"{self.file_name} - {self.backup_type}"
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(
+                fields=["retailer", "created_at"],
+                name="backup_retailer_created_idx"
+            ),
+            models.Index(
+                fields=["backup_type"],
+                name="backup_type_idx"
+            ),
+            models.Index(
+                fields=["backup_scope"],
+                name="backup_scope_idx"
+            ),
+            models.Index(
+                fields=["status"],
+                name="backup_status_idx"
+            ),
+        ]
+
+
+class BackupSchedule(models.Model):
+
+    class Frequency(models.TextChoices):
+        DAILY = "daily", "Daily"
+        WEEKLY = "weekly", "Weekly"
+        MONTHLY = "monthly", "Monthly"
+
+    class BackupScope(models.TextChoices):
+        DATABASE = "database", "Database"
+        MEDIA = "media", "Media"
+        FULL = "full", "Full"
+
+    frequency = models.CharField(max_length=20,choices=Frequency.choices)
+    backup_scope = models.CharField(max_length=20,choices=BackupScope.choices,default=BackupScope.FULL,)
+    backup_time = models.TimeField()
+    is_active = models.BooleanField(default=True)
+    last_run_at = models.DateTimeField(null=True,blank=True,)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="updated_backup_schedules",)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.pk is None and BackupSchedule.objects.exists():
+            raise ValueError("Only one global backup schedule is allowed.")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Global Backup - {self.frequency}"
+
+    class Meta:
+        ordering = ["-created_at"]
+
+============================================================
+FILE: branches/models.py
+============================================================
+from django.db import models
+from django.utils import timezone
+from django.conf import settings
+from django.db import models, transaction
+
+class Branch(models.Model):
+    retailer = models.ForeignKey("accounts.Retailer", on_delete=models.CASCADE, related_name="branches")
+    name = models.CharField(max_length=255)
+    code = models.CharField(max_length=20)
+    address = models.TextField()
+    phone = models.CharField(max_length=15)
+    email = models.EmailField(blank=True, null=True)
+    license_number = models.CharField(max_length=100, blank=True, null=True)
+    gst_number = models.CharField(max_length=50, blank=True, null=True)
+    logo = models.ImageField(upload_to='branch_logos/', blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_branches")
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="deleted_branches")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def generate_branch_code(self):
+        last_branch = (
+            Branch.objects
+            .filter(retailer=self.retailer)
+            .order_by("-id")
+            .first()
+        )
+
+        next_number = 1
+
+        if last_branch and last_branch.code:
+            try:
+                next_number = int(last_branch.code.split("-")[-1]) + 1
+            except (ValueError, IndexError):
+                next_number = last_branch.pk + 1
+
+        return f"BRN-{next_number:04d}"
+
+    def save(self, *args, **kwargs):
+
+        if not self.code and self.retailer_id:
+
+            with transaction.atomic():
+
+                from accounts.models import Retailer
+
+                Retailer.objects.select_for_update().get(
+                    id=self.retailer_id
+                )
+
+                last_branch = (
+                    Branch.objects
+                    .filter(retailer_id=self.retailer_id)
+                    .order_by("-id")
+                    .first()
+                )
+
+                next_number = 1
+
+                if last_branch and last_branch.code:
+                    try:
+                        next_number = int(
+                            last_branch.code.split("-")[-1]
+                        ) + 1
+                    except (ValueError, IndexError):
+                        next_number = last_branch.pk + 1
+
+                self.code = f"BRN-{next_number:04d}"
+
+                super().save(*args, **kwargs)
+
+            return
+
+        super().save(*args, **kwargs)
+
+    # Soft Delete
+    def soft_delete(self, user):
+
+        if self.deleted_at is not None:
+            return
+
+        self.is_active = False
+        self.deleted_at = timezone.now()
+        self.deleted_by = user
+
+        self.save(
+            update_fields=[
+                "is_active",
+                "deleted_at",
+                "deleted_by",
+                "updated_at"
+            ]
+        )
+
+    # Restore
+    def restore(self):
+
+        if self.is_active and self.deleted_at is None:
+            return
+
+        self.is_active = True
+        self.deleted_at = None
+        self.deleted_by = None
+
+        self.save(
+            update_fields=[
+                "is_active",
+                "deleted_at",
+                "deleted_by",
+                "updated_at"
+            ]
+        )
+
+    # Permanent Delete
+    def hard_delete(self):
+        return super().delete()
+
+    class Meta:
+
+        verbose_name = "Branch"
+        verbose_name_plural = "Branches"
+
+        ordering = ["name"]
+
+        indexes = [
+            models.Index(
+                fields=["name"],
+                name="branch_name_idx"
+            ),
+            models.Index(
+                fields=["code"],
+                name="branch_code_idx"
+            ),
+            models.Index(
+                fields=["is_active"],
+                name="branch_active_idx"
+            ),
+            models.Index(
+                fields=["retailer", "is_active"],
+                name="branch_retailer_active_idx"
+            ),
+        ]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["retailer", "name"],
+                condition=models.Q(
+                    is_active=True,
+                    deleted_at__isnull=True
+                ),
+                name="unique_active_branch_name_per_retailer"
+            ),
+            models.UniqueConstraint(
+                fields=["retailer", "code"],
+                name="unique_active_branch_code_per_retailer"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+============================================================
+FILE: email_config/models.py
+============================================================
+
+from django.db import models
+from django.core.exceptions import ValidationError
+
+
+class BaseEmailConfiguration(models.Model):
+
+    smtp_host = models.CharField(max_length=255)
+    smtp_port = models.PositiveIntegerField(default=587)
+    email_host_user = models.EmailField()
+    encrypted_email_host_password = models.TextField()
+    from_email = models.EmailField()
+    use_tls = models.BooleanField(default=True)
+    use_ssl = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=False)
+    is_verified = models.BooleanField(default=False)
+    last_tested_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+    def clean(self):
+        if self.use_tls and self.use_ssl:
+            raise ValidationError(
+                "TLS and SSL cannot both be enabled."
+            )
+
+        if not 1 <= self.smtp_port <= 65535:
+            raise ValidationError(
+                "SMTP port must be between 1 and 65535."
+            )
+
+    def __str__(self):
+        return self.email_host_user
+
+
+class PlatformEmailConfiguration(BaseEmailConfiguration):
+
+    class Meta:
+        verbose_name = "Platform Email Configuration"
+        verbose_name_plural = "Platform Email Configuration"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class RetailerEmailConfiguration(BaseEmailConfiguration):
+
+    retailer = models.OneToOneField("accounts.Retailer",on_delete=models.CASCADE,related_name="email_configuration")
+
+    class Meta:
+        ordering = ["retailer__name"]
+
+    def __str__(self):
+        return f"{self.retailer.name} - {self.email_host_user}"
+
+============================================================
+FILE: expenses/models.py
+============================================================
+
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import Q, Sum
+from django.utils import timezone
+
+
+# =====================================================
+# EXPENSE CATEGORY
+# =====================================================
+
+class ExpenseCategory(models.Model):
+
+    SCOPE_CHOICES = (("platform", "Platform"), ("retailer", "Retailer"))
+
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    retailer = models.ForeignKey("accounts.Retailer", on_delete=models.CASCADE, related_name="expense_categories", null=True, blank=True)
+    name = models.CharField(max_length=100)
+    description = models.TextField(blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_expense_categories")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["retailer", "name"], condition=Q(scope="retailer"), name="unique_retailer_expense_category"),
+            models.UniqueConstraint(fields=["name"], condition=Q(scope="platform"), name="unique_platform_expense_category"),
+            models.CheckConstraint(condition=Q(scope="platform", retailer__isnull=True) | Q(scope="retailer", retailer__isnull=False), name="expense_category_scope_valid"),
+            models.CheckConstraint(condition=Q(scope__in=["platform", "retailer"]), name="expense_category_scope_choice_valid"),
+        ]
+        indexes = [
+            models.Index(fields=["scope", "is_active"], name="expense_cat_scope_active_idx"),
+            models.Index(fields=["retailer", "is_active"], name="exp_cat_ret_active_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.scope not in dict(self.SCOPE_CHOICES):
+            errors["scope"] = "Invalid expense category scope."
+
+        if self.scope == "platform" and self.retailer_id:
+            errors["retailer"] = "Platform categories cannot belong to a retailer."
+
+        if self.scope == "retailer" and not self.retailer_id:
+            errors["retailer"] = "Retailer categories must belong to a retailer."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.name} ({self.scope})"
+
+
+# =====================================================
+# EXPENSE VENDOR
+# =====================================================
+
+class ExpenseVendor(models.Model):
+
+    SCOPE_CHOICES = (("platform", "Platform"), ("retailer", "Retailer"))
+
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    retailer = models.ForeignKey("accounts.Retailer", on_delete=models.CASCADE, related_name="expense_vendors", null=True, blank=True)
+    name = models.CharField(max_length=200)
+    contact_person = models.CharField(max_length=150, blank=True, null=True)
+    phone = models.CharField(max_length=20, blank=True, null=True)
+    email = models.EmailField(blank=True, null=True)
+    address = models.TextField(blank=True, null=True)
+    gstin = models.CharField(max_length=20, blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_expense_vendors")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["retailer", "name"], condition=Q(scope="retailer"), name="unique_retailer_expense_vendor"),
+            models.UniqueConstraint(fields=["name"], condition=Q(scope="platform"), name="unique_platform_expense_vendor"),
+            models.CheckConstraint(condition=Q(scope="platform", retailer__isnull=True) | Q(scope="retailer", retailer__isnull=False), name="expense_vendor_scope_valid"),
+            models.CheckConstraint(condition=Q(scope__in=["platform", "retailer"]), name="expense_vendor_scope_choice_valid"),
+        ]
+        indexes = [
+            models.Index(fields=["scope", "is_active"], name="expense_vendor_scope_idx"),
+            models.Index(fields=["retailer", "is_active"], name="expense_vendor_retailer_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.scope not in dict(self.SCOPE_CHOICES):
+            errors["scope"] = "Invalid vendor scope."
+
+        if self.scope == "platform" and self.retailer_id:
+            errors["retailer"] = "Platform vendors cannot belong to a retailer."
+
+        if self.scope == "retailer" and not self.retailer_id:
+            errors["retailer"] = "Retailer is required for retailer vendors."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return self.name
+
+
+# =====================================================
+# EXPENSE
+# =====================================================
+
+class Expense(models.Model):
+
+    SCOPE_CHOICES = (("platform", "Platform"), ("retailer", "Retailer"))
+
+    STATUS_CHOICES = (
+        ("draft", "Draft"),
+        ("pending_approval", "Pending Approval"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("partially_paid", "Partially Paid"),
+        ("paid", "Paid"),
+        ("cancelled", "Cancelled"),
+    )
+
+    PAYMENT_METHOD_CHOICES = (
+        ("cash", "Cash"),
+        ("upi", "UPI"),
+        ("card", "Card"),
+        ("bank_transfer", "Bank Transfer"),
+        ("cheque", "Cheque"),
+        ("other", "Other"),
+    )
+
+    REIMBURSEMENT_STATUS_CHOICES = (
+        ("not_applicable", "Not Applicable"),
+        ("pending", "Pending"),
+        ("partially_reimbursed", "Partially Reimbursed"),
+        ("reimbursed", "Reimbursed"),
+    )
+
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    retailer = models.ForeignKey("accounts.Retailer", on_delete=models.PROTECT, related_name="expenses", null=True, blank=True)
+    branch = models.ForeignKey("branches.Branch", on_delete=models.PROTECT, related_name="expenses", null=True, blank=True)
+    category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name="expenses")
+    vendor = models.ForeignKey(ExpenseVendor, on_delete=models.PROTECT, related_name="expenses", null=True, blank=True)
+    expense_number = models.CharField(max_length=50)
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True, null=True)
+    expense_date = models.DateField(default=timezone.localdate)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    gst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
+    tds_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    payment_method = models.CharField(max_length=30, choices=PAYMENT_METHOD_CHOICES, default="cash")
+    payment_reference = models.CharField(max_length=150, blank=True, null=True)
+    vendor_name = models.CharField(max_length=200, blank=True, null=True)
+    invoice_number = models.CharField(max_length=100, blank=True, null=True)
+    is_reimbursement = models.BooleanField(default=False)
+    reimbursement_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="expense_reimbursements")
+    reimbursement_status = models.CharField(max_length=30, choices=REIMBURSEMENT_STATUS_CHOICES, default="not_applicable")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    notes = models.TextField(blank=True, null=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_expenses")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="approved_expenses")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="rejected_expenses")
+    rejected_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True, null=True)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="cancelled_expenses")
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-expense_date", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["expense_number"], condition=Q(scope="platform"), name="unique_platform_expense_number"),
+            models.UniqueConstraint(fields=["retailer", "expense_number"], condition=Q(scope="retailer"), name="unique_retailer_expense_number"),
+            models.CheckConstraint(condition=Q(scope__in=["platform", "retailer"]), name="expense_scope_choice_valid"),
+            models.CheckConstraint(condition=Q(status__in=["draft", "pending_approval", "approved", "rejected", "partially_paid", "paid", "cancelled"]), name="expense_status_choice_valid"),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="expense_amount_positive"),
+            models.CheckConstraint(condition=Q(tax_amount__gte=0), name="expense_tax_non_negative"),
+            models.CheckConstraint(condition=Q(gst_rate__gte=0), name="expense_gst_rate_non_negative"),
+            models.CheckConstraint(condition=Q(tds_amount__gte=0), name="expense_tds_non_negative"),
+            models.CheckConstraint(condition=Q(scope="platform", retailer__isnull=True, branch__isnull=True) | Q(scope="retailer", retailer__isnull=False), name="expense_scope_valid"),
+            models.CheckConstraint(condition=Q(is_reimbursement=False, reimbursement_to__isnull=True) | Q(is_reimbursement=True, reimbursement_to__isnull=False), name="expense_reimbursement_valid"),
+        ]
+        indexes = [
+            models.Index(fields=["scope", "expense_date"], name="expense_scope_date_idx"),
+            models.Index(fields=["retailer", "expense_date"], name="expense_retailer_date_idx"),
+            models.Index(fields=["branch", "expense_date"], name="expense_branch_date_idx"),
+            models.Index(fields=["scope", "status"], name="expense_scope_status_idx"),
+            models.Index(fields=["category", "expense_date"], name="expense_category_date_idx"),
+            models.Index(fields=["vendor", "expense_date"], name="expense_vendor_date_idx"),
+        ]
+
+    @property
+    def total_amount(self):
+        return self.amount + self.tax_amount
+
+    @property
+    def net_payable_amount(self):
+        return self.total_amount - self.tds_amount
+
+    @property
+    def paid_amount(self):
+        return self.payments.filter(status="completed").aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+
+    @property
+    def remaining_amount(self):
+        return max(self.net_payable_amount - self.paid_amount, Decimal("0.00"))
+
+    def clean(self):
+        errors = {}
+
+        if self.scope not in dict(self.SCOPE_CHOICES):
+            errors["scope"] = "Invalid expense scope."
+
+        if self.status not in dict(self.STATUS_CHOICES):
+            errors["status"] = "Invalid expense status."
+
+        if self.scope == "platform":
+            if self.retailer_id or self.branch_id:
+                errors["scope"] = "Platform expenses cannot belong to a retailer or branch."
+
+        elif self.scope == "retailer":
+            if not self.retailer_id:
+                errors["retailer"] = "Retailer is required for retailer expenses."
+            if self.branch_id and self.retailer_id and self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = "Branch must belong to the selected retailer."
+
+        if self.category_id:
+            if self.scope and self.category.scope != self.scope:
+                errors["category"] = "Category scope must match expense scope."
+            elif self.scope == "retailer" and self.category.retailer_id != self.retailer_id:
+                errors["category"] = "Category must belong to the selected retailer."
+
+        if self.vendor_id:
+            if self.vendor.scope != self.scope:
+                errors["vendor"] = "Vendor scope must match expense scope."
+            elif self.scope == "retailer" and self.vendor.retailer_id != self.retailer_id:
+                errors["vendor"] = "Vendor must belong to the selected retailer."
+
+        if self.amount is not None and self.amount <= 0:
+            errors["amount"] = "Amount must be greater than zero."
+
+        if self.tax_amount is not None and self.tax_amount < 0:
+            errors["tax_amount"] = "Tax amount cannot be negative."
+
+        if self.gst_rate is not None and self.gst_rate < 0:
+            errors["gst_rate"] = "GST rate cannot be negative."
+
+        if self.tds_amount is not None and self.tds_amount < 0:
+            errors["tds_amount"] = "TDS amount cannot be negative."
+
+        if self.tds_amount is not None and self.tds_amount > self.total_amount:
+            errors["tds_amount"] = "TDS cannot exceed the total expense amount."
+
+        if self.is_reimbursement and not self.reimbursement_to_id:
+            errors["reimbursement_to"] = "Select the employee to reimburse."
+
+        if not self.is_reimbursement and self.reimbursement_to_id:
+            errors["reimbursement_to"] = "Reimbursement recipient is only allowed for reimbursement expenses."
+
+        if self.status == "cancelled" and not self.cancellation_reason:
+            errors["cancellation_reason"] = "Cancellation reason is required."
+
+        if self.status == "rejected" and not self.rejection_reason:
+            errors["rejection_reason"] = "Rejection reason is required."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.expense_number} - {self.title}"
+
+
+# =====================================================
+# EXPENSE ATTACHMENT
+# =====================================================
+
+class ExpenseAttachment(models.Model):
+
+    expense = models.ForeignKey(Expense, on_delete=models.PROTECT, related_name="attachments")
+    file = models.FileField(upload_to="expenses/attachments/%Y/%m/")
+    file_name = models.CharField(max_length=255, blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="uploaded_expense_attachments")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+        indexes = [
+            models.Index(fields=["expense", "uploaded_at"], name="expense_attach_date_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if not self.expense_id:
+            errors["expense"] = "An expense is required for this attachment."
+
+        if self.file and self.file.size > 10 * 1024 * 1024:
+            errors["file"] = "Attachment size cannot exceed 10 MB."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return self.file_name or (self.file.name if self.file else "Expense Attachment")
+
+
+# =====================================================
+# EXPENSE APPROVAL HISTORY
+# =====================================================
+
+class ExpenseApproval(models.Model):
+
+    ACTION_CHOICES = (("approved", "Approved"), ("rejected", "Rejected"))
+
+    expense = models.ForeignKey(Expense, on_delete=models.PROTECT, related_name="approval_history")
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    acted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="expense_approval_actions")
+    comments = models.TextField(blank=True, null=True)
+    acted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-acted_at"]
+        indexes = [
+            models.Index(fields=["expense", "acted_at"], name="expense_approval_date_idx"),
+            models.Index(fields=["action", "acted_at"], name="expense_approval_action_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.expense.expense_number} - {self.action}"
+
+
+# =====================================================
+# EXPENSE PAYMENT
+# =====================================================
+
+class ExpensePayment(models.Model):
+
+    STATUS_CHOICES = (("completed", "Completed"), ("reversed", "Reversed"))
+
+    expense = models.ForeignKey(Expense, on_delete=models.PROTECT, related_name="payments")
+    payment_number = models.CharField(max_length=50, unique=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    payment_date = models.DateField(default=timezone.localdate)
+    payment_method = models.CharField(max_length=30, choices=Expense.PAYMENT_METHOD_CHOICES)
+    payment_reference = models.CharField(max_length=150, blank=True, null=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="completed")
+    paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="expense_payments_made")
+    notes = models.TextField(blank=True, null=True)
+    reversed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reversed_expense_payments")
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversal_reason = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-payment_date", "-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="expense_payment_amount_positive"),
+            models.CheckConstraint(condition=Q(status__in=["completed", "reversed"]), name="expense_payment_status_valid"),
+        ]
+        indexes = [
+            models.Index(fields=["expense", "payment_date"], name="expense_payment_date_idx"),
+            models.Index(fields=["status", "payment_date"], name="expense_payment_status_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.amount is not None and self.amount <= 0:
+            errors["amount"] = "Payment amount must be greater than zero."
+
+        if self.status == "reversed" and not self.reversal_reason:
+            errors["reversal_reason"] = "A reversal reason is required."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.payment_number} - {self.amount}"
+
+
+# =====================================================
+# EXPENSE AUDIT HISTORY
+# =====================================================
+
+class ExpenseAuditLog(models.Model):
+
+    ACTION_CHOICES = (
+        ("created", "Created"),
+        ("updated", "Updated"),
+        ("submitted", "Submitted for Approval"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("payment_added", "Payment Added"),
+        ("payment_reversed", "Payment Reversed"),
+        ("cancelled", "Cancelled"),
+        ("attachment_added", "Attachment Added"),
+        ("attachment_removed", "Attachment Removed"),
+        ("reimbursement_updated", "Reimbursement Updated"),
+    )
+
+    expense = models.ForeignKey(Expense, on_delete=models.PROTECT, related_name="audit_logs")
+    action = models.CharField(max_length=30, choices=ACTION_CHOICES)
+    performed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="expense_audit_actions")
+    description = models.TextField(blank=True, null=True)
+    old_values = models.JSONField(default=dict, blank=True)
+    new_values = models.JSONField(default=dict, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["expense", "created_at"], name="expense_audit_date_idx"),
+            models.Index(fields=["action", "created_at"], name="expense_audit_action_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.expense.expense_number} - {self.action}"
+
+
+# =====================================================
+# RECURRING EXPENSE
+# =====================================================
+
+class RecurringExpense(models.Model):
+
+    SCOPE_CHOICES = (("platform", "Platform"), ("retailer", "Retailer"))
+    FREQUENCY_CHOICES = (("weekly", "Weekly"), ("monthly", "Monthly"), ("quarterly", "Quarterly"), ("yearly", "Yearly"))
+
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    retailer = models.ForeignKey("accounts.Retailer", on_delete=models.CASCADE, related_name="recurring_expenses", null=True, blank=True)
+    branch = models.ForeignKey("branches.Branch", on_delete=models.PROTECT, related_name="recurring_expenses", null=True, blank=True)
+    category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name="recurring_expenses")
+    vendor = models.ForeignKey(ExpenseVendor, on_delete=models.PROTECT, related_name="recurring_expenses", null=True, blank=True)
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True, null=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    frequency = models.CharField(max_length=20, choices=FREQUENCY_CHOICES)
+    start_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    next_run_date = models.DateField()
+    last_generated_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_recurring_expenses")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["next_run_date"]
+        constraints = [
+            models.CheckConstraint(condition=Q(scope="platform", retailer__isnull=True, branch__isnull=True) | Q(scope="retailer", retailer__isnull=False), name="recurring_expense_scope_valid"),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="recurring_expense_amount_positive"),
+            models.CheckConstraint(condition=Q(tax_amount__gte=0), name="recurring_expense_tax_valid"),
+            models.CheckConstraint(condition=Q(frequency__in=["weekly", "monthly", "quarterly", "yearly"]), name="recurring_expense_frequency_valid"),
+        ]
+        indexes = [
+            models.Index(fields=["scope", "next_run_date"], name="recurring_expense_run_idx"),
+            models.Index(fields=["retailer", "is_active"], name="recurring_expense_retailer_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.scope == "platform" and (self.retailer_id or self.branch_id):
+            errors["scope"] = "Platform recurring expenses cannot belong to a retailer or branch."
+
+        if self.scope == "retailer":
+            if not self.retailer_id:
+                errors["retailer"] = "Retailer is required."
+            if self.branch_id and self.retailer_id and self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = "Branch must belong to the selected retailer."
+
+        if self.category_id and self.scope:
+            if self.category.scope != self.scope:
+                errors["category"] = "Category scope must match recurring expense scope."
+            elif self.scope == "retailer" and self.category.retailer_id != self.retailer_id:
+                errors["category"] = "Category must belong to the selected retailer."
+
+        if self.vendor_id:
+            if self.vendor.scope != self.scope:
+                errors["vendor"] = "Vendor scope must match recurring expense scope."
+            elif self.scope == "retailer" and self.vendor.retailer_id != self.retailer_id:
+                errors["vendor"] = "Vendor must belong to the selected retailer."
+
+        if self.end_date and self.end_date < self.start_date:
+            errors["end_date"] = "End date cannot be earlier than start date."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return self.title
+
+
+# =====================================================
+# EXPENSE BUDGET
+# =====================================================
+
+class ExpenseBudget(models.Model):
+
+    SCOPE_CHOICES = (("platform", "Platform"), ("retailer", "Retailer"))
+    PERIOD_CHOICES = (("monthly", "Monthly"), ("yearly", "Yearly"))
+
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    retailer = models.ForeignKey("accounts.Retailer", on_delete=models.CASCADE, related_name="expense_budgets", null=True, blank=True)
+    branch = models.ForeignKey("branches.Branch", on_delete=models.PROTECT, related_name="expense_budgets", null=True, blank=True)
+    category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name="budgets", null=True, blank=True)
+    period = models.CharField(max_length=20, choices=PERIOD_CHOICES)
+    year = models.PositiveSmallIntegerField()
+    month = models.PositiveSmallIntegerField(null=True, blank=True)
+    budget_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    alert_threshold = models.PositiveSmallIntegerField(default=80)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="created_expense_budgets")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-year", "-month"]
+        constraints = [
+            models.CheckConstraint(condition=Q(scope="platform", retailer__isnull=True, branch__isnull=True) | Q(scope="retailer", retailer__isnull=False), name="expense_budget_scope_valid"),
+            models.CheckConstraint(condition=Q(budget_amount__gt=0), name="expense_budget_amount_positive"),
+            models.CheckConstraint(condition=Q(alert_threshold__gte=1, alert_threshold__lte=100), name="expense_budget_alert_valid"),
+            models.CheckConstraint(condition=Q(period="monthly", month__gte=1, month__lte=12) | Q(period="yearly", month__isnull=True), name="expense_budget_period_valid"),
+        ]
+        indexes = [
+            models.Index(fields=["scope", "year", "month"], name="expense_budget_period_idx"),
+            models.Index(fields=["retailer", "branch", "year"], name="expense_budget_owner_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.scope == "platform" and (self.retailer_id or self.branch_id):
+            errors["scope"] = "Platform budgets cannot belong to a retailer or branch."
+
+        if self.scope == "retailer":
+            if not self.retailer_id:
+                errors["retailer"] = "Retailer is required."
+            if self.branch_id and self.retailer_id and self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = "Branch must belong to the selected retailer."
+
+        if self.category_id:
+            if self.category.scope != self.scope:
+                errors["category"] = "Category scope must match budget scope."
+            elif self.scope == "retailer" and self.category.retailer_id != self.retailer_id:
+                errors["category"] = "Category must belong to the selected retailer."
+
+        if self.period == "monthly" and (not self.month or self.month < 1 or self.month > 12):
+            errors["month"] = "A valid month is required for monthly budgets."
+
+        if self.period == "yearly" and self.month is not None:
+            errors["month"] = "Yearly budgets must not have a month."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.scope} budget - {self.year}"
+
+
+# =====================================================
+# EXPENSE PAYMENT REIMBURSEMENT HISTORY
+# =====================================================
+
+class ExpenseReimbursement(models.Model):
+
+    STATUS_CHOICES = (("pending", "Pending"), ("paid", "Paid"), ("cancelled", "Cancelled"))
+
+    expense = models.ForeignKey(Expense, on_delete=models.PROTECT, related_name="reimbursements")
+    employee = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="received_expense_reimbursements")
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="processed_expense_reimbursements")
+    paid_at = models.DateTimeField(null=True, blank=True)
+    payment_reference = models.CharField(max_length=150, blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="expense_reimbursement_amount_positive"),
+            models.CheckConstraint(condition=Q(status__in=["pending", "paid", "cancelled"]), name="expense_reimbursement_status_valid"),
+        ]
+        indexes = [
+            models.Index(fields=["expense", "status"], name="expense_reimburse_status_idx"),
+            models.Index(fields=["employee", "created_at"], name="expense_reimburse_employee_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.amount is not None and self.amount <= 0:
+            errors["amount"] = "Reimbursement amount must be greater than zero."
+
+        if self.expense_id and not self.expense.is_reimbursement:
+            errors["expense"] = "Reimbursement records can only be created for reimbursement expenses."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return f"{self.expense.expense_number} - {self.amount}"
+
+============================================================
+FILE: inventory/models/constants.py
+============================================================
+# =========================
+# TRANSACTION TYPES
+# =========================
+
+TRANSACTION_TYPE = (
+    ("OPENING", "Opening Stock"),
+    ("PURCHASE", "Purchase Entry"),
+    ("PURCHASE_RETURN", "Purchase Return"),
+    ("SALE", "Sales Billing"),
+    ("SALES_RETURN", "Sales Return"),
+    ("ADJUSTMENT_PLUS", "Stock Adjustment +"),
+    ("ADJUSTMENT_MINUS", "Stock Adjustment -"),
+    ("EXPIRY", "Expiry Damage"),
+    ("DAMAGE", "Damage Stock"),
+    ("TRANSFER_IN", "Stock Transfer In"),
+    ("TRANSFER_OUT", "Stock Transfer Out"),
+)
+
+
+# =========================
+# SALE TYPE
+# =========================
+
+SALE_TYPE = (
+    ("STRIP", "Strip Sale"),
+    ("LOOSE", "Loose Sale"),
+)
+
+# =========================
+# DISCOUNT TYPE
+# =========================
+
+DISCOUNT_TYPE = (
+    ("FLAT", "Flat Amount"),
+    ("PERCENTAGE", "Percentage"),
+)
+
+# =========================
+# SALE STATUS
+# =========================
+
+SALE_STATUS = (
+    ("DRAFT", "Draft"),
+    ("COMPLETED", "Completed"),
+    ("CANCELLED", "Cancelled"),
+)
+
+
+# =========================
+# PURCHASE STATUS
+# =========================
+
+PURCHASE_STATUS = (
+    ("DRAFT", "Draft"),
+    ("RECEIVED", "Received"),
+    ("PARTIAL", "Partially Received"),
+    ("COMPLETED", "Completed"),
+    ("CANCELLED", "Cancelled"),
+)
+
+
+# =========================
+# PAYMENT STATUS
+# =========================
+
+PAYMENT_STATUS = (
+    ("PAID", "Paid"),
+    ("PARTIAL", "Partial Paid"),
+    ("UNPAID", "Unpaid"),
+)
+
+
+# =========================
+# STOCK STATUS
+# =========================
+
+STOCK_STATUS = (
+    ("IN_STOCK", "In Stock"),
+    ("LOW_STOCK", "Low Stock"),
+    ("OUT_OF_STOCK", "Out of Stock"),
+)
+
+
+# =========================
+# EXPIRY STATUS
+# =========================
+
+EXPIRY_STATUS = (
+    ("VALID", "Valid"),
+    ("NEAR_EXPIRY", "Near Expiry"),
+    ("EXPIRED", "Expired"),
+)
+
+
+# =========================
+# BATCH STATUS
+# =========================
+
+BATCH_STATUS = (
+    ("ACTIVE", "Active"),
+    ("EXPIRED", "Expired"),
+    ("DAMAGED", "Damaged"),
+    ("BLOCKED", "Blocked"),
+)
+
+
+# =========================
+# PAYMENT METHOD
+# =========================
+
+PAYMENT_METHOD = (
+    ("CASH", "Cash"),
+    ("UPI", "UPI"),
+    ("CARD", "Card"),
+    ("BANK_TRANSFER", "Bank Transfer"),
+)
+
+
+# =========================
+# INVOICE PREFIX
+# =========================
+
+INVOICE_PREFIX = {
+    "SALE": "SAL",
+    "PURCHASE": "PUR",
+    "PURCHASE_RETURN": "PR",
+    "SALES_RETURN": "SR",
+    "PAYMENT": "PAY",
+    "RECEIPT": "REC",
+}
+
+
+# =========================
+# RETURN TYPE
+# =========================
+
+RETURN_TYPE = (
+    ("CUSTOMER", "Customer Return"),
+    ("SUPPLIER", "Supplier Return"),
+)
+
+
+# =========================
+# RETURN CONDITION
+# =========================
+
+RETURN_CONDITION = (
+    ("GOOD", "Good Stock"),
+    ("DAMAGED", "Damaged"),
+)
+
+
+# =========================
+# RETURN STATUS
+# =========================
+
+RETURN_STATUS = (
+    ("DRAFT", "Draft"),
+    ("COMPLETED", "Completed"),
+    ("CANCELLED", "Cancelled"),
+)
+
+
+# =========================
+# SALES RETURN STATUS
+# =========================
+
+SALES_RETURN_STATUS = (
+    ("DRAFT", "Draft"),
+    ("COMPLETED", "Completed"),
+    ("CANCELLED", "Cancelled"),
+)
+
+
+# =========================
+# ADJUSTMENT REASONS
+# =========================
+
+ADJUSTMENT_REASON = (
+    ("MANUAL_CORRECTION", "Manual Correction"),
+    ("STOCK_COUNT_MISMATCH", "Stock Count Mismatch"),
+    ("SYSTEM_ERROR", "System Error"),
+)
+
+
+# =========================
+# ADJUSTMENT TYPE
+# =========================
+
+ADJUSTMENT_TYPE = (
+    ("IN", "Stock In"),
+    ("OUT", "Stock Out"),
+)
+
+
+# =========================
+# ADJUSTMENT STATUS
+# =========================
+
+ADJUSTMENT_STATUS = (
+    ("DRAFT", "Draft"),
+    ("POSTED", "Posted"),
+    ("CANCELLED", "Cancelled"),
+)
+
+
+# =========================
+# DAMAGE / EXPIRY REASON
+# =========================
+
+STOCK_ISSUE_REASON = (
+    ("EXPIRY", "Expired Stock"),
+    ("DAMAGE", "Damaged Stock"),
+)
+
+
+# =========================
+# RECEIPT STATUS
+# =========================
+
+RECEIPT_STATUS = (
+    ("RECEIVED", "Received"),
+    ("PARTIAL", "Partial"),
+    ("PENDING", "Pending"),
+)
+
+
+# =========================
+# STOCK TRANSACTION STATUS
+# =========================
+
+STOCK_TRANSACTION_STATUS = (
+    ("DRAFT", "Draft"),
+    ("POSTED", "Posted"),
+    ("CANCELLED", "Cancelled"),
+)
+
+
+# =========================
+# TRANSFER STATUS
+# =========================
+
+TRANSFER_STATUS = (
+    ("PENDING", "Pending"),
+    ("RECEIVED", "Received"),
+    ("CANCELLED", "Cancelled"),
+)
+
+============================================================
+FILE: inventory/models/expiry_damage_models.py
+============================================================
+
+from django.db import models
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
+from django.db.models import Q, F
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import STOCK_ISSUE_REASON
+
+
+class ExpiryDamage(models.Model):
+
+    retailer = models.ForeignKey(Retailer,on_delete=models.CASCADE,related_name="expiry_damages")
+    branch = models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True,related_name="expiry_damages")
+    product = models.ForeignKey("masters.Product", on_delete=models.PROTECT, related_name="expiry_damages")
+    batch = models.ForeignKey("inventory.StockBatch", on_delete=models.PROTECT, related_name="expiry_damages")
+    issue_type = models.CharField( max_length=20, choices=STOCK_ISSUE_REASON)
+    quantity = models.PositiveIntegerField(
+        validators=[
+            MinValueValidator(1)
+        ]
+    )
+    unit_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        validators=[
+            MinValueValidator(0)
+        ]
+    )
+    total_loss = models.DecimalField(max_digits=12,decimal_places=2,default=0)
+    expiry_date = models.DateField(null=True,blank=True)
+    remarks = models.TextField(null=True,blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="created_expiry_damages")
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["-created_at"]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantity__gte=1),
+                name="expiry_damage_quantity_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit_price__gte=0),
+                name="expiry_damage_unit_price_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(total_loss__gte=0),
+                name="expiry_damage_total_loss_nonnegative"
+            ),
+        ]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["product"]),
+            models.Index(fields=["batch"]),
+            models.Index(fields=["issue_type"]),
+            models.Index(fields=["expiry_date"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "issue_type"]),
+            models.Index(fields=["retailer", "expiry_date"]),
+            models.Index(fields=["branch", "issue_type"]),
+        ]
+
+    def clean(self):
+
+        super().clean()
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "branch": "Selected branch does not belong to this retailer."
+            })
+
+        if self.product_id and self.product.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "product": "Selected product does not belong to this retailer."
+            })
+
+        if self.batch_id:
+
+            if self.batch.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this retailer."
+                })
+
+            if self.batch.product_id != self.product_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this product."
+                })
+
+            if self.branch_id != self.batch.branch_id:
+                raise ValidationError({
+                    "branch": "Selected branch does not match the batch branch."
+                })
+
+            if self.expiry_date and self.expiry_date != self.batch.expiry_date:
+                raise ValidationError({
+                    "expiry_date": "Expiry date does not match the selected batch."
+                })
+
+        if self.quantity is not None and self.quantity <= 0:
+            raise ValidationError({
+                "quantity": "Quantity must be greater than zero."
+            })
+
+        if self.unit_price is not None and self.unit_price < 0:
+            raise ValidationError({
+                "unit_price": "Unit price cannot be negative."
+            })
+
+    def save(self, *args, **kwargs):
+
+        self.total_loss = self.quantity * self.unit_price
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return (
+            f"{self.product.name} - "
+            f"{self.issue_type} - "
+            f"{self.quantity}"
+        )
+
+============================================================
+FILE: inventory/models/__init__.py
+============================================================
+from .stock_transaction_models import *
+from .stock_transaction_item_models import *
+from .stock_batch_models import *
+from .stock_adjustment_models import *
+from .stock_transfer_models import *
+from .sales_models import *
+from .sales_item_models import *
+from .sales_return_models import *
+from .sales_return_item_models import *
+from .purchase_return_models import *
+from .purchase_return_item_models import *
+from .payment_models import *
+from .receipt_models import *
+from .expiry_damage_models import *
+
+============================================================
+FILE: inventory/models/payment_models.py
+============================================================
+from django.db import models, transaction
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from django.db.models import Q
+
+from accounts.models import Retailer
+from branches.models import Branch
+from .constants import PAYMENT_METHOD, PAYMENT_STATUS
+
+
+class Payment(models.Model):
+    retailer = models.ForeignKey(
+        Retailer, on_delete=models.CASCADE, related_name="payments"
+    )
+    branch = models.ForeignKey(
+        Branch,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payments",
+    )
+    payment_no = models.CharField(max_length=50, unique=True, blank=True)
+    supplier = models.ForeignKey("masters.Supplier", on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    due_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    payment_method = models.CharField(max_length=30, choices=PAYMENT_METHOD)
+    status = models.CharField(max_length=20, choices=PAYMENT_STATUS, default="UNPAID")
+    reference_no = models.CharField(max_length=50, null=True, blank=True)
+    remarks = models.TextField(null=True, blank=True)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # -------------------------
+    # AUTO GENERATE PAYMENT NO
+    # -------------------------
+
+    class Meta:
+
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["supplier"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "supplier"]),
+            models.Index(fields=["retailer", "status"]),
+            models.Index(fields=["branch", "status"]),
+            models.Index(fields=["supplier", "status"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="payment_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_amount__gte=0),
+                name="payment_paid_amount_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=Q(due_amount__gte=0),
+                name="payment_due_amount_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_amount__lte=models.F("amount")),
+                name="payment_paid_not_exceed_amount",
+            ),
+            models.CheckConstraint(
+                condition=Q(due_amount=models.F("amount") - models.F("paid_amount")),
+                name="payment_due_matches_amount",
+            ),
+        ]
+
+    # =====================================================
+    # MODEL VALIDATION
+    # =====================================================
+
+    def clean(self):
+
+        super().clean()
+
+        if self.amount is not None and self.amount <= 0:
+
+            raise ValidationError(
+                {"amount": "Payment amount must be greater than zero."}
+            )
+
+        if self.paid_amount is not None and self.paid_amount < 0:
+
+            raise ValidationError({"paid_amount": "Paid amount cannot be negative."})
+
+        if (
+            self.amount is not None
+            and self.paid_amount is not None
+            and self.paid_amount > self.amount
+        ):
+
+            raise ValidationError(
+                {"paid_amount": "Paid amount cannot exceed payment amount."}
+            )
+
+        if self.branch_id:
+
+            if self.branch.retailer_id != self.retailer_id:
+
+                raise ValidationError(
+                    {"branch": "Selected branch does not belong to this retailer."}
+                )
+
+        if self.supplier_id:
+
+            if self.supplier.retailer_id != self.retailer_id:
+
+                raise ValidationError(
+                    {"supplier": "Selected supplier does not belong to this retailer."}
+                )
+
+    # =====================================================
+    # AUTO CALCULATE PAYMENT
+    # =====================================================
+
+    def calculate_payment(self):
+
+        self.due_amount = self.amount - self.paid_amount
+
+        if self.due_amount == 0:
+            self.status = "PAID"
+
+        elif self.paid_amount > 0:
+            self.status = "PARTIAL"
+
+        else:
+            self.status = "UNPAID"
+
+    # =====================================================
+    # SAVE
+    # =====================================================
+
+    def save(self, *args, **kwargs):
+
+        if self.amount is None or self.amount <= 0:
+            raise ValidationError("Payment amount must be greater than zero.")
+
+        if self.paid_amount is None or self.paid_amount < 0:
+            raise ValidationError("Paid amount cannot be negative.")
+
+        if self.paid_amount > self.amount:
+            raise ValidationError("Paid amount cannot exceed payment amount.")
+
+        self.calculate_payment()
+
+        update_fields = kwargs.get("update_fields")
+
+        if update_fields is not None:
+
+            update_fields = set(update_fields)
+
+            update_fields.update(
+                {
+                    "due_amount",
+                    "status",
+                    "updated_at",
+                }
+            )
+
+            if not self.payment_no:
+                update_fields.add("payment_no")
+
+            kwargs["update_fields"] = update_fields
+
+        self.full_clean()
+
+        if not self.payment_no:
+
+            with transaction.atomic():
+
+                super().save(*args, **kwargs)
+
+                self.payment_no = f"PAY-{timezone.localdate().year}-{self.pk:06d}"
+
+                super().save(
+                    update_fields=[
+                        "payment_no",
+                        "updated_at",
+                    ]
+                )
+
+            return
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return self.payment_no
+
+============================================================
+FILE: inventory/models/purchase_return_item_models.py
+============================================================
+
+from django.db import models
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.db.models import Q
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import RETURN_CONDITION
+
+class PurchaseReturnItem(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="purchase_return_items")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="purchase_return_items")
+    purchase_return = models.ForeignKey("PurchaseReturn", on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("masters.Product", on_delete=models.CASCADE)
+    batch = models.ForeignKey("inventory.StockBatch", on_delete=models.CASCADE)
+    qty = models.IntegerField()
+    free_qty = models.IntegerField(default=0)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    return_condition = models.CharField(max_length=20, choices=RETURN_CONDITION, default="GOOD")
+    remarks = models.TextField(null=True, blank=True)
+    
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["product"]),
+            models.Index(fields=["batch"]),
+            models.Index(fields=["return_condition"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "product"]),
+            models.Index(fields=["branch", "product"]),
+            models.Index(fields=["product", "batch"]),
+            models.Index(fields=["retailer", "return_condition"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(qty__gte=1),
+                name="purchase_return_item_qty_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(free_qty__gte=0),
+                name="purchase_return_item_free_qty_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit_price__gte=0),
+                name="purchase_return_item_unit_price_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gte=0),
+                name="purchase_return_item_amount_nonnegative"
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.qty is not None and self.qty <= 0:
+            raise ValidationError({
+                "qty": "Return quantity must be greater than zero."
+            })
+
+        if self.free_qty is not None and self.free_qty < 0:
+            raise ValidationError({
+                "free_qty": "Free quantity cannot be negative."
+            })
+
+        if self.unit_price is not None and self.unit_price < 0:
+            raise ValidationError({
+                "unit_price": "Unit price cannot be negative."
+            })
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "branch": "Selected branch does not belong to this retailer."
+            })
+
+        if self.purchase_return_id:
+            if self.purchase_return.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "purchase_return": "Purchase return does not belong to this retailer."
+                })
+
+            if self.purchase_return.branch_id != self.branch_id:
+                raise ValidationError({
+                    "branch": "Branch does not match the selected purchase return."
+                })
+
+        if self.product_id and self.product.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "product": "Selected product does not belong to this retailer."
+            })
+
+        if self.batch_id:
+            if self.batch.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this retailer."
+                })
+
+            if self.batch.product_id != self.product_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this product."
+                })
+
+            if self.batch.branch_id != self.branch_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this branch."
+                })
+
+    def save(self, *args, **kwargs):
+        if self.qty is None or self.qty <= 0:
+            raise ValidationError("Return quantity must be greater than zero.")
+
+        if self.free_qty is None or self.free_qty < 0:
+            raise ValidationError("Free quantity cannot be negative.")
+
+        if self.unit_price is None or self.unit_price < 0:
+            raise ValidationError("Unit price cannot be negative.")
+
+        self.amount = self.qty * self.unit_price
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.product.name} ({self.qty})"
+
+============================================================
+FILE: inventory/models/purchase_return_models.py
+============================================================
+from django.db import models, transaction
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.utils import timezone
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import RETURN_STATUS
+
+class PurchaseReturn(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="purchase_returns")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="purchase_returns")
+    return_no = models.CharField(max_length=50, unique=True, blank=True)
+    supplier = models.ForeignKey("masters.Supplier", on_delete=models.CASCADE)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    adjusted_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    status = models.CharField(max_length=20, choices=RETURN_STATUS, default="DRAFT")
+    remarks = models.TextField(null=True, blank=True)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(fields=["return_no"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["supplier"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "supplier"]),
+            models.Index(fields=["retailer", "status"]),
+            models.Index(fields=["branch", "status"]),
+            models.Index(fields=["supplier", "status"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(total_amount__gte=0),
+                name="purchase_return_total_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(adjusted_amount__gte=0),
+                name="purchase_return_adjusted_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(adjusted_amount__lte=models.F("total_amount")),
+                name="purchase_return_adjusted_lte_total"
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.total_amount is not None and self.total_amount < 0:
+            raise ValidationError({
+                "total_amount": "Total amount cannot be negative."
+            })
+
+        if self.adjusted_amount is not None and self.adjusted_amount < 0:
+            raise ValidationError({
+                "adjusted_amount": "Adjusted amount cannot be negative."
+            })
+
+        if (
+            self.total_amount is not None
+            and self.adjusted_amount is not None
+            and self.adjusted_amount > self.total_amount
+        ):
+            raise ValidationError({
+                "adjusted_amount": "Adjusted amount cannot exceed total amount."
+            })
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "branch": "Selected branch does not belong to this retailer."
+            })
+
+        if self.supplier_id and self.supplier.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "supplier": "Selected supplier does not belong to this retailer."
+            })
+
+    def save(self, *args, **kwargs):
+
+        if self.total_amount is None or self.total_amount < 0:
+            raise ValidationError("Total amount cannot be negative.")
+
+        if self.adjusted_amount is None or self.adjusted_amount < 0:
+            raise ValidationError("Adjusted amount cannot be negative.")
+
+        if self.adjusted_amount > self.total_amount:
+            raise ValidationError(
+                "Adjusted amount cannot exceed total amount."
+            )
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError(
+                "Selected branch does not belong to this retailer."
+            )
+
+        if self.supplier_id and self.supplier.retailer_id != self.retailer_id:
+            raise ValidationError(
+                "Selected supplier does not belong to this retailer."
+            )
+
+        if not self.return_no:
+            with transaction.atomic():
+                if not self.pk:
+                    super().save(*args, **kwargs)
+
+                self.return_no = (
+                    f"PR-{timezone.localdate().year}-{self.pk:06d}"
+                )
+
+                self.full_clean()
+
+                super().save(
+                    update_fields=["return_no", "updated_at"]
+                )
+
+            return
+
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.return_no
+
+============================================================
+FILE: inventory/models/receipt_models.py
+============================================================
+
+from django.db import models, transaction
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.utils import timezone
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import PAYMENT_METHOD, RECEIPT_STATUS
+
+class Receipt(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.PROTECT, related_name="receipts")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="receipts")
+    receipt_no = models.CharField(max_length=50, unique=True, blank=True)
+    customer = models.ForeignKey("masters.Customer", on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    due_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    payment_method = models.CharField(max_length=30, choices=PAYMENT_METHOD)
+    status = models.CharField(max_length=20, choices=RECEIPT_STATUS, default="RECEIVED")
+    reference_no = models.CharField(max_length=50, null=True, blank=True)
+    remarks = models.TextField(null=True, blank=True)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(fields=["receipt_no"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["customer"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "customer"]),
+            models.Index(fields=["retailer", "status"]),
+            models.Index(fields=["branch", "status"]),
+            models.Index(fields=["customer", "status"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="receipt_amount_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_amount__gte=0),
+                name="receipt_paid_amount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(due_amount__gte=0),
+                name="receipt_due_amount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_amount__lte=models.F("amount")),
+                name="receipt_paid_not_exceed_amount"
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    due_amount=models.F("amount") - models.F("paid_amount")
+                ),
+                name="receipt_due_matches_amount"
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.amount is not None and self.amount <= 0:
+            raise ValidationError({
+                "amount": "Receipt amount must be greater than zero."
+            })
+
+        if self.paid_amount is not None and self.paid_amount < 0:
+            raise ValidationError({
+                "paid_amount": "Paid amount cannot be negative."
+            })
+
+        if (
+            self.amount is not None
+            and self.paid_amount is not None
+            and self.paid_amount > self.amount
+        ):
+            raise ValidationError({
+                "paid_amount": "Paid amount cannot exceed receipt amount."
+            })
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "branch": "Selected branch does not belong to this retailer."
+            })
+
+        if self.customer_id and self.customer.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "customer": "Selected customer does not belong to this retailer."
+            })
+
+    def save(self, *args, **kwargs):
+
+        if self.amount is None or self.amount <= 0:
+            raise ValidationError(
+                "Receipt amount must be greater than zero."
+            )
+
+        if self.paid_amount is None or self.paid_amount < 0:
+            raise ValidationError(
+                "Paid amount cannot be negative."
+            )
+
+        if self.paid_amount > self.amount:
+            raise ValidationError(
+                "Paid amount cannot exceed receipt amount."
+            )
+
+        self.due_amount = self.amount - self.paid_amount
+
+        if self.due_amount == 0:
+            self.status = "RECEIVED"
+
+        elif self.paid_amount > 0:
+            self.status = "PARTIAL"
+
+        else:
+            self.status = "PENDING"
+
+        if not self.receipt_no:
+            with transaction.atomic():
+                if not self.pk:
+                    super().save(*args, **kwargs)
+
+                self.receipt_no = (
+                    f"RCPT-{timezone.localdate().year}-{self.pk:06d}"
+                )
+
+                self.full_clean()
+
+                super().save(
+                    update_fields=["receipt_no", "due_amount", "status", "updated_at"]
+                )
+
+            return
+
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.receipt_no
+
+============================================================
+FILE: inventory/models/sales_item_models.py
+============================================================
+
+from decimal import Decimal
+
+from django.db import models
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.db.models import Q, F
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import DISCOUNT_TYPE
+class SalesItem(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="sales_items")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="sales_items")
+    sales = models.ForeignKey("Sales",on_delete=models.CASCADE,related_name="items")
+    product = models.ForeignKey("masters.Product",on_delete=models.CASCADE)
+    batch = models.ForeignKey("inventory.StockBatch",on_delete=models.CASCADE)
+    qty = models.PositiveIntegerField()
+    free_qty = models.PositiveIntegerField(default=0)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    discount_type = models.CharField(max_length=20, choices=DISCOUNT_TYPE, default="FLAT")
+    discount = models.DecimalField(max_digits=10,decimal_places=2,default=0)
+    tax_percent = models.DecimalField(max_digits=5,decimal_places=2,default=0)
+    tax_amount = models.DecimalField(max_digits=12,decimal_places=2,default=0)
+    amount = models.DecimalField(max_digits=12,decimal_places=2,default=0)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["sales"]),
+            models.Index(fields=["product"]),
+            models.Index(fields=["batch"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "sales"]),
+            models.Index(fields=["retailer", "product"]),
+            models.Index(fields=["branch", "product"]),
+            models.Index(fields=["sales", "product"]),
+            models.Index(fields=["product", "batch"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(qty__gte=1),
+                name="sales_item_qty_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(free_qty__gte=0),
+                name="sales_item_free_qty_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit_price__gte=0),
+                name="sales_item_unit_price_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(discount__gte=0),
+                name="sales_item_discount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(tax_percent__gte=0),
+                name="sales_item_tax_percent_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(tax_amount__gte=0),
+                name="sales_item_tax_amount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gte=0),
+                name="sales_item_amount_nonnegative"
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.qty is not None and self.qty <= 0:
+            raise ValidationError({
+                "qty": "Quantity must be greater than zero."
+            })
+
+        if self.free_qty is not None and self.free_qty < 0:
+            raise ValidationError({
+                "free_qty": "Free quantity cannot be negative."
+            })
+
+        if self.unit_price is not None and self.unit_price < 0:
+            raise ValidationError({
+                "unit_price": "Unit price cannot be negative."
+            })
+
+        if self.discount is not None and self.discount < 0:
+            raise ValidationError({
+                "discount": "Discount cannot be negative."
+            })
+
+        if self.tax_percent is not None:
+            if self.tax_percent < 0:
+                raise ValidationError({
+                    "tax_percent": "Tax percentage cannot be negative."
+                })
+
+        if self.discount_type not in dict(DISCOUNT_TYPE):
+            raise ValidationError({
+                "discount_type": "Invalid discount type."
+            })
+
+        if self.sales_id:
+            if self.sales.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "sales": "Selected sale does not belong to this retailer."
+                })
+
+            if self.sales.branch_id != self.branch_id:
+                raise ValidationError({
+                    "branch": "Branch does not match the selected sale."
+                })
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError({
+                "branch": "Selected branch does not belong to this retailer."
+            })
+
+        if self.product_id:
+            if self.product.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "product": "Selected product does not belong to this retailer."
+                })
+
+        if self.batch_id:
+            if self.batch.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this retailer."
+                })
+
+            if self.batch.product_id != self.product_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this product."
+                })
+
+            if self.batch.branch_id != self.branch_id:
+                raise ValidationError({
+                    "batch": "Selected batch does not belong to this branch."
+                })
+
+    def save(self, *args, **kwargs):
+
+        if self.qty is None or self.qty <= 0:
+            raise ValidationError(
+                "Quantity must be greater than zero."
+            )
+
+        if self.free_qty is None or self.free_qty < 0:
+            raise ValidationError(
+                "Free quantity cannot be negative."
+            )
+
+        if self.unit_price is None or self.unit_price < 0:
+            raise ValidationError(
+                "Unit price cannot be negative."
+            )
+
+        if self.discount is None or self.discount < 0:
+            raise ValidationError(
+                "Discount cannot be negative."
+            )
+
+        if self.tax_percent is None or self.tax_percent < 0:
+            raise ValidationError(
+                "Tax percentage cannot be negative."
+            )
+
+        base_amount = Decimal(self.qty) * self.unit_price
+
+        if self.discount_type == "FLAT":
+
+            if self.discount > base_amount:
+                raise ValidationError(
+                    "Flat discount cannot exceed base amount."
+                )
+
+            discount_amount = self.discount
+
+        elif self.discount_type == "PERCENTAGE":
+
+            if self.discount > 100:
+                raise ValidationError(
+                    "Discount percentage cannot exceed 100."
+                )
+
+            discount_amount = (
+                base_amount * self.discount
+            ) / Decimal("100")
+
+        else:
+            raise ValidationError(
+                "Invalid discount type."
+            )
+
+        discounted_amount = base_amount - discount_amount
+
+        self.tax_amount = (
+            discounted_amount * self.tax_percent
+        ) / Decimal("100")
+
+        self.amount = discounted_amount + self.tax_amount
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.product.name} ({self.qty})"
+
+============================================================
+FILE: inventory/models/sales_models.py
+============================================================
+from django.db import models, transaction
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.db.models import Q, F
+from django.utils import timezone
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import SALE_STATUS, PAYMENT_STATUS
+
+
+class Sales(models.Model):
+
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="sales")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="sales")
+    invoice_no = models.CharField(max_length=50, unique=True, blank=True)
+    customer = models.ForeignKey("masters.Customer",on_delete=models.SET_NULL,null=True,blank=True,related_name="sales",)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    net_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    due_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS, default="UNPAID")
+    status = models.CharField(max_length=20, choices=SALE_STATUS, default="DRAFT")
+    remarks = models.TextField(null=True, blank=True)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["invoice_no"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["customer"]),
+            models.Index(fields=["payment_status"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "customer"]),
+            models.Index(fields=["retailer", "payment_status"]),
+            models.Index(fields=["retailer", "status"]),
+            models.Index(fields=["branch", "status"]),
+            models.Index(fields=["customer", "payment_status"]),
+            models.Index(fields=["created_at", "status"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(total_amount__gte=0), name="sales_total_amount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(discount__gte=0), name="sales_discount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(net_amount__gte=0), name="sales_net_amount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_amount__gte=0), name="sales_paid_amount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(due_amount__gte=0), name="sales_due_amount_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(discount__lte=F("total_amount")),
+                name="sales_discount_lte_total",
+            ),
+            models.CheckConstraint(
+                condition=Q(net_amount=F("total_amount") - F("discount")),
+                name="sales_net_matches_total_discount",
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_amount__lte=F("net_amount")), name="sales_paid_lte_net"
+            ),
+            models.CheckConstraint(
+                condition=Q(due_amount=F("net_amount") - F("paid_amount")),
+                name="sales_due_matches_net_paid",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.total_amount is not None and self.total_amount < 0:
+            raise ValidationError({"total_amount": "Total amount cannot be negative."})
+
+        if self.discount is not None and self.discount < 0:
+            raise ValidationError({"discount": "Discount cannot be negative."})
+
+        if self.paid_amount is not None and self.paid_amount < 0:
+            raise ValidationError({"paid_amount": "Paid amount cannot be negative."})
+
+        if (
+            self.total_amount is not None
+            and self.discount is not None
+            and self.discount > self.total_amount
+        ):
+            raise ValidationError({"discount": "Discount cannot exceed total amount."})
+
+        if (
+            self.net_amount is not None
+            and self.paid_amount is not None
+            and self.paid_amount > self.net_amount
+        ):
+            raise ValidationError(
+                {"paid_amount": "Paid amount cannot exceed net amount."}
+            )
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError(
+                {"branch": "Selected branch does not belong to this retailer."}
+            )
+
+        if self.customer_id and self.customer.retailer_id != self.retailer_id:
+            raise ValidationError(
+                {"customer": "Selected customer does not belong to this retailer."}
+            )
+
+    def save(self, *args, **kwargs):
+
+        if self.total_amount is None or self.total_amount < 0:
+            raise ValidationError("Total amount cannot be negative.")
+
+        if self.discount is None or self.discount < 0:
+            raise ValidationError("Discount cannot be negative.")
+
+        if self.paid_amount is None or self.paid_amount < 0:
+            raise ValidationError("Paid amount cannot be negative.")
+
+        if self.discount > self.total_amount:
+            raise ValidationError("Discount cannot exceed total amount.")
+
+        self.net_amount = self.total_amount - self.discount
+
+        if self.paid_amount > self.net_amount:
+            raise ValidationError("Paid amount cannot exceed net amount.")
+
+        self.due_amount = self.net_amount - self.paid_amount
+
+        if self.due_amount == 0:
+            self.payment_status = "PAID"
+
+        elif self.paid_amount > 0:
+            self.payment_status = "PARTIAL"
+
+        else:
+            self.payment_status = "UNPAID"
+
+        if not self.invoice_no:
+            with transaction.atomic():
+
+                if not self.pk:
+                    super().save(*args, **kwargs)
+
+                self.invoice_no = f"INV-{timezone.localdate().year}-{self.pk:06d}"
+
+                self.full_clean()
+
+                super().save(
+                    update_fields=[
+                        "invoice_no",
+                        "net_amount",
+                        "due_amount",
+                        "payment_status",
+                        "updated_at",
+                    ]
+                )
+
+            return
+
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.invoice_no
+
+============================================================
+FILE: inventory/models/sales_return_item_models.py
+============================================================
+from decimal import Decimal
+
+from django.db import models
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.db.models import Q
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import DISCOUNT_TYPE
+
+
+class SalesReturnItem(models.Model):
+
+    retailer = models.ForeignKey(Retailer, on_delete=models.PROTECT, related_name="sales_return_items")
+    branch = models.ForeignKey(Branch,on_delete=models.SET_NULL,null=True,blank=True,related_name="sales_return_items",)
+    sales_return = models.ForeignKey("SalesReturn", on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("masters.Product", on_delete=models.PROTECT, related_name="sales_return_items")
+    batch = models.ForeignKey("inventory.StockBatch",on_delete=models.PROTECT,related_name="sales_return_items",)
+    qty = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    free_qty = models.PositiveIntegerField(default=0)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
+    discount_type = models.CharField(max_length=20, choices=DISCOUNT_TYPE, default="FLAT")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    reason = models.CharField(max_length=255, null=True, blank=True)
+    
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["product"]),
+            models.Index(fields=["batch"]),
+            models.Index(fields=["discount_type"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "product"]),
+            models.Index(fields=["branch", "product"]),
+            models.Index(fields=["sales_return"]),
+            models.Index(fields=["sales_return", "product"]),
+            models.Index(fields=["product", "batch"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(qty__gte=1), name="sales_return_item_qty_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(free_qty__gte=0),
+                name="sales_return_item_free_qty_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=Q(unit_price__gte=0),
+                name="sales_return_item_unit_price_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=Q(discount__gte=0),
+                name="sales_return_item_discount_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gte=0), name="sales_return_item_amount_nonnegative"
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.qty is not None and self.qty <= 0:
+            raise ValidationError({"qty": "Return quantity must be greater than zero."})
+
+        if self.free_qty is not None and self.free_qty < 0:
+            raise ValidationError({"free_qty": "Free quantity cannot be negative."})
+
+        if self.unit_price is not None and self.unit_price < 0:
+            raise ValidationError({"unit_price": "Unit price cannot be negative."})
+
+        if self.discount is not None and self.discount < 0:
+            raise ValidationError({"discount": "Discount cannot be negative."})
+
+        if self.discount_type not in dict(DISCOUNT_TYPE):
+            raise ValidationError({"discount_type": "Invalid discount type."})
+
+        if self.sales_return_id:
+            if self.sales_return.retailer_id != self.retailer_id:
+                raise ValidationError(
+                    {"sales_return": "Sales return does not belong to this retailer."}
+                )
+
+            if self.sales_return.branch_id != self.branch_id:
+                raise ValidationError(
+                    {"branch": "Branch does not match the selected sales return."}
+                )
+
+        if self.branch_id and self.branch.retailer_id != self.retailer_id:
+            raise ValidationError(
+                {"branch": "Selected branch does not belong to this retailer."}
+            )
+
+        if self.product_id:
+            if self.product.retailer_id != self.retailer_id:
+                raise ValidationError(
+                    {"product": "Selected product does not belong to this retailer."}
+                )
+
+        if self.batch_id:
+            if self.batch.retailer_id != self.retailer_id:
+                raise ValidationError(
+                    {"batch": "Selected batch does not belong to this retailer."}
+                )
+
+            if self.batch.product_id != self.product_id:
+                raise ValidationError(
+                    {"batch": "Selected batch does not belong to this product."}
+                )
+
+            if self.batch.branch_id != self.branch_id:
+                raise ValidationError(
+                    {"batch": "Selected batch does not belong to this branch."}
+                )
+
+    def save(self, *args, **kwargs):
+
+        if self.qty is None or self.qty <= 0:
+            raise ValidationError("Return quantity must be greater than zero.")
+
+        if self.free_qty is None or self.free_qty < 0:
+            raise ValidationError("Free quantity cannot be negative.")
+
+        if self.unit_price is None or self.unit_price < 0:
+            raise ValidationError("Unit price cannot be negative.")
+
+        if self.discount is None or self.discount < 0:
+            raise ValidationError("Discount cannot be negative.")
+
+        base_amount = Decimal(self.qty) * self.unit_price
+
+        if self.discount_type == "FLAT":
+
+            if self.discount > base_amount:
+                raise ValidationError("Flat discount cannot exceed base amount.")
+
+            discount_amount = self.discount
+
+        elif self.discount_type == "PERCENTAGE":
+
+            if self.discount > 100:
+                raise ValidationError("Discount percentage cannot exceed 100.")
+
+            discount_amount = (base_amount * self.discount) / Decimal("100")
+
+        else:
+            raise ValidationError("Invalid discount type.")
+
+        self.amount = base_amount - discount_amount
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.product.name} ({self.qty})"
+
+============================================================
+FILE: inventory/models/sales_return_models.py
+============================================================
+
+from django.db import models
+from django.db.models import Q
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.utils import timezone
+import uuid
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import RETURN_STATUS
+
+
+class SalesReturn(models.Model):
+
+    retailer = models.ForeignKey(Retailer,on_delete=models.PROTECT,related_name="sales_returns")
+    branch = models.ForeignKey(Branch,on_delete=models.SET_NULL,null=True,blank=True,related_name="sales_returns")
+    return_no = models.CharField(max_length=50,unique=True,blank=True)
+    sales = models.ForeignKey("Sales",on_delete=models.PROTECT,related_name="sales_returns")
+    total_amount = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=[MinValueValidator(0)])
+    refund_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    status = models.CharField(max_length=20,choices=RETURN_STATUS,default="DRAFT")
+    remarks = models.TextField( null=True,blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["sales"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "status"]),
+            models.Index(fields=["branch", "status"]),
+            models.Index(fields=["sales", "status"]),
+            models.Index(fields=["created_at", "status"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(total_amount__gte=0),
+                name="sales_return_total_amount_non_negative"
+            ),
+            models.CheckConstraint(
+                condition=Q(refund_amount__gte=0),
+                name="sales_return_refund_amount_non_negative"
+            ),
+            models.CheckConstraint(
+                condition=Q(refund_amount__lte=models.F("total_amount")),
+                name="sales_return_refund_not_exceed_total"
+            ),
+        ]
+
+    def clean(self):
+
+        super().clean()
+
+        errors = {}
+
+        if self.branch_id and self.retailer_id:
+            if self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = (
+                    "Selected branch does not belong to this retailer."
+                )
+
+        if self.sales_id and self.retailer_id:
+
+            if self.sales.retailer_id != self.retailer_id:
+                errors["sales"] = (
+                    "Selected sale does not belong to this retailer."
+                )
+
+            if self.sales.branch_id != self.branch_id:
+                errors["branch"] = (
+                    "Sales return branch must match the original sale branch."
+                )
+
+        if self.total_amount is not None and self.total_amount < 0:
+            errors["total_amount"] = (
+                "Total amount cannot be negative."
+            )
+
+        if self.refund_amount is not None and self.refund_amount < 0:
+            errors["refund_amount"] = (
+                "Refund amount cannot be negative."
+            )
+
+        if (
+            self.total_amount is not None
+            and self.refund_amount is not None
+            and self.refund_amount > self.total_amount
+        ):
+            errors["refund_amount"] = (
+                "Refund amount cannot exceed total amount."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+
+        generate_return_no = not self.return_no
+        is_new = self._state.adding
+
+        if generate_return_no:
+
+            year = timezone.localdate().year
+
+            if is_new:
+                self.return_no = f"TEMP-{uuid.uuid4().hex}"
+            else:
+                self.return_no = (
+                    f"SR-{year}-{self.pk:06d}"
+                )
+
+                if kwargs.get("update_fields") is not None:
+                    kwargs["update_fields"] = (
+                        set(kwargs["update_fields"]) | {"return_no"}
+                    )
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+        if is_new and generate_return_no:
+
+            year = timezone.localdate().year
+
+            self.return_no = (
+                f"SR-{year}-{self.pk:06d}"
+            )
+
+            super().save(update_fields=["return_no"])
+
+    def __str__(self):
+
+        return self.return_no
+
+============================================================
+FILE: inventory/models/stock_adjustment_models.py
+============================================================
+from decimal import Decimal
+
+from django.db import models
+from django.db.models import Q, F
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import ADJUSTMENT_TYPE
+
+class StockAdjustment(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_adjustments")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_adjustments")
+    product = models.ForeignKey("masters.Product", on_delete=models.PROTECT)
+    batch = models.ForeignKey("inventory.StockBatch", on_delete=models.PROTECT)
+    adjustment_type = models.CharField(max_length=10, choices=ADJUSTMENT_TYPE)
+    adjustment_qty = models.IntegerField()
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reason = models.CharField(max_length=255)
+    remarks = models.TextField(null=True, blank=True)
+    reference_no = models.CharField(max_length=50, null=True, blank=True)
+    
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["product"]),
+            models.Index(fields=["batch"]),
+            models.Index(fields=["adjustment_type"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "product"]),
+            models.Index(fields=["branch", "product"]),
+            models.Index(fields=["product", "batch"]),
+            models.Index(fields=["retailer", "adjustment_type"]),
+            models.Index(fields=["branch", "adjustment_type"]),
+            models.Index(fields=["created_at", "adjustment_type"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(adjustment_qty__gt=0),
+                name="stock_adjustment_qty_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit_price__gte=0),
+                name="stock_adjustment_unit_price_non_negative"
+            ),
+            models.CheckConstraint(
+                condition=Q(total_value__gte=0),
+                name="stock_adjustment_total_value_non_negative"
+            ),
+        ]
+
+    def clean(self):
+
+        super().clean()
+
+        errors = {}
+
+        if self.adjustment_type:
+            valid_types = [
+                choice[0] for choice in ADJUSTMENT_TYPE
+            ]
+
+            if self.adjustment_type not in valid_types:
+                errors["adjustment_type"] = (
+                    "Invalid adjustment type."
+                )
+
+        if self.adjustment_qty is not None and self.adjustment_qty <= 0:
+            errors["adjustment_qty"] = (
+                "Adjustment quantity must be greater than 0."
+            )
+
+        if self.unit_price is not None and self.unit_price < 0:
+            errors["unit_price"] = (
+                "Unit price cannot be negative."
+            )
+
+        if self.retailer_id and self.branch_id:
+
+            if self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = (
+                    "Selected branch does not belong to this retailer."
+                )
+
+        if self.retailer_id and self.product_id:
+
+            if self.product.retailer_id != self.retailer_id:
+                errors["product"] = (
+                    "Selected product does not belong to this retailer."
+                )
+
+        if self.retailer_id and self.batch_id:
+
+            if self.batch.retailer_id != self.retailer_id:
+                errors["batch"] = (
+                    "Selected batch does not belong to this retailer."
+                )
+
+        if self.product_id and self.batch_id:
+
+            if self.batch.product_id != self.product_id:
+                errors["batch"] = (
+                    "Selected batch does not belong to this product."
+                )
+
+        if self.branch_id and self.batch_id:
+
+            if self.batch.branch_id != self.branch_id:
+                errors["batch"] = (
+                    "Selected batch does not belong to this branch."
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+
+        if self.adjustment_qty is None or self.adjustment_qty <= 0:
+            raise ValidationError(
+                "Adjustment quantity must be greater than 0."
+            )
+
+        if self.unit_price is None or self.unit_price < 0:
+            raise ValidationError(
+                "Unit price cannot be negative."
+            )
+
+        self.total_value = (
+            Decimal(self.adjustment_qty) * self.unit_price
+        )
+
+        update_fields = kwargs.get("update_fields")
+
+        if update_fields is not None:
+            kwargs["update_fields"] = (
+                set(update_fields) | {"total_value"}
+            )
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return (
+            f"{self.product.name} "
+            f"({self.adjustment_type})"
+        )
+
+============================================================
+FILE: inventory/models/stock_batch_models.py
+============================================================
+
+from django.db import models
+from django.db.models import Q, F
+from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
+from django.conf import settings
+from django.utils import timezone
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+class StockBatch(models.Model):
+
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_batches")
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="stock_batches")
+    product = models.ForeignKey("masters.Product", on_delete=models.PROTECT, related_name="stock_batches")
+    supplier = models.ForeignKey("masters.Supplier",on_delete=models.PROTECT,null=True,blank=True,related_name="stock_batches",)
+    batch_no = models.CharField(max_length=50)
+    quantity = models.PositiveIntegerField(default=0)
+    available_qty = models.PositiveIntegerField(default=0)
+    reserved_qty = models.PositiveIntegerField(default=0)
+    purchase_price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
+    sale_price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
+    mrp = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    expiry_date = models.DateField()
+    manufacture_date = models.DateField(null=True, blank=True)
+    is_expired = models.BooleanField(default=False)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["expiry_date", "id"]
+
+        constraints = [
+
+            models.UniqueConstraint(
+                fields=[
+                    "retailer",
+                    "branch",
+                    "product",
+                    "batch_no"
+                ],
+                name="unique_retailer_branch_product_batch"
+            ),
+
+            models.CheckConstraint(
+                condition=Q(quantity__gte=0),
+                name="stock_batch_quantity_nonnegative"
+            ),
+
+            models.CheckConstraint(
+                condition=Q(available_qty__gte=0),
+                name="stock_batch_available_nonnegative"
+            ),
+
+            models.CheckConstraint(
+                condition=Q(reserved_qty__gte=0),
+                name="stock_batch_reserved_nonnegative"
+            ),
+
+            models.CheckConstraint(
+                condition=Q(
+                    available_qty__lte=F("quantity")
+                ),
+                name="stock_batch_available_lte_quantity"
+            ),
+
+            models.CheckConstraint(
+                condition=Q(
+                    reserved_qty__lte=F("quantity")
+                ),
+                name="stock_batch_reserved_lte_quantity"
+            ),
+
+            models.CheckConstraint(
+                condition=Q(
+                    available_qty__lte=(
+                        F("quantity") - F("reserved_qty")
+                    )
+                ),
+                name="stock_batch_available_reserved_lte_quantity"
+            ),
+
+            models.CheckConstraint(
+                condition=Q(
+                    sale_price__lte=F("mrp")
+                ),
+                name="stock_batch_sale_price_lte_mrp"
+            ),
+
+            models.CheckConstraint(
+                condition=(
+                    Q(manufacture_date__isnull=True)
+                    | Q(manufacture_date__lte=F("expiry_date"))
+                ),
+                name="stock_batch_manufacture_before_expiry"
+            ),
+        ]
+
+        indexes = [
+            models.Index(
+                fields=["retailer", "branch", "product"]
+            ),
+            models.Index(
+                fields=["retailer", "branch", "expiry_date"]
+            ),
+            models.Index(
+                fields=["retailer", "product", "available_qty"]
+            ),
+            models.Index(fields=["batch_no"]),
+            models.Index(fields=["is_expired"]),
+        ]
+
+    def clean(self):
+
+        super().clean()
+
+        errors = {}
+
+        if self.branch_id and self.retailer_id:
+
+            if self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = (
+                    "Branch does not belong to this retailer."
+                )
+
+        if self.product_id and self.retailer_id:
+
+            if self.product.retailer_id != self.retailer_id:
+                errors["product"] = (
+                    "Product does not belong to this retailer."
+                )
+
+        if self.supplier_id and self.retailer_id:
+
+            if self.supplier.retailer_id != self.retailer_id:
+                errors["supplier"] = (
+                    "Supplier does not belong to this retailer."
+                )
+
+        if (
+            self.manufacture_date
+            and self.expiry_date
+            and self.manufacture_date > self.expiry_date
+        ):
+            errors["manufacture_date"] = (
+                "Manufacture date cannot be after expiry date."
+            )
+
+        if (
+            self.available_qty is not None
+            and self.reserved_qty is not None
+            and self.quantity is not None
+        ):
+
+            if self.available_qty + self.reserved_qty > self.quantity:
+                errors["available_qty"] = (
+                    "Available and reserved stock cannot exceed total quantity."
+                )
+
+        if (
+            self.sale_price is not None
+            and self.mrp is not None
+            and self.sale_price > self.mrp
+        ):
+            errors["sale_price"] = (
+                "Sale price cannot exceed MRP."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+
+        if self.expiry_date:
+            self.is_expired = (
+                self.expiry_date < timezone.localdate()
+            )
+
+        update_fields = kwargs.get("update_fields")
+
+        if update_fields is not None:
+            kwargs["update_fields"] = (
+                set(update_fields) | {"is_expired"}
+            )
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return f"{self.product.name} - {self.batch_no}"
+
+============================================================
+FILE: inventory/models/stock_transaction_item_models.py
+============================================================
+
+from decimal import Decimal
+
+from django.db import models
+from django.db.models import Q
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import ADJUSTMENT_TYPE
+
+class StockTransactionItem(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_transaction_items")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_transaction_items")
+    transaction = models.ForeignKey("StockTransaction", on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey("masters.Product", on_delete=models.PROTECT)
+    batch = models.ForeignKey("inventory.StockBatch", on_delete=models.PROTECT)
+    movement_type = models.CharField(max_length=10, choices=ADJUSTMENT_TYPE)
+    qty = models.PositiveIntegerField()
+    free_qty = models.PositiveIntegerField(default=0)
+    purchase_price = models.DecimalField(max_digits=10, decimal_places=2)
+    sale_price = models.DecimalField(max_digits=10, decimal_places=2)
+    expiry_date = models.DateField(null=True, blank=True)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    available_after = models.IntegerField(default=0)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["transaction"]),
+            models.Index(fields=["product"]),
+            models.Index(fields=["batch"]),
+            models.Index(fields=["movement_type"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "product"]),
+            models.Index(fields=["branch", "product"]),
+            models.Index(fields=["product", "batch"]),
+            models.Index(fields=["product", "movement_type"]),
+            models.Index(fields=["batch", "movement_type"]),
+            models.Index(fields=["transaction", "movement_type"]),
+            models.Index(fields=["created_at", "movement_type"]),
+            models.Index(fields=["expiry_date"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(qty__gt=0),
+                name="stock_transaction_item_qty_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(free_qty__gte=0),
+                name="stock_transaction_item_free_qty_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(purchase_price__gte=0),
+                name="stock_transaction_item_purchase_price_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(sale_price__gte=0),
+                name="stock_transaction_item_sale_price_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(total_amount__gte=0),
+                name="stock_transaction_item_total_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(available_after__gte=0),
+                name="stock_transaction_item_available_after_nonnegative"
+            ),
+        ]
+
+    def clean(self):
+
+        super().clean()
+
+        errors = {}
+
+        valid_types = [
+            choice[0] for choice in ADJUSTMENT_TYPE
+        ]
+
+        if (
+            self.movement_type
+            and self.movement_type not in valid_types
+        ):
+            errors["movement_type"] = (
+                "Invalid stock movement type."
+            )
+
+        if self.transaction_id and self.retailer_id:
+
+            if self.transaction.retailer_id != self.retailer_id:
+                errors["transaction"] = (
+                    "Transaction does not belong to this retailer."
+                )
+
+            if self.transaction.branch_id != self.branch_id:
+                errors["branch"] = (
+                    "Transaction branch must match the item branch."
+                )
+
+        if self.branch_id and self.retailer_id:
+
+            if self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = (
+                    "Branch does not belong to this retailer."
+                )
+
+        if self.product_id and self.retailer_id:
+
+            if self.product.retailer_id != self.retailer_id:
+                errors["product"] = (
+                    "Product does not belong to this retailer."
+                )
+
+        if self.batch_id and self.retailer_id:
+
+            if self.batch.retailer_id != self.retailer_id:
+                errors["batch"] = (
+                    "Batch does not belong to this retailer."
+                )
+
+        if self.product_id and self.batch_id:
+
+            if self.batch.product_id != self.product_id:
+                errors["batch"] = (
+                    "Batch does not belong to this product."
+                )
+
+        if self.branch_id and self.batch_id:
+
+            if self.batch.branch_id != self.branch_id:
+                errors["batch"] = (
+                    "Batch does not belong to this branch."
+                )
+
+        if self.expiry_date and self.batch_id:
+
+            if self.batch.expiry_date != self.expiry_date:
+                errors["expiry_date"] = (
+                    "Expiry date must match the selected batch."
+                )
+
+        if self.qty is not None and self.qty <= 0:
+            errors["qty"] = (
+                "Quantity must be greater than 0."
+            )
+
+        if self.free_qty is not None and self.free_qty < 0:
+            errors["free_qty"] = (
+                "Free quantity cannot be negative."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+
+        if self.qty is None or self.qty <= 0:
+            raise ValidationError(
+                {"qty": "Quantity must be greater than 0."}
+            )
+
+        if self.free_qty is None or self.free_qty < 0:
+            raise ValidationError(
+                {"free_qty": "Free quantity cannot be negative."}
+            )
+
+        if self.purchase_price is None or self.purchase_price < 0:
+            raise ValidationError(
+                {"purchase_price": "Purchase price cannot be negative."}
+            )
+
+        if self.sale_price is None or self.sale_price < 0:
+            raise ValidationError(
+                {"sale_price": "Sale price cannot be negative."}
+            )
+
+        if self.available_after is None or self.available_after < 0:
+            raise ValidationError(
+                {"available_after": "Available stock cannot be negative."}
+            )
+
+        self.total_amount = (
+            Decimal(self.qty) * self.purchase_price
+        )
+
+        update_fields = kwargs.get("update_fields")
+
+        if update_fields is not None:
+            kwargs["update_fields"] = (
+                set(update_fields) | {"total_amount"}
+            )
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return (
+            f"{self.product.name} "
+            f"({self.movement_type})"
+        )
+
+============================================================
+FILE: inventory/models/stock_transaction_models.py
+============================================================
+from decimal import Decimal
+
+from django.db import models
+from django.db.models import Q
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.utils import timezone
+import uuid
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import TRANSACTION_TYPE, STOCK_TRANSACTION_STATUS
+class StockTransaction(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_transactions")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_transactions")
+    transaction_no = models.CharField(max_length=50, unique=True, blank=True)
+    transaction_type = models.CharField(max_length=30, choices=TRANSACTION_TYPE)
+    supplier = models.ForeignKey("masters.Supplier", on_delete=models.PROTECT, null=True, blank=True)
+    customer = models.ForeignKey("masters.Customer",on_delete=models.PROTECT,null=True,blank=True)
+    reference_no = models.CharField(max_length=50, null=True, blank=True)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    status = models.CharField(max_length=20, choices=STOCK_TRANSACTION_STATUS, default="POSTED")
+    remarks = models.TextField(null=True, blank=True)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["transaction_type"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "branch"]),
+            models.Index(fields=["retailer", "transaction_type"]),
+            models.Index(fields=["retailer", "status"]),
+            models.Index(fields=["branch", "status"]),
+            models.Index(fields=["transaction_type", "status"]),
+            models.Index(fields=["supplier"]),
+            models.Index(fields=["customer"]),
+            models.Index(fields=["reference_no"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(total_amount__gte=0),
+                name="stock_transaction_total_nonnegative"
+            ),
+        ]
+
+    def clean(self):
+
+        super().clean()
+
+        errors = {}
+
+        valid_transaction_types = [
+            choice[0] for choice in TRANSACTION_TYPE
+        ]
+
+        valid_statuses = [
+            choice[0] for choice in STOCK_TRANSACTION_STATUS
+        ]
+
+        if (
+            self.transaction_type
+            and self.transaction_type not in valid_transaction_types
+        ):
+            errors["transaction_type"] = (
+                "Invalid transaction type."
+            )
+
+        if self.status and self.status not in valid_statuses:
+            errors["status"] = (
+                "Invalid stock transaction status."
+            )
+
+        if self.branch_id and self.retailer_id:
+
+            if self.branch.retailer_id != self.retailer_id:
+                errors["branch"] = (
+                    "Selected branch does not belong to this retailer."
+                )
+
+        if self.supplier_id and self.retailer_id:
+
+            if self.supplier.retailer_id != self.retailer_id:
+                errors["supplier"] = (
+                    "Selected supplier does not belong to this retailer."
+                )
+
+        if self.customer_id and self.retailer_id:
+
+            if self.customer.retailer_id != self.retailer_id:
+                errors["customer"] = (
+                    "Selected customer does not belong to this retailer."
+                )
+
+        if self.total_amount is not None and self.total_amount < 0:
+            errors["total_amount"] = (
+                "Total amount cannot be negative."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+
+        if not self.transaction_type:
+            raise ValidationError(
+                {"transaction_type": "Transaction type is required."}
+            )
+
+        if self.total_amount is None or self.total_amount < 0:
+            raise ValidationError(
+                {"total_amount": "Total amount cannot be negative."}
+            )
+
+        is_new = self._state.adding
+        generate_transaction_no = not self.transaction_no
+
+        if generate_transaction_no and is_new:
+            self.transaction_no = f"TEMP-{uuid.uuid4().hex}"
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+        if is_new and generate_transaction_no:
+
+            year = timezone.localdate().year
+
+            self.transaction_no = (
+                f"ST-{year}-{self.pk:06d}"
+            )
+
+            super().save(update_fields=["transaction_no"])
+
+    def __str__(self):
+
+        return self.transaction_no
+
+============================================================
+FILE: inventory/models/stock_transfer_models.py
+============================================================
+
+from decimal import Decimal
+import uuid
+
+from django.db import models
+from django.db.models import F, Q
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.utils import timezone
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+from .constants import TRANSFER_STATUS
+class StockTransfer(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_transfers")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_transfers")
+    transfer_no = models.CharField(max_length=50, unique=True, blank=True)
+    from_branch = models.ForeignKey("branches.Branch",on_delete=models.PROTECT,related_name="stock_out")
+    to_branch = models.ForeignKey("branches.Branch",on_delete=models.PROTECT,related_name="stock_in")
+    product = models.ForeignKey("masters.Product", on_delete=models.PROTECT)
+    batch = models.ForeignKey("inventory.StockBatch", on_delete=models.PROTECT)
+    quantity = models.IntegerField()
+    unit_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    status = models.CharField(max_length=20, choices=TRANSFER_STATUS, default="PENDING")
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["from_branch"]),
+            models.Index(fields=["to_branch"]),
+            models.Index(fields=["product"]),
+            models.Index(fields=["batch"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["created_at"]),
+            models.Index(fields=["retailer", "status"]),
+            models.Index(fields=["from_branch", "status"]),
+            models.Index(fields=["to_branch", "status"]),
+            models.Index(fields=["from_branch", "to_branch"]),
+            models.Index(fields=["product", "batch"]),
+            models.Index(fields=["retailer", "product"]),
+            models.Index(fields=["created_at", "status"]),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0),
+                name="stock_transfer_quantity_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(unit_cost__gte=0),
+                name="stock_transfer_unit_cost_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(total_cost__gte=0),
+                name="stock_transfer_total_cost_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=~Q(from_branch=F("to_branch")),
+                name="stock_transfer_different_branches"
+            ),
+        ]
+
+    def clean(self):
+
+        super().clean()
+
+        errors = {}
+
+        valid_statuses = [
+            choice[0] for choice in TRANSFER_STATUS
+        ]
+
+        if self.status and self.status not in valid_statuses:
+            errors["status"] = "Invalid transfer status."
+
+        if (
+            self.from_branch_id
+            and self.to_branch_id
+            and self.from_branch_id == self.to_branch_id
+        ):
+            errors["to_branch"] = (
+                "Source and destination branches cannot be the same."
+            )
+
+        if self.retailer_id:
+
+            if self.from_branch_id:
+                if self.from_branch.retailer_id != self.retailer_id:
+                    errors["from_branch"] = (
+                        "Source branch does not belong to this retailer."
+                    )
+
+            if self.to_branch_id:
+                if self.to_branch.retailer_id != self.retailer_id:
+                    errors["to_branch"] = (
+                        "Destination branch does not belong to this retailer."
+                    )
+
+            if self.product_id:
+                if self.product.retailer_id != self.retailer_id:
+                    errors["product"] = (
+                        "Product does not belong to this retailer."
+                    )
+
+            if self.batch_id:
+                if self.batch.retailer_id != self.retailer_id:
+                    errors["batch"] = (
+                        "Batch does not belong to this retailer."
+                    )
+
+        if self.product_id and self.batch_id:
+            if self.batch.product_id != self.product_id:
+                errors["batch"] = (
+                    "Selected batch does not belong to this product."
+                )
+
+        if self.from_branch_id and self.batch_id:
+            if self.batch.branch_id != self.from_branch_id:
+                errors["batch"] = (
+                    "Selected batch does not belong to the source branch."
+                )
+
+        if self.quantity is not None and self.quantity <= 0:
+            errors["quantity"] = (
+                "Transfer quantity must be greater than 0."
+            )
+
+        if self.unit_cost is not None and self.unit_cost < 0:
+            errors["unit_cost"] = (
+                "Unit cost cannot be negative."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+
+        if self.quantity is None or self.quantity <= 0:
+            raise ValidationError(
+                {"quantity": "Quantity must be greater than 0."}
+            )
+
+        if self.unit_cost is None or self.unit_cost < 0:
+            raise ValidationError(
+                {"unit_cost": "Unit cost cannot be negative."}
+            )
+
+        is_new = self._state.adding
+        generate_transfer_no = not self.transfer_no
+
+        self.total_cost = (
+            Decimal(self.quantity) * self.unit_cost
+        )
+
+        if generate_transfer_no and is_new:
+            self.transfer_no = f"TEMP-{uuid.uuid4().hex}"
+
+        update_fields = kwargs.get("update_fields")
+
+        if update_fields is not None:
+            kwargs["update_fields"] = (
+                set(update_fields) | {"total_cost"}
+            )
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+        if is_new and generate_transfer_no:
+
+            year = timezone.localdate().year
+
+            self.transfer_no = (
+                f"TR-{year}-{self.pk:06d}"
+            )
+
+            super().save(update_fields=["transfer_no"])
+
+    def __str__(self):
+
+        return self.transfer_no
+
+============================================================
+FILE: masters/models/customers_models.py
+============================================================
+from django.db import models
+from accounts.models import Retailer
+from branches.models import Branch
+
+class Customer(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="customers")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="customers")
+    name = models.CharField(max_length=150)
+    mobile = models.CharField(max_length=15)
+    email = models.EmailField(null=True, blank=True)
+    address = models.TextField(null=True, blank=True)
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "customers"
+
+        ordering = ["-id"]
+
+        unique_together = [
+            ("retailer", "mobile")
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.mobile})"
+
+class RetailerCustomer(models.Model):
+
+    retailer = models.ForeignKey(Retailer,on_delete=models.CASCADE,related_name="retailer_customers")
+    customer = models.ForeignKey(Customer,on_delete=models.CASCADE,related_name="retailer_links")
+    branch = models.ForeignKey(Branch,on_delete=models.SET_NULL,null=True,blank=True,related_name="retailer_customers")
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "retailer_customers"
+        ordering = ["-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["retailer", "customer"],
+                name="unique_customer_per_retailer"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.customer.name} - {self.retailer}"
+============================================================
+FILE: masters/models/__init__.py
+============================================================
+from .products_models import *
+from .suppliers_models import *
+from .sales_offer_models import *
+from .manufacturers_models import *
+from .products_category_models import *
+from .customers_models import *
+from .product_variants_models import *
+============================================================
+FILE: masters/models/manufacturers_models.py
+============================================================
+from django.db import models
+from accounts.models import Retailer
+from branches.models import Branch
+
+class Manufacturer(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="manufacturers")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="manufacturers")
+    name = models.CharField(max_length=255)
+    gst_no = models.CharField(max_length=20, blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "manufacturers"
+        ordering = ["name"]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["retailer", "name"],
+                name="unique_manufacturer_name_per_retailer"
+            )
+        ]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["name"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+    def __str__(self):
+        return self.name
+============================================================
+FILE: masters/models/products_category_models.py
+============================================================
+from django.db import models
+from accounts.models import Retailer
+from branches.models import Branch
+
+class Category(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="categories")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="categories")
+    name = models.CharField(max_length=100)
+    code = models.CharField(max_length=20, blank=True, null=True)
+    description = models.TextField(blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "categories"
+
+        ordering = ["name"]
+
+        unique_together = [
+            ("retailer", "name"),
+            ("retailer", "code"),
+        ]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["name"]),
+            models.Index(fields=["code"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+    def save(self, *args, **kwargs):
+
+        if self.code:
+            self.code = self.code.upper()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+============================================================
+FILE: masters/models/products_models.py
+============================================================
+
+from django.db import models
+from .products_category_models import Category
+from .manufacturers_models import Manufacturer
+from accounts.models import Retailer
+
+
+class Product(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="products")
+    name = models.CharField(max_length=255)
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
+    manufacturer = models.ForeignKey(Manufacturer, on_delete=models.PROTECT, related_name="products")
+    strength = models.CharField(max_length=100, blank=True, default="", help_text="Example: 500mg, 650mg")
+    prescription_required = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "products"
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["retailer", "name", "manufacturer", "strength"],
+                name="unique_product_per_retailer"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["name"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+    def __str__(self):
+        if self.strength:
+            return f"{self.name} {self.strength}"
+        return self.name
+
+============================================================
+FILE: masters/models/product_variants_models.py
+============================================================
+from django.db import models
+from django.core.validators import MinValueValidator
+from .products_models import Product
+
+
+class ProductVariant(models.Model):
+    product = models.ForeignKey(Product,on_delete=models.PROTECT,related_name="variants")
+    variant_name = models.CharField(max_length=100)
+    units_per_pack = models.PositiveIntegerField(default=1,validators=[MinValueValidator(1)])
+    loose_sale_allowed = models.BooleanField(default=True)
+    barcode = models.CharField(max_length=100, blank=True, null=True)
+    sku = models.CharField(max_length=100, blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "product_variants"
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "variant_name"],
+                name="unique_variant_name_per_product"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.product.name} - {self.variant_name}"
+============================================================
+FILE: masters/models/sales_offer_models.py
+============================================================
+from django.db import models
+from .products_models import Product
+from .products_category_models import Category
+from .manufacturers_models import Manufacturer
+from accounts.models import Retailer
+from branches.models import Branch
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+class SalesOffer(models.Model):
+    OFFER_TYPE_CHOICES = [
+        ("PRODUCT_DISCOUNT", "Product Discount"),
+        ("CATEGORY_DISCOUNT", "Category Discount"),
+        ("BUY_X_GET_Y", "Buy X Get Y"),
+        ("QUANTITY_DISCOUNT", "Quantity Discount"),
+        ("FLAT_DISCOUNT", "Flat Discount"),
+        ("BILL_AMOUNT_DISCOUNT", "Bill Amount Discount"),
+        ("MANUFACTURER_DISCOUNT", "Manufacturer Discount"),
+        ("EXPIRY_CLEARANCE", "Expiry Clearance"),
+        ("FESTIVAL_OFFER", "Festival Offer"),
+        ("MEMBER_DISCOUNT", "Member Discount"),
+    ]
+    DISCOUNT_TYPE_CHOICES = [("PERCENTAGE", "Percentage"), ("FLAT", "Flat")]
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="sales_offers")
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="sales_offers")
+    name = models.CharField(max_length=255)
+    offer_type = models.CharField(max_length=30, choices=OFFER_TYPE_CHOICES)
+    discount_type = models.CharField(max_length=20, choices=DISCOUNT_TYPE_CHOICES, default="PERCENTAGE")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="offers", blank=True, null=True)
+    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name="offers", blank=True, null=True)
+    manufacturer = models.ForeignKey(Manufacturer, on_delete=models.CASCADE, related_name="offers", blank=True, null=True)
+    discount_percentage = models.DecimalField(max_digits=5, decimal_places=2, blank=True, null=True)
+    flat_discount_amount = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+    buy_quantity = models.PositiveIntegerField(blank=True, null=True)
+    free_quantity = models.PositiveIntegerField(blank=True, null=True)
+    minimum_quantity = models.PositiveIntegerField(blank=True, null=True)
+    minimum_bill_amount = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+    expiry_before_days = models.PositiveIntegerField(blank=True, null=True)
+    member_type = models.CharField(max_length=100, blank=True, null=True)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_active = models.BooleanField(default=True)
+    
+    deleted_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        db_table = "sales_offers"
+
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(fields=["retailer"]),
+            models.Index(fields=["branch"]),
+            models.Index(fields=["offer_type"]),
+            models.Index(fields=["start_date"]),
+            models.Index(fields=["end_date"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def is_valid_offer(self):
+
+        today = timezone.now().date()
+
+        return (
+            self.is_active and
+            self.start_date <= today <= self.end_date
+        )
+    
+    def clean(self):
+
+        if self.start_date and self.end_date:
+            if self.start_date > self.end_date:
+                raise ValidationError({
+                    "end_date": "End date cannot be earlier than start date."
+                })
+
+        if self.discount_type == "PERCENTAGE":
+
+            if self.discount_percentage is None:
+                raise ValidationError({
+                    "discount_percentage": "Discount percentage is required."
+                })
+
+            if not 0 < self.discount_percentage <= 100:
+                raise ValidationError({
+                    "discount_percentage": "Discount percentage must be greater than 0 and cannot exceed 100."
+                })
+
+        elif self.discount_type == "FLAT":
+
+            if self.flat_discount_amount is None:
+                raise ValidationError({
+                    "flat_discount_amount": "Flat discount amount is required."
+                })
+
+            if self.flat_discount_amount <= 0:
+                raise ValidationError({
+                    "flat_discount_amount": "Flat discount amount must be greater than 0."
+                })
+
+        if self.offer_type == "PRODUCT_DISCOUNT" and not self.product:
+            raise ValidationError({
+                "product": "Product is required for product discount."
+            })
+
+        if self.offer_type == "CATEGORY_DISCOUNT" and not self.category:
+            raise ValidationError({
+                "category": "Category is required for category discount."
+            })
+
+        if self.offer_type == "MANUFACTURER_DISCOUNT" and not self.manufacturer:
+            raise ValidationError({
+                "manufacturer": "Manufacturer is required for manufacturer discount."
+            })
+
+        if self.offer_type == "BUY_X_GET_Y":
+
+            if not self.buy_quantity or self.buy_quantity < 1:
+                raise ValidationError({
+                    "buy_quantity": "Buy quantity must be at least 1."
+                })
+
+            if not self.free_quantity or self.free_quantity < 1:
+                raise ValidationError({
+                    "free_quantity": "Free quantity must be at least 1."
+                })
+
+        if self.offer_type == "QUANTITY_DISCOUNT":
+
+            if not self.minimum_quantity or self.minimum_quantity < 1:
+                raise ValidationError({
+                    "minimum_quantity": "Minimum quantity must be at least 1."
+                })
+
+        if self.offer_type == "BILL_AMOUNT_DISCOUNT":
+
+            if self.minimum_bill_amount is None or self.minimum_bill_amount <= 0:
+                raise ValidationError({
+                    "minimum_bill_amount": "Minimum bill amount must be greater than 0."
+                })
+
+        if self.offer_type == "EXPIRY_CLEARANCE":
+
+            if self.expiry_before_days is None or self.expiry_before_days < 1:
+                raise ValidationError({
+                    "expiry_before_days": "Expiry clearance days must be at least 1."
+                })
+
+        if self.offer_type == "MEMBER_DISCOUNT":
+
+            if not self.member_type:
+                raise ValidationError({
+                    "member_type": "Member type is required."
+                })
+
+        if self.branch_id and self.retailer_id:
+            if self.branch.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "branch": "Selected branch does not belong to this retailer."
+                })
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+============================================================
+FILE: masters/models/suppliers_models.py
+============================================================
+
+from django.db import models
+from branches.models import Branch
+from accounts.models import Retailer
+
+
+class Supplier(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="suppliers")
+    branches = models.ManyToManyField(Branch, related_name="suppliers")
+    name = models.CharField(max_length=255)
+    contact_person = models.CharField(max_length=255, blank=True, null=True)
+    phone = models.CharField(max_length=15)
+    alternate_phone = models.CharField(max_length=15, blank=True, null=True)
+    email = models.EmailField(blank=True, null=True)
+    gst_no = models.CharField(max_length=20, blank=True, null=True)
+    drug_license_no = models.CharField(max_length=50, blank=True, null=True)
+    address = models.TextField(blank=True, null=True)
+    city = models.CharField(max_length=100, blank=True, null=True)
+    state = models.CharField(max_length=100, blank=True, null=True)
+    pincode = models.CharField(max_length=10, blank=True, null=True)
+    opening_balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    is_active = models.BooleanField(default=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ["name"]
+
+        indexes = [
+            models.Index(fields=["name"]),
+            models.Index(fields=["phone"]),
+            models.Index(fields=["gst_no"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["retailer", "phone"],
+                name="unique_supplier_phone_per_retailer"
+            ),
+            models.UniqueConstraint(
+                fields=["retailer", "gst_no"],
+                name="unique_supplier_gst_per_retailer",
+                condition=models.Q(gst_no__isnull=False)
+            ),
+        ]
+
+============================================================
+FILE: notifications/models.py
+============================================================
+
+from django.conf import settings
+from django.db import models
+
+
+class Notification(models.Model):
+
+    NOTIFICATION_SCOPES = (
+        ("platform", "Platform"),
+        ("retailer", "Retailer"),
+    )
+
+    NOTIFICATION_TYPES = (
+        ("new_retailer", "New Retailer Registered"),
+        ("subscription_created", "Subscription Created"),
+        ("subscription_expiring", "Subscription Expiring"),
+        ("subscription_expired", "Subscription Expired"),
+        ("payment_received", "Payment Received"),
+        ("payment_failed", "Payment Failed"),
+        ("low_stock", "Low Stock"),
+        ("expiry_soon", "Expiry Soon"),
+        ("expired_product", "Expired Product"),
+        ("sale_completed", "Sale Completed"),
+        ("purchase_received", "Purchase Received"),
+        ("stock_transfer_received", "Stock Transfer Received"),
+        ("staff_added", "Staff Added"),
+        ("backup_completed", "Backup Completed"),
+        ("backup_failed", "Backup Failed"),
+        ("system_alert", "System Alert"),
+        ("general", "General"),
+    )
+
+    PRIORITY_CHOICES = (
+        ("low", "Low"),
+        ("normal", "Normal"),
+        ("high", "High"),
+        ("critical", "Critical"),
+    )
+
+    scope = models.CharField(max_length=20,choices=NOTIFICATION_SCOPES,default="retailer",)
+    retailer = models.ForeignKey("accounts.Retailer",on_delete=models.CASCADE,related_name="notifications",null=True,blank=True,)
+    branch = models.ForeignKey("branches.Branch",on_delete=models.CASCADE,related_name="notifications",null=True,blank=True,)
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="notifications",)
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    notification_type = models.CharField(max_length=50,choices=NOTIFICATION_TYPES,default="general",)
+    priority = models.CharField(max_length=20,choices=PRIORITY_CHOICES,default="normal",)
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True,blank=True,)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["recipient", "is_read", "-created_at"],
+                name="notif_rec_read_created_idx",
+            ),
+            models.Index(
+                fields=["scope", "created_at"],
+                name="notif_scope_created_idx",
+            ),
+            models.Index(
+                fields=["retailer", "created_at"],
+                name="notif_retailer_created_idx",
+            ),
+            models.Index(
+                fields=["branch", "created_at"],
+                name="notif_branch_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} - {self.recipient}"
+
+    def mark_as_read(self):
+        from django.utils import timezone
+
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = timezone.now()
+            self.save(update_fields=["is_read", "read_at", "updated_at"])
+
+============================================================
+FILE: settings/models/__init__.py
+============================================================
+from .models import *
+
+============================================================
+FILE: settings/models/models.py
+============================================================
+
+from django.db import models, transaction
+from django.conf import settings
+from django.core.exceptions import ValidationError
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+
+class GeneralSetting(models.Model):
+
+    retailer = models.OneToOneField(Retailer,on_delete=models.CASCADE,related_name="general_setting")
+    currency = models.CharField(max_length=10,default="INR")
+    timezone = models.CharField(max_length=100,default="Asia/Kolkata")
+    low_stock_limit = models.PositiveIntegerField(default=10)
+    enable_gst = models.BooleanField(default=True)
+    enable_barcode = models.BooleanField(default=True)
+    enable_expiry_alert = models.BooleanField(default=True)
+    enable_loose_sale = models.BooleanField(default=True)
+    enable_negative_stock = models.BooleanField(default=False)
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="created_general_settings")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"{self.retailer.name} Settings"
+
+
+class FinancialYear(models.Model):
+
+    retailer = models.ForeignKey(Retailer,on_delete=models.CASCADE,related_name="financial_years")
+    branch = models.ForeignKey(Branch,on_delete=models.SET_NULL,null=True,blank=True,related_name="financial_years")
+    name = models.CharField(max_length=50)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_active = models.BooleanField(default=False)
+    remarks = models.TextField(null=True,blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="created_financial_years")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+
+        ordering = ["-id"]
+
+        indexes = [
+            models.Index(
+                fields=["retailer", "branch"],
+                name="fy_retailer_branch_idx"
+            ),
+            models.Index(
+                fields=["retailer", "is_active"],
+                name="fy_retailer_active_idx"
+            ),
+            models.Index(
+                fields=["start_date", "end_date"],
+                name="fy_date_range_idx"
+            ),
+        ]
+
+        constraints = [
+
+            # One financial year name per retailer-wide scope.
+            models.UniqueConstraint(
+                fields=["retailer", "name"],
+                condition=models.Q(branch__isnull=True),
+                name="unique_retailer_financial_year"
+            ),
+
+            # One financial year name per branch.
+            models.UniqueConstraint(
+                fields=["retailer", "branch", "name"],
+                condition=models.Q(branch__isnull=False),
+                name="unique_branch_financial_year"
+            ),
+
+            # Only one active retailer-wide financial year.
+            models.UniqueConstraint(
+                fields=["retailer"],
+                condition=models.Q(
+                    branch__isnull=True,
+                    is_active=True
+                ),
+                name="unique_active_retailer_financial_year"
+            ),
+
+            # Only one active financial year per branch.
+            models.UniqueConstraint(
+                fields=["retailer", "branch"],
+                condition=models.Q(
+                    branch__isnull=False,
+                    is_active=True
+                ),
+                name="unique_active_branch_financial_year"
+            ),
+        ]
+
+    def clean(self):
+
+        if self.start_date and self.end_date:
+            if self.start_date >= self.end_date:
+                raise ValidationError({
+                    "end_date": "End date must be greater than start date."
+                })
+
+        if self.branch_id and self.retailer_id:
+            if self.branch.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "branch": "Selected branch does not belong to this retailer."
+                })
+
+    def save(self, *args, **kwargs):
+
+        self.full_clean()
+
+        with transaction.atomic():
+
+            if self.is_active:
+
+                queryset = FinancialYear.objects.filter(
+                    retailer_id=self.retailer_id,
+                    branch_id=self.branch_id,
+                    is_active=True
+                )
+
+                if self.pk:
+                    queryset = queryset.exclude(pk=self.pk)
+
+                queryset.update(is_active=False)
+
+            super().save(*args, **kwargs)
+
+    def __str__(self):
+        scope = self.branch.name if self.branch_id else "All Branches"
+        return f"{self.name} | {scope}"
+
+============================================================
+FILE: subscriptions/models.py
+============================================================
+from decimal import Decimal
+
+from django.db import models
+from django.db.models import Q
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.utils import timezone
+
+from accounts.models import Retailer
+
+
+# ==========================================================
+# SUBSCRIPTION PLAN
+# ==========================================================
+
+class SubscriptionPlan(models.Model):
+
+    PLAN_TYPES = (
+        ("trial", "Trial"),
+        ("starter", "Starter"),
+        ("professional", "Professional"),
+        ("enterprise", "Enterprise"),
+    )
+
+    name = models.CharField(max_length=50,unique=True)
+    plan_type = models.CharField(max_length=20,choices=PLAN_TYPES)
+    monthly_price = models.DecimalField(max_digits=10,decimal_places=2,default=Decimal("0.00"),validators=[MinValueValidator(Decimal("0.00"))])
+    yearly_price = models.DecimalField(max_digits=10,decimal_places=2,default=Decimal("0.00"),validators=[MinValueValidator(Decimal("0.00"))])
+    max_users = models.PositiveIntegerField(default=0,help_text="Maximum users allowed. 0 means unlimited.")
+    max_branches = models.PositiveIntegerField(default=0,help_text="Maximum branches allowed. 0 means unlimited.")
+    max_products = models.PositiveIntegerField(default=1000,help_text="Maximum products allowed. 0 means unlimited.")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+
+        super().clean()
+
+        if self.monthly_price < 0:
+            raise ValidationError({
+                "monthly_price": "Monthly price cannot be negative."
+            })
+
+        if self.yearly_price < 0:
+            raise ValidationError({
+                "yearly_price": "Yearly price cannot be negative."
+            })
+
+    def save(self, *args, **kwargs):
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return self.name
+
+    class Meta:
+
+        ordering = ["name"]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(monthly_price__gte=0),
+                name="subscription_plan_monthly_price_nonnegative"
+            ),
+            models.CheckConstraint(
+                condition=Q(yearly_price__gte=0),
+                name="subscription_plan_yearly_price_nonnegative"
+            ),
+        ]
+
+
+# ==========================================================
+# RETAILER SUBSCRIPTION
+# ==========================================================
+
+class RetailerSubscription(models.Model):
+
+    STATUS_CHOICES = (
+        ("active", "Active"),
+        ("expired", "Expired"),
+        ("suspended", "Suspended"),
+    )
+
+    BILLING_CYCLE_CHOICES = (
+        ("monthly", "Monthly"),
+        ("yearly", "Yearly"),
+    )
+
+    retailer = models.OneToOneField(Retailer,on_delete=models.PROTECT,related_name="subscription")
+    plan = models.ForeignKey(SubscriptionPlan,on_delete=models.PROTECT,related_name="subscriptions")
+    billing_cycle = models.CharField(max_length=10,choices=BILLING_CYCLE_CHOICES,default="monthly")
+    start_date = models.DateField()
+    expiry_date = models.DateField()
+    status = models.CharField(max_length=20,choices=STATUS_CHOICES,default="active")
+    auto_renew = models.BooleanField(default=False)
+    cancelled_at = models.DateTimeField(blank=True,null=True)
+    cancelled_reason = models.TextField(blank=True,null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # ------------------------------------------------------
+    # DATE VALIDATION
+    # ------------------------------------------------------
+
+    def clean(self):
+
+        super().clean()
+
+        if self.start_date and self.expiry_date:
+
+            if self.start_date >= self.expiry_date:
+
+                raise ValidationError({
+                    "expiry_date": "Expiry date must be after start date."
+                })
+
+    # ------------------------------------------------------
+    # SUBSCRIPTION STATUS METHODS
+    # ------------------------------------------------------
+
+    def is_expired(self):
+
+        return self.expiry_date < timezone.localdate()
+
+    def is_active(self):
+
+        today = timezone.localdate()
+
+        return (
+            self.status == "active"
+            and self.start_date <= today
+            and self.expiry_date >= today
+        )
+
+    def is_upcoming(self):
+
+        return self.start_date > timezone.localdate()
+
+    # ------------------------------------------------------
+    # SUBSCRIPTION AMOUNT
+    # ------------------------------------------------------
+
+    @property
+    def amount(self):
+
+        if self.billing_cycle == "yearly":
+
+            return self.plan.yearly_price
+
+        return self.plan.monthly_price
+
+    # ------------------------------------------------------
+    # SAVE
+    # ------------------------------------------------------
+
+    def save(self, *args, **kwargs):
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return (
+            f"{self.retailer.name} - "
+            f"{self.plan.name} "
+            f"({self.billing_cycle})"
+        )
+
+    class Meta:
+
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(
+                fields=["status"],
+                name="ret_sub_status_idx"
+            ),
+            models.Index(
+                fields=["expiry_date"],
+                name="ret_sub_expiry_idx"
+            ),
+            models.Index(
+                fields=["billing_cycle"],
+                name="ret_sub_billing_idx"
+            ),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(expiry_date__gt=models.F("start_date")),
+                name="retailer_subscription_valid_dates"
+            ),
+        ]
+
+
+# ==========================================================
+# PAYMENT HISTORY
+# ==========================================================
+
+class PaymentHistory(models.Model):
+
+    PAYMENT_STATUS = (
+        ("pending", "Pending"),
+        ("success", "Success"),
+        ("failed", "Failed"),
+    )
+
+    retailer = models.ForeignKey(Retailer,on_delete=models.PROTECT,related_name="subscription_payments")
+    subscription = models.ForeignKey(RetailerSubscription,on_delete=models.PROTECT,related_name="payment_history")
+    amount = models.DecimalField(max_digits=10,decimal_places=2,validators=[MinValueValidator(Decimal("0.00"))])
+    payment_status = models.CharField(max_length=20,choices=PAYMENT_STATUS,default="pending")
+    transaction_id = models.CharField(max_length=255,blank=True,null=True)
+    payment_date = models.DateTimeField(auto_now_add=True)
+
+    # ------------------------------------------------------
+    # PAYMENT VALIDATION
+    # ------------------------------------------------------
+
+    def clean(self):
+
+        super().clean()
+
+        if self.amount is not None and self.amount < 0:
+
+            raise ValidationError({
+                "amount": "Payment amount cannot be negative."
+            })
+
+        if self.retailer_id and self.subscription_id:
+
+            if self.retailer_id != self.subscription.retailer_id:
+
+                raise ValidationError({
+                    "retailer": (
+                        "The selected subscription does not belong "
+                        "to this retailer."
+                    )
+                })
+
+    # ------------------------------------------------------
+    # SAVE
+    # ------------------------------------------------------
+
+    def save(self, *args, **kwargs):
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+
+        return (
+            f"{self.retailer.name} - "
+            f"₹{self.amount} - "
+            f"{self.payment_status}"
+        )
+
+    class Meta:
+
+        ordering = ["-payment_date"]
+
+        indexes = [
+            models.Index(
+                fields=["payment_status"],
+                name="payment_status_idx"
+            ),
+            models.Index(
+                fields=["transaction_id"],
+                name="payment_transaction_idx"
+            ),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount__gte=0),
+                name="payment_history_amount_nonnegative"
+            ),
+
+            models.UniqueConstraint(
+                fields=["transaction_id"],
+                condition=(
+                    Q(transaction_id__isnull=False)
+                    & ~Q(transaction_id="")
+                ),
+                name="unique_payment_transaction_id"
+            ),
+        ]
+============================================================
+FILE: support/models.py
+============================================================
+
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
+from django.db import models
+from django.utils import timezone
+
+from accounts.models import Retailer
+from branches.models import Branch
+
+
+def validate_support_file_size(file):
+    max_size = 10 * 1024 * 1024  # 10 MB
+
+    if file.size > max_size:
+        raise ValidationError("File size cannot exceed 10 MB.")
+
+
+class SupportCategory(models.Model):
+
+    name = models.CharField(max_length=100,unique=True)
+    description = models.TextField(blank=True,null=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ["name"]
+
+        indexes = [
+            models.Index(
+                fields=["is_active"],
+                name="supp_category_active_idx"
+            ),
+        ]
+
+
+class SupportTicket(models.Model):
+
+    PRIORITY_CHOICES = (
+        ("low", "Low"),
+        ("medium", "Medium"),
+        ("high", "High"),
+        ("critical", "Critical"),
+    )
+
+    STATUS_CHOICES = (
+        ("open", "Open"),
+        ("in_progress", "In Progress"),
+        ("resolved", "Resolved"),
+        ("closed", "Closed"),
+    )
+
+    ticket_number = models.CharField(max_length=50,unique=True,editable=False)
+    retailer = models.ForeignKey(Retailer,on_delete=models.PROTECT,related_name="support_tickets")
+    branch = models.ForeignKey(Branch,on_delete=models.SET_NULL,related_name="support_tickets",null=True,blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,related_name="created_support_tickets",null=True,blank=True)
+    category = models.ForeignKey(SupportCategory,on_delete=models.SET_NULL,related_name="support_tickets",null=True,blank=True)
+    subject = models.CharField(max_length=255)
+    description = models.TextField()
+    priority = models.CharField(max_length=20,choices=PRIORITY_CHOICES,default="medium")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="open")
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,related_name="assigned_support_tickets",null=True,blank=True)
+    is_private = models.BooleanField(default=True)
+    resolved_at = models.DateTimeField(null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.ticket_number
+
+    def clean(self):
+
+        super().clean()
+
+        if self.branch_id and self.retailer_id:
+
+            if self.branch.retailer_id != self.retailer_id:
+                raise ValidationError({
+                    "branch": "Selected branch does not belong to this retailer."
+                })
+
+    def save(self, *args, **kwargs):
+
+        if not self.ticket_number:
+            date_part = timezone.now().strftime("%Y%m%d")
+            unique_part = uuid.uuid4().hex[:12].upper()
+
+            self.ticket_number = f"TKT-{date_part}-{unique_part}"
+
+        previous_status = None
+
+        if self.pk:
+            previous_status = (
+                SupportTicket.objects
+                .filter(pk=self.pk)
+                .values_list("status", flat=True)
+                .first()
+            )
+
+        if self.status == "resolved":
+
+            if not self.resolved_at or previous_status != "resolved":
+                self.resolved_at = timezone.now()
+
+        else:
+            self.resolved_at = None
+
+        self.full_clean()
+
+        update_fields = kwargs.get("update_fields")
+
+        if update_fields is not None:
+            update_fields = set(update_fields)
+
+            if previous_status != self.status:
+                update_fields.add("resolved_at")
+
+            kwargs["update_fields"] = update_fields
+
+        super().save(*args, **kwargs)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(
+                fields=["retailer", "status"],
+                name="supp_tkt_ret_status_idx"
+            ),
+            models.Index(
+                fields=["branch", "status"],
+                name="supp_tkt_branch_status_idx"
+            ),
+            models.Index(
+                fields=["created_by", "status"],
+                name="supp_tkt_creator_status_idx"
+            ),
+            models.Index(
+                fields=["assigned_to", "status"],
+                name="supp_tkt_assign_status_idx"
+            ),
+            models.Index(
+                fields=["priority", "status"],
+                name="supp_tkt_priority_status_idx"
+            ),
+            models.Index(
+                fields=["created_at"],
+                name="supp_tkt_created_idx"
+            ),
+        ]
+
+
+class SupportMessage(models.Model):
+
+    ticket = models.ForeignKey(SupportTicket,on_delete=models.CASCADE,related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,related_name="sent_support_messages",null=True,blank=True)
+    message = models.TextField()
+    is_platform_reply = models.BooleanField(default=False)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+
+        return (
+            f"{self.ticket.ticket_number} - "
+            f"Message {self.pk}"
+        )
+
+    class Meta:
+        ordering = ["created_at"]
+
+        indexes = [
+            models.Index(
+                fields=["ticket", "is_read"],
+                name="supp_msg_ticket_read_idx"
+            ),
+            models.Index(
+                fields=["created_at"],
+                name="supp_msg_created_idx"
+            ),
+        ]
+
+
+class SupportAttachment(models.Model):
+
+    ticket = models.ForeignKey(SupportTicket,on_delete=models.CASCADE,related_name="attachments")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,related_name="uploaded_support_attachments",null=True,blank=True)
+
+    file = models.FileField(
+        upload_to="support_attachments/%Y/%m/",
+        validators=[
+            FileExtensionValidator(
+                allowed_extensions=[
+                    "pdf",
+                    "doc",
+                    "docx",
+                    "xls",
+                    "xlsx",
+                    "csv",
+                    "txt",
+                    "jpg",
+                    "jpeg",
+                    "png",
+                    "webp",
+                    "zip",
+                ]
+            ),
+            validate_support_file_size,
+        ]
+    )
+
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.file.name
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+
+        indexes = [
+            models.Index(
+                fields=["uploaded_at"],
+                name="supp_attach_uploaded_idx"
+            ),
+        ]
+
+
+class PlatformSupportInfo(models.Model):
+
+    company_name = models.CharField(max_length=255)
+    support_email = models.EmailField()
+    support_mobile = models.CharField(max_length=15)
+    whatsapp_number = models.CharField(max_length=15,blank=True,null=True)
+    website = models.URLField(blank=True,null=True)
+    address = models.TextField(blank=True,null=True)
+    support_hours = models.CharField(max_length=255,blank=True,null=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.company_name
+
+    class Meta:
+        verbose_name = "Platform Support Information"
+        verbose_name_plural = "Platform Support Information"
+
+        indexes = [
+            models.Index(
+                fields=["is_active"],
+                name="supp_info_active_idx"
+            ),
+        ]
+
+
+class TicketActivity(models.Model):
+
+    ticket = models.ForeignKey(SupportTicket,on_delete=models.CASCADE,related_name="activities")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,related_name="support_activities",null=True,blank=True)
+    action = models.CharField(max_length=100)
+    remarks = models.TextField(blank=True,null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+
+        return (
+            f"{self.ticket.ticket_number} - "
+            f"{self.action}"
+        )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(
+                fields=["ticket", "created_at"],
+                name="supp_activity_ticket_date_idx"
+            ),
+        ]

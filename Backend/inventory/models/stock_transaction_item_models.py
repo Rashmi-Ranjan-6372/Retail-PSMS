@@ -15,7 +15,7 @@ from .constants import ADJUSTMENT_TYPE
 class StockTransactionItem(models.Model):
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_transaction_items")
     branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_transaction_items")
-    transaction = models.ForeignKey("StockTransaction", on_delete=models.CASCADE, related_name="items")
+    transaction = models.ForeignKey("StockTransaction",on_delete=models.PROTECT,related_name="items",)
     product = models.ForeignKey("masters.Product", on_delete=models.PROTECT)
     batch = models.ForeignKey("inventory.StockBatch", on_delete=models.PROTECT)
     movement_type = models.CharField(max_length=10, choices=ADJUSTMENT_TYPE)

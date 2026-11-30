@@ -1,4 +1,4 @@
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
 from django.utils import timezone
@@ -7,10 +7,16 @@ from inventory.models.stock_transaction_models import StockTransaction
 from inventory.models.stock_transaction_item_models import StockTransactionItem
 from inventory.models.stock_batch_models import StockBatch
 
-from subscriptions.utils import (
-    check_subscription_write_access,
-    validate_branch_subscription,
-)
+from subscriptions.utils import check_subscription_write_access
+from accounts.permissions import is_platform_owner
+
+# =====================================================
+# CONSTANTS
+# =====================================================
+
+MONEY_PLACES = Decimal("0.01")
+ZERO = Decimal("0.00")
+
 
 # =====================================================
 # VALIDATE DECIMAL
@@ -30,6 +36,38 @@ def validate_decimal(value, field_name):
     if value < 0:
         raise ValueError(f"{field_name} cannot be negative.")
 
+    if value.as_tuple().exponent < -2:
+        raise ValueError(f"{field_name} cannot have more than 2 decimal places.")
+
+    return value.quantize(MONEY_PLACES)
+
+
+# =====================================================
+# VALIDATE WHOLE NUMBER
+# =====================================================
+
+
+def validate_whole_number(value, field_name, allow_zero=False):
+
+    try:
+        value = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(f"{field_name} must be a valid integer.")
+
+    if not value.is_finite() or value != value.to_integral_value():
+        raise ValueError(f"{field_name} must be a whole number.")
+
+    value = int(value)
+
+    if allow_zero:
+        if value < 0:
+            raise ValueError(f"{field_name} cannot be negative.")
+    elif value <= 0:
+        raise ValueError(f"{field_name} must be greater than zero.")
+
+    if value > 2147483647:
+        raise ValueError(f"{field_name} exceeds the maximum allowed quantity.")
+
     return value
 
 
@@ -39,6 +77,9 @@ def validate_decimal(value, field_name):
 
 
 def validate_purchase_item(item, retailer, branch):
+
+    if not isinstance(item, dict):
+        raise ValueError("Each purchase item must be a valid object.")
 
     product = item.get("product")
 
@@ -51,31 +92,46 @@ def validate_purchase_item(item, retailer, branch):
     if not product.is_active:
         raise ValueError(f"Product {product} is inactive.")
 
-    try:
-        qty = int(item.get("qty"))
-        free_qty = int(item.get("free_qty", 0))
-    except (TypeError, ValueError):
-        raise ValueError("Purchase quantity and free quantity must be integers.")
+    qty = validate_whole_number(
+        item.get("qty"),
+        "Purchase quantity",
+    )
 
-    if qty <= 0:
-        raise ValueError("Purchase quantity must be greater than 0.")
+    free_qty = validate_whole_number(
+        item.get("free_qty", 0),
+        "Free quantity",
+        allow_zero=True,
+    )
 
-    if free_qty < 0:
-        raise ValueError("Free quantity cannot be negative.")
+    total_qty = qty + free_qty
+
+    if total_qty > 2147483647:
+        raise ValueError("Total stock quantity exceeds the maximum allowed.")
 
     batch_no = item.get("batch_no")
 
     if not batch_no or not str(batch_no).strip():
         raise ValueError("Batch number is required.")
 
-    purchase_price = validate_decimal(item.get("purchase_price"), "Purchase price")
+    batch_no = str(batch_no).strip()
 
-    sale_price = validate_decimal(item.get("sale_price"), "Sale price")
+    purchase_price = validate_decimal(
+        item.get("purchase_price"),
+        "Purchase price",
+    )
 
-    mrp = validate_decimal(item.get("mrp"), "MRP")
+    sale_price = validate_decimal(
+        item.get("sale_price"),
+        "Sale price",
+    )
+
+    mrp = validate_decimal(
+        item.get("mrp"),
+        "MRP",
+    )
 
     if mrp <= 0:
-        raise ValueError("MRP must be greater than 0.")
+        raise ValueError("MRP must be greater than zero.")
 
     if sale_price > mrp:
         raise ValueError("Sale price cannot be greater than MRP.")
@@ -93,18 +149,216 @@ def validate_purchase_item(item, retailer, branch):
     if manufacture_date and manufacture_date > expiry_date:
         raise ValueError("Manufacture date cannot be after expiry date.")
 
+    if manufacture_date and manufacture_date > timezone.localdate():
+        raise ValueError("Manufacture date cannot be in the future.")
+
+    item_total = (Decimal(qty) * purchase_price).quantize(MONEY_PLACES)
+
+    if item_total >= Decimal("10000000000"):
+        raise ValueError(
+            f"Purchase amount for batch {batch_no} exceeds the allowed limit."
+        )
+
     return {
         "product": product,
         "qty": qty,
         "free_qty": free_qty,
-        "batch_no": str(batch_no).strip(),
+        "total_qty": total_qty,
+        "batch_no": batch_no,
         "purchase_price": purchase_price,
         "sale_price": sale_price,
         "mrp": mrp,
         "expiry_date": expiry_date,
         "manufacture_date": manufacture_date,
-        "total_qty": qty + free_qty,
+        "item_total": item_total,
     }
+
+
+# =====================================================
+# VALIDATE PURCHASE CREATOR
+# =====================================================
+
+
+def validate_purchase_creator(created_by, retailer, branch, platform_owner):
+
+    if not created_by:
+        raise ValueError("Purchase creator is required.")
+
+    if not created_by.is_active:
+        raise ValueError("Purchase creator is inactive.")
+
+    if platform_owner:
+        return
+
+    if created_by.retailer_id != retailer.id:
+        raise ValueError("Purchase creator does not belong to this retailer.")
+
+    # Branch-level users must operate within their assigned branch.
+    # Retailer-level users with branch=None can manage retailer branches.
+    creator_branch_id = getattr(created_by, "branch_id", None)
+
+    if creator_branch_id and creator_branch_id != branch.id:
+        raise ValueError(
+            "You do not have permission to create purchases for this branch."
+        )
+
+
+# =====================================================
+# VALIDATE PURCHASE BRANCH
+# =====================================================
+
+
+def validate_purchase_branch(retailer, branch):
+
+    if not branch:
+        raise ValueError("Branch is required.")
+
+    if branch.retailer_id != retailer.id:
+        raise ValueError("Branch does not belong to this retailer.")
+
+    if not branch.is_active or branch.deleted_at is not None:
+        raise ValueError("Cannot create a purchase for an inactive or deleted branch.")
+
+
+# =====================================================
+# VALIDATE PURCHASE SUPPLIER
+# =====================================================
+
+
+def validate_purchase_supplier(retailer, branch, supplier):
+
+    if not supplier:
+        raise ValueError("Supplier is required.")
+
+    if supplier.retailer_id != retailer.id:
+        raise ValueError("Supplier does not belong to this retailer.")
+
+    if not supplier.is_active:
+        raise ValueError("Supplier is inactive.")
+
+    if supplier.deleted_at is not None:
+        raise ValueError("Supplier has been deleted.")
+
+    if not supplier.branches.filter(pk=branch.pk).exists():
+        raise ValueError("Supplier is not assigned to this branch.")
+
+
+# =====================================================
+# VALIDATE DUPLICATE BATCH ITEMS
+# =====================================================
+
+
+def validate_duplicate_batch_items(validated_items):
+
+    batch_items = {}
+
+    for item in validated_items:
+
+        key = (
+            item["product"].id,
+            item["batch_no"],
+        )
+
+        if key not in batch_items:
+            batch_items[key] = item
+            continue
+
+        existing = batch_items[key]
+
+        if (
+            existing["expiry_date"] != item["expiry_date"]
+            or existing["manufacture_date"] != item["manufacture_date"]
+            or existing["purchase_price"] != item["purchase_price"]
+            or existing["sale_price"] != item["sale_price"]
+            or existing["mrp"] != item["mrp"]
+        ):
+            raise ValueError(
+                f"Duplicate batch {item['batch_no']} has inconsistent details. "
+                "Combine the quantities into one purchase item."
+            )
+
+        existing["qty"] += item["qty"]
+        existing["free_qty"] += item["free_qty"]
+        existing["total_qty"] += item["total_qty"]
+        existing["item_total"] += item["item_total"]
+
+    return list(batch_items.values())
+
+
+# =====================================================
+# UPDATE EXISTING BATCH
+# =====================================================
+
+
+def update_existing_batch(
+    *,
+    batch,
+    supplier,
+    total_qty,
+    purchase_price,
+    sale_price,
+    mrp,
+    expiry_date,
+    manufacture_date,
+):
+
+    # Never silently change the supplier associated with an existing batch.
+    if batch.supplier_id != supplier.id:
+        raise ValueError(
+            f"Batch {batch.batch_no} is already associated " "with another supplier."
+        )
+
+    if batch.expiry_date != expiry_date:
+        raise ValueError(f"Expiry date does not match existing batch {batch.batch_no}.")
+
+    if batch.manufacture_date != manufacture_date:
+        raise ValueError(
+            f"Manufacture date does not match existing batch {batch.batch_no}."
+        )
+
+    old_quantity = batch.quantity
+
+    if old_quantity < 0:
+        raise ValueError("Existing batch quantity is invalid.")
+
+    # Weighted-average purchase price.
+    if old_quantity + total_qty > 0:
+
+        total_existing_value = Decimal(old_quantity) * batch.purchase_price
+
+        total_new_value = Decimal(total_qty) * purchase_price
+
+        weighted_average = (
+            (total_existing_value + total_new_value) / Decimal(old_quantity + total_qty)
+        ).quantize(
+            MONEY_PLACES,
+            rounding=ROUND_HALF_UP,
+        )
+
+    else:
+        weighted_average = purchase_price
+
+    batch.quantity += total_qty
+    batch.available_qty += total_qty
+
+    batch.purchase_price = weighted_average
+
+    # Latest selling price and MRP are applied to the batch.
+    batch.sale_price = sale_price
+    batch.mrp = mrp
+
+    batch.save(
+        update_fields=[
+            "quantity",
+            "available_qty",
+            "purchase_price",
+            "sale_price",
+            "mrp",
+            "updated_at",
+        ]
+    )
+
+    return batch
 
 
 # =====================================================
@@ -123,49 +377,81 @@ def create_purchase(
     remarks=None,
 ):
 
-    # =====================================================
+    # =================================================
+    # VALIDATE RETAILER
+    # =================================================
+
+    if not retailer:
+        raise ValueError("Retailer is required.")
+
+    # =================================================
+    # VALIDATE CREATOR AND PLATFORM OWNER
+    # =================================================
+
+    platform_owner = created_by is not None and is_platform_owner(created_by)
+
+    # =================================================
     # SUBSCRIPTION VALIDATION
-    # =====================================================
+    # =================================================
 
-    check_subscription_write_access(retailer)
-    validate_branch_subscription(retailer)
+    if not platform_owner:
+        check_subscription_write_access(retailer)
 
-    # =====================================================
-    # RETAILER / BRANCH VALIDATION
-    # =====================================================
+    # =================================================
+    # VALIDATE BRANCH
+    # =================================================
 
-    if not branch:
-        raise ValueError("Branch is required.")
+    validate_purchase_branch(
+        retailer,
+        branch,
+    )
 
-    if branch.retailer_id != retailer.id:
-        raise ValueError("Branch does not belong to this retailer.")
+    # =================================================
+    # VALIDATE SUPPLIER
+    # =================================================
 
-    if not supplier:
-        raise ValueError("Supplier is required.")
+    validate_purchase_supplier(
+        retailer,
+        branch,
+        supplier,
+    )
 
-    if supplier.retailer_id != retailer.id:
-        raise ValueError("Supplier does not belong to this retailer.")
+    # =================================================
+    # VALIDATE CREATOR
+    # =================================================
+
+    validate_purchase_creator(
+        created_by,
+        retailer,
+        branch,
+        platform_owner,
+    )
+
+    # =================================================
+    # VALIDATE ITEMS
+    # =================================================
 
     if not items:
         raise ValueError("At least one purchase item is required.")
-
-    # =====================================================
-    # VALIDATE ALL ITEMS BEFORE STOCK MOVEMENT
-    # =====================================================
 
     validated_items = []
 
     for item in items:
 
-        validated_item = validate_purchase_item(item, retailer, branch)
+        validated_items.append(
+            validate_purchase_item(
+                item,
+                retailer,
+                branch,
+            )
+        )
 
-        validated_items.append(validated_item)
+    # Combine repeated product/batch entries safely.
+    validated_items = validate_duplicate_batch_items(validated_items)
 
-    total_amount = Decimal("0.00")
-
-    # =====================================================
-    # CREATE STOCK TRANSACTION
-    # =====================================================
+    # =================================================
+    # CREATE PURCHASE TRANSACTION
+    # =================================================
 
     purchase = StockTransaction.objects.create(
         retailer=retailer,
@@ -176,14 +462,15 @@ def create_purchase(
         created_by=created_by,
     )
 
-    # =====================================================
+    total_amount = ZERO
+
+    # =================================================
     # PROCESS PURCHASE ITEMS
-    # =====================================================
+    # =================================================
 
     for item in validated_items:
 
         product = item["product"]
-
         qty = item["qty"]
         free_qty = item["free_qty"]
         total_qty = item["total_qty"]
@@ -197,9 +484,11 @@ def create_purchase(
         expiry_date = item["expiry_date"]
         manufacture_date = item["manufacture_date"]
 
-        # =====================================================
+        item_total = item["item_total"]
+
+        # =============================================
         # FIND OR CREATE STOCK BATCH
-        # =====================================================
+        # =============================================
 
         batch, created = StockBatch.objects.select_for_update().get_or_create(
             retailer=retailer,
@@ -220,52 +509,35 @@ def create_purchase(
             },
         )
 
-        # =====================================================
-        # UPDATE EXISTING BATCH
-        # =====================================================
+        # =============================================
+        # UPDATE EXISTING STOCK BATCH
+        # =============================================
 
         if not created:
 
-            if batch.expiry_date != expiry_date:
-                raise ValueError(
-                    f"Expiry date does not match existing batch " f"{batch_no}."
-                )
-
-            if batch.manufacture_date != manufacture_date:
-                raise ValueError(
-                    f"Manufacture date does not match existing batch " f"{batch_no}."
-                )
-
-            batch.quantity += total_qty
-            batch.available_qty += total_qty
-
-            batch.purchase_price = purchase_price
-            batch.sale_price = sale_price
-            batch.mrp = mrp
-
-            batch.save(
-                update_fields=[
-                    "quantity",
-                    "available_qty",
-                    "purchase_price",
-                    "sale_price",
-                    "mrp",
-                    "is_expired",
-                    "updated_at",
-                ]
+            batch = update_existing_batch(
+                batch=batch,
+                supplier=supplier,
+                total_qty=total_qty,
+                purchase_price=purchase_price,
+                sale_price=sale_price,
+                mrp=mrp,
+                expiry_date=expiry_date,
+                manufacture_date=manufacture_date,
             )
 
-        # =====================================================
-        # CALCULATE PURCHASE ITEM TOTAL
-        # =====================================================
-
-        item_total = Decimal(qty) * purchase_price
+        # =============================================
+        # CALCULATE PURCHASE TOTAL
+        # =============================================
 
         total_amount += item_total
 
-        # =====================================================
-        # CREATE STOCK TRANSACTION ITEM
-        # =====================================================
+        if total_amount >= Decimal("10000000000"):
+            raise ValueError("Total purchase amount exceeds the allowed limit.")
+
+        # =============================================
+        # CREATE PURCHASE TRANSACTION ITEM
+        # =============================================
 
         StockTransactionItem.objects.create(
             retailer=retailer,
@@ -284,9 +556,9 @@ def create_purchase(
             created_by=created_by,
         )
 
-    # =====================================================
+    # =================================================
     # UPDATE PURCHASE TOTAL
-    # =====================================================
+    # =================================================
 
     purchase.total_amount = total_amount
 

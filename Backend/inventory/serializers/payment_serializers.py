@@ -1,7 +1,13 @@
 from rest_framework import serializers
 
 from inventory.models.payment_models import Payment
+
 from accounts.models import Retailer
+from accounts.permissions import is_platform_owner
+
+# =====================================================
+# PAYMENT SERIALIZER
+# =====================================================
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -32,9 +38,30 @@ class PaymentSerializer(serializers.ModelSerializer):
 
         model = Payment
 
-        fields = "__all__"
+        fields = [
+            "id",
+            "retailer",
+            "retailer_name",
+            "branch",
+            "branch_name",
+            "payment_no",
+            "supplier",
+            "supplier_name",
+            "amount",
+            "paid_amount",
+            "due_amount",
+            "payment_method",
+            "status",
+            "reference_no",
+            "remarks",
+            "created_by",
+            "created_by_name",
+            "created_at",
+            "updated_at",
+        ]
 
         read_only_fields = [
+            "id",
             "payment_no",
             "due_amount",
             "status",
@@ -43,144 +70,171 @@ class PaymentSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
-    # =====================================================
+    # =================================================
     # VALIDATION
-    # =====================================================
+    # =================================================
 
     def validate(self, attrs):
 
         request = self.context.get("request")
         instance = self.instance
 
-        retailer = attrs.get(
-            "retailer",
-            getattr(instance, "retailer", None),
-        )
+        if not request or not request.user.is_authenticated:
+            raise serializers.ValidationError("Authenticated user is required.")
 
-        branch = attrs.get(
-            "branch",
-            getattr(instance, "branch", None),
-        )
+        user = request.user
+
+        platform_owner = is_platform_owner(user)
+
+        # ---------------------------------------------
+        # RETAILER VALIDATION
+        # ---------------------------------------------
+
+        if instance:
+
+            retailer = instance.retailer
+
+            if "retailer" in attrs and attrs["retailer"].id != retailer.id:
+                raise serializers.ValidationError(
+                    {"retailer": "Payment retailer cannot be changed."}
+                )
+
+        elif platform_owner:
+
+            retailer = attrs.get("retailer")
+
+            if not retailer:
+                raise serializers.ValidationError(
+                    {"retailer": "Please select a retailer."}
+                )
+
+        else:
+
+            retailer = getattr(user, "retailer", None)
+
+            if not retailer:
+                raise serializers.ValidationError(
+                    {"retailer": "Retailer account is required."}
+                )
+
+            submitted_retailer = attrs.get("retailer")
+
+            if submitted_retailer and submitted_retailer.id != retailer.id:
+                raise serializers.ValidationError(
+                    {"retailer": "You cannot create a payment for another retailer."}
+                )
+
+            attrs["retailer"] = retailer
+
+        # ---------------------------------------------
+        # BRANCH VALIDATION
+        # ---------------------------------------------
+
+        if instance:
+
+            branch = instance.branch
+
+            if "branch" in attrs:
+
+                submitted_branch = attrs["branch"]
+
+                if submitted_branch and (
+                    not branch or submitted_branch.id != branch.id
+                ):
+                    raise serializers.ValidationError(
+                        {"branch": "Payment branch cannot be changed."}
+                    )
+
+        else:
+
+            branch = attrs.get("branch")
+
+            if not platform_owner:
+
+                user_branch = getattr(user, "branch", None)
+
+                if user_branch:
+
+                    if not branch or branch.id != user_branch.id:
+                        raise serializers.ValidationError(
+                            {
+                                "branch": "You can create payments only for your assigned branch."
+                            }
+                        )
+
+                    branch = user_branch
+
+                elif not branch:
+                    raise serializers.ValidationError({"branch": "Branch is required."})
+
+            if branch:
+
+                if branch.retailer_id != retailer.id:
+                    raise serializers.ValidationError(
+                        {"branch": "Branch does not belong to this retailer."}
+                    )
+
+                if not branch.is_active or branch.deleted_at is not None:
+                    raise serializers.ValidationError(
+                        {"branch": "Selected branch is inactive or deleted."}
+                    )
+
+            attrs["branch"] = branch
+
+        # ---------------------------------------------
+        # SUPPLIER VALIDATION
+        # ---------------------------------------------
 
         supplier = attrs.get(
             "supplier",
-            getattr(instance, "supplier", None),
+            instance.supplier if instance else None,
         )
+
+        if not supplier:
+            raise serializers.ValidationError({"supplier": "Supplier is required."})
+
+        if supplier.retailer_id != retailer.id:
+            raise serializers.ValidationError(
+                {"supplier": "Supplier does not belong to this retailer."}
+            )
+
+        if not supplier.is_active or supplier.deleted_at is not None:
+            raise serializers.ValidationError(
+                {"supplier": "Selected supplier is inactive or deleted."}
+            )
+
+        if branch and not supplier.branches.filter(pk=branch.pk).exists():
+            raise serializers.ValidationError(
+                {"supplier": "Supplier is not assigned to this branch."}
+            )
+
+        # ---------------------------------------------
+        # AMOUNT VALIDATION
+        # ---------------------------------------------
 
         amount = attrs.get(
             "amount",
-            getattr(instance, "amount", None),
+            instance.amount if instance else None,
         )
 
         paid_amount = attrs.get(
             "paid_amount",
-            getattr(instance, "paid_amount", None),
+            instance.paid_amount if instance else None,
         )
 
-        # =================================================
-        # RETAILER VALIDATION
-        # =================================================
-
-        if request and request.user.is_authenticated:
-
-            user = request.user
-
-            if (
-                user.is_superuser
-                or getattr(
-                    user,
-                    "role",
-                    None,
-                )
-                == "platform_owner"
-            ):
-
-                if not retailer:
-
-                    raise serializers.ValidationError(
-                        {"retailer": "Please select a retailer."}
-                    )
-
-            else:
-
-                if not user.retailer_id:
-
-                    raise serializers.ValidationError(
-                        {"retailer": "Retailer account is required."}
-                    )
-
-                retailer = user.retailer
-
-        if not retailer:
-
-            raise serializers.ValidationError({"retailer": "Retailer is required."})
-
-        # =================================================
-        # BRANCH VALIDATION
-        # =================================================
-
-        if branch:
-
-            if branch.retailer_id != retailer.id:
-
-                raise serializers.ValidationError(
-                    {"branch": "Branch does not belong to this retailer."}
-                )
-
-            if not branch.is_active or branch.deleted_at is not None:
-
-                raise serializers.ValidationError(
-                    {"branch": "Selected branch is inactive or deleted."}
-                )
-
-        # =================================================
-        # SUPPLIER VALIDATION
-        # =================================================
-
-        if supplier:
-
-            if supplier.retailer_id != retailer.id:
-
-                raise serializers.ValidationError(
-                    {"supplier": "Supplier does not belong to this retailer."}
-                )
-
-        # =================================================
-        # AMOUNT VALIDATION
-        # =================================================
-
         if amount is not None and amount <= 0:
-
             raise serializers.ValidationError(
                 {"amount": "Payment amount must be greater than zero."}
             )
 
         if paid_amount is not None and paid_amount < 0:
-
             raise serializers.ValidationError(
                 {"paid_amount": "Paid amount cannot be negative."}
             )
 
         if amount is not None and paid_amount is not None and paid_amount > amount:
-
             raise serializers.ValidationError(
                 {"paid_amount": "Paid amount cannot exceed total amount."}
             )
 
-        attrs["retailer"] = retailer
-
         return attrs
-
-    # =====================================================
-    # CREATE
-    # =====================================================
-
-    def create(self, validated_data):
-
-        request = self.context.get("request")
-
-        if request and request.user.is_authenticated:
-
-            validated_data["created_by"] = request.user
-
-        return super().create(validated_data)

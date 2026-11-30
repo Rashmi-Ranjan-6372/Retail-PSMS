@@ -2,7 +2,7 @@
 from django.db import models
 from branches.models import Branch
 from accounts.models import Retailer
-
+from django.core.exceptions import ValidationError
 
 class Supplier(models.Model):
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="suppliers")
@@ -48,3 +48,21 @@ class Supplier(models.Model):
                 condition=models.Q(gst_no__isnull=False)
             ),
         ]
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        if self.pk:
+            invalid_branches = self.branches.exclude(
+                retailer_id=self.retailer_id
+            )
+
+            if invalid_branches.exists():
+                errors["branches"] = (
+                    "All assigned branches must belong to this retailer."
+                )
+
+        if errors:
+            raise ValidationError(errors)

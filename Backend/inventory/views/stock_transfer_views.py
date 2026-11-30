@@ -14,7 +14,10 @@ from inventory.serializers.stock_transfer_serializers import (
 )
 from inventory.services.stock_service import process_stock_transfer
 
-from accounts.permissions import IsAdminOrStaff
+from accounts.permissions import (
+    IsAdminOrStaff,
+    is_platform_owner,
+)
 from subscriptions.utils import check_subscription_write_access
 
 # =====================================================
@@ -24,15 +27,36 @@ from subscriptions.utils import check_subscription_write_access
 
 class StockTransferBaseView:
 
-    def is_platform_admin(self):
+    queryset = StockTransfer.objects.select_related(
+        "retailer",
+        "branch",
+        "from_branch",
+        "to_branch",
+        "product",
+        "batch",
+        "created_by",
+    )
+
+    def is_platform_owner(self):
+        return is_platform_owner(self.request.user)
+
+    def is_retailer_admin(self):
 
         user = self.request.user
 
-        return user.is_superuser or getattr(user, "role", None) == "superadmin"
+        return (
+            user.is_authenticated
+            and user.is_active
+            and getattr(user, "role", None)
+            in [
+                "admin",
+                "superadmin",
+            ]
+        )
 
     def check_write_access(self):
 
-        if self.is_platform_admin():
+        if self.is_platform_owner():
             return
 
         retailer = getattr(self.request.user, "retailer", None)
@@ -56,8 +80,16 @@ class StockTransferBaseView:
             "created_by",
         )
 
-        if self.is_platform_admin():
+        # -------------------------------------------------
+        # PLATFORM OWNER
+        # -------------------------------------------------
+
+        if self.is_platform_owner():
             return queryset
+
+        # -------------------------------------------------
+        # RETAILER VALIDATION
+        # -------------------------------------------------
 
         retailer = getattr(user, "retailer", None)
 
@@ -66,14 +98,40 @@ class StockTransferBaseView:
 
         queryset = queryset.filter(retailer=retailer)
 
+        # -------------------------------------------------
+        # RETAILER ADMIN / SUPERADMIN
+        # -------------------------------------------------
+
+        if self.is_retailer_admin():
+            return queryset
+
+        # -------------------------------------------------
+        # BRANCH-LEVEL USERS
+        # -------------------------------------------------
+
         branch = getattr(user, "branch", None)
 
-        if branch:
-            queryset = queryset.filter(
-                Q(branch=branch) | Q(from_branch=branch) | Q(to_branch=branch)
+        if not branch or branch.retailer_id != retailer.id:
+            return queryset.none()
+
+        return queryset.filter(Q(from_branch=branch) | Q(to_branch=branch))
+
+    def validate_branch(self, branch, retailer, field_name):
+
+        if not branch:
+            raise ValidationError({field_name: "Branch is required."})
+
+        if branch.retailer_id != retailer.id:
+            raise ValidationError(
+                {field_name: "Selected branch does not belong to this retailer."}
             )
 
-        return queryset
+        if not branch.is_active or branch.deleted_at is not None:
+            raise ValidationError(
+                {
+                    field_name: "Stock transfers cannot use an inactive or deleted branch."
+                }
+            )
 
 
 # =====================================================
@@ -99,20 +157,92 @@ class StockTransferListCreateView(
         self.check_write_access()
 
         user = self.request.user
-        retailer = getattr(user, "retailer", None)
 
-        if not retailer:
-            raise PermissionDenied(
-                "A retailer must be associated with the user to create a stock transfer."
+        # -------------------------------------------------
+        # PLATFORM OWNER
+        # -------------------------------------------------
+
+        if self.is_platform_owner():
+
+            retailer = serializer.validated_data.get("retailer")
+
+            if not retailer:
+                raise ValidationError({"retailer": "Retailer is required."})
+
+        # -------------------------------------------------
+        # RETAILER ADMIN / SUPERADMIN / BRANCH USER
+        # -------------------------------------------------
+
+        else:
+
+            retailer = getattr(user, "retailer", None)
+
+            if not retailer:
+                raise PermissionDenied("A retailer must be associated with the user.")
+
+        # -------------------------------------------------
+        # SOURCE AND DESTINATION BRANCHES
+        # -------------------------------------------------
+
+        from_branch = serializer.validated_data.get("from_branch")
+        to_branch = serializer.validated_data.get("to_branch")
+
+        self.validate_branch(
+            from_branch,
+            retailer,
+            "from_branch",
+        )
+
+        self.validate_branch(
+            to_branch,
+            retailer,
+            "to_branch",
+        )
+
+        if from_branch.id == to_branch.id:
+            raise ValidationError(
+                {"to_branch": "Source and destination branches must be different."}
             )
+
+        # -------------------------------------------------
+        # BRANCH-LEVEL USER AUTHORIZATION
+        # -------------------------------------------------
+
+        if not self.is_platform_owner() and not self.is_retailer_admin():
+
+            user_branch = getattr(user, "branch", None)
+
+            if not user_branch:
+                raise PermissionDenied("You are not assigned to an active branch.")
+
+            if user_branch.retailer_id != retailer.id:
+                raise PermissionDenied(
+                    "Your assigned branch does not belong to your retailer."
+                )
+
+            if from_branch.id != user_branch.id:
+                raise PermissionDenied(
+                    "You can only transfer stock from your assigned branch."
+                )
+
+        # -------------------------------------------------
+        # SAVE STOCK TRANSFER
+        # -------------------------------------------------
 
         stock_transfer = serializer.save(
             retailer=retailer,
-            branch=getattr(user, "branch", None),
+            branch=from_branch,
             created_by=user,
         )
 
-        process_stock_transfer(stock_transfer)
+        # -------------------------------------------------
+        # PROCESS STOCK TRANSFER
+        # -------------------------------------------------
+
+        process_stock_transfer(
+            stock_transfer,
+            request=self.request,
+        )
 
 
 # =====================================================

@@ -11,3 +11,4 @@ from .stock_transfer_urls import *
 from .sales_return_item_urls import *
 from .purchase_return_item_urls import *
 from .stock_transaction_item_urls import *
+from .payment_transaction_urls import *

@@ -15,7 +15,7 @@ from branches.models import Branch
 from .constants import TRANSFER_STATUS
 class StockTransfer(models.Model):
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_transfers")
-    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_transfers")
+    branch = models.ForeignKey(Branch,on_delete=models.PROTECT,related_name="stock_transfers")
     transfer_no = models.CharField(max_length=50, unique=True, blank=True)
     from_branch = models.ForeignKey("branches.Branch",on_delete=models.PROTECT,related_name="stock_out")
     to_branch = models.ForeignKey("branches.Branch",on_delete=models.PROTECT,related_name="stock_in")
@@ -85,14 +85,14 @@ class StockTransfer(models.Model):
             errors["status"] = "Invalid transfer status."
 
         if (
-            self.from_branch_id
-            and self.to_branch_id
-            and self.from_branch_id == self.to_branch_id
+            self.branch_id
+            and self.from_branch_id
+            and self.branch_id != self.from_branch_id
         ):
-            errors["to_branch"] = (
-                "Source and destination branches cannot be the same."
+            errors["branch"] = (
+                "Branch must be the same as the source branch."
             )
-
+            
         if self.retailer_id:
 
             if self.from_branch_id:

@@ -107,6 +107,26 @@ class StockTransferSerializer(serializers.ModelSerializer):
                 "to_branch": "Destination branch does not belong to this retailer."
             })
 
+        if request and request.user.is_authenticated:
+
+            user = request.user
+
+            if getattr(user, "role", None) not in ["admin", "superadmin"]:
+
+                user_branch = getattr(user, "branch", None)
+
+                if not user_branch:
+                    raise serializers.ValidationError({
+                        "from_branch": "You are not assigned to a branch."
+                    })
+
+                if from_branch.id != user_branch.id:
+                    raise serializers.ValidationError({
+                        "from_branch": (
+                            "You can only transfer stock from your assigned branch."
+                        )
+                    })
+
         if product and product.retailer_id != retailer.id:
             raise serializers.ValidationError({
                 "product": "Product does not belong to this retailer."

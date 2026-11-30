@@ -9,3 +9,4 @@ from .stock_adjustment_views import *
 from .stock_batch_views import *
 from .stock_transaction_views import *
 from .stock_transfer_views import *
+from .payment_transaction_views import *

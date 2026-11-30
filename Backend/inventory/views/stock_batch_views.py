@@ -1,4 +1,3 @@
-
 from django.db import transaction
 
 from rest_framework.generics import (
@@ -11,14 +10,17 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from inventory.models.stock_batch_models import StockBatch
 from inventory.serializers.stock_batch_serializers import StockBatchSerializer
 
-from accounts.permissions import IsSameRetailerAndBranch
+from accounts.permissions import (
+    IsSameRetailerAndBranch,
+    is_platform_owner,
+)
 from subscriptions.utils import check_subscription_write_access
 from branches.mixins import BranchFilterMixin
-
 
 # =====================================================
 # STOCK BATCH BASE VIEW
 # =====================================================
+
 
 class StockBatchBaseView(BranchFilterMixin):
 
@@ -31,33 +33,53 @@ class StockBatchBaseView(BranchFilterMixin):
     )
 
     def is_platform_owner(self):
+        return is_platform_owner(self.request.user)
 
-        user = self.request.user
-
+    def is_retailer_admin(self):
         return (
-            user.is_superuser
-            or getattr(user, "role", None) == "platform_owner"
+            self.request.user.is_authenticated
+            and getattr(self.request.user, "is_active", False)
+            and getattr(self.request.user, "role", None)
+            in [
+                "admin",
+                "superadmin",
+            ]
         )
 
     def check_write_access(self):
 
-        # Only Platform Owner bypasses subscription validation
         if self.is_platform_owner():
             return
 
         retailer = getattr(self.request.user, "retailer", None)
 
         if not retailer:
-            raise PermissionDenied(
-                "Retailer account is not associated with this user."
-            )
+            raise PermissionDenied("Retailer account is not associated with this user.")
 
         check_subscription_write_access(retailer)
+
+    def validate_branch(self, branch, retailer):
+
+        if not branch:
+            raise ValidationError({"branch": "A branch is required for a stock batch."})
+
+        if branch.retailer_id != retailer.id:
+            raise ValidationError(
+                {"branch": "Selected branch does not belong to this retailer."}
+            )
+
+        if not branch.is_active or branch.deleted_at is not None:
+            raise ValidationError(
+                {
+                    "branch": "Stock batches cannot be created for an inactive or deleted branch."
+                }
+            )
 
 
 # =====================================================
 # STOCK BATCH LIST + CREATE
 # =====================================================
+
 
 class StockBatchListCreateView(
     StockBatchBaseView,
@@ -78,27 +100,66 @@ class StockBatchListCreateView(
 
         user = self.request.user
 
-        retailer = getattr(user, "retailer", None)
-        branch = getattr(user, "branch", None)
+        # -------------------------------------------------
+        # PLATFORM OWNER
+        # -------------------------------------------------
 
-        if not retailer:
-            raise PermissionDenied(
-                "A retailer must be associated with the user to create a stock batch."
-            )
+        if self.is_platform_owner():
 
-        if not branch:
-            raise PermissionDenied(
-                "A branch must be associated with the user to create a stock batch."
-            )
+            retailer = serializer.validated_data.get("retailer")
+            branch = serializer.validated_data.get("branch")
 
-        if (
-            branch.retailer_id != retailer.id
-            or not branch.is_active
-            or branch.deleted_at is not None
-        ):
-            raise PermissionDenied(
-                "You cannot create stock batches for this branch."
-            )
+            if not retailer:
+                raise ValidationError({"retailer": "Retailer is required."})
+
+            self.validate_branch(branch, retailer)
+
+        # -------------------------------------------------
+        # RETAILER ADMIN / SUPERADMIN
+        # -------------------------------------------------
+
+        elif self.is_retailer_admin():
+
+            retailer = getattr(user, "retailer", None)
+
+            if not retailer:
+                raise PermissionDenied(
+                    "Retailer account is not associated with this user."
+                )
+
+            branch = serializer.validated_data.get("branch")
+
+            self.validate_branch(branch, retailer)
+
+        # -------------------------------------------------
+        # BRANCH-LEVEL USERS
+        # -------------------------------------------------
+
+        else:
+
+            retailer = getattr(user, "retailer", None)
+            branch = getattr(user, "branch", None)
+
+            if not retailer:
+                raise PermissionDenied(
+                    "Retailer account is not associated with this user."
+                )
+
+            if not branch:
+                raise PermissionDenied("You are not assigned to an active branch.")
+
+            self.validate_branch(branch, retailer)
+
+            submitted_branch = serializer.validated_data.get("branch")
+
+            if submitted_branch and submitted_branch.id != branch.id:
+                raise PermissionDenied(
+                    "You can only create stock batches for your assigned branch."
+                )
+
+        # -------------------------------------------------
+        # SAVE STOCK BATCH
+        # -------------------------------------------------
 
         serializer.save(
             retailer=retailer,
@@ -110,6 +171,7 @@ class StockBatchListCreateView(
 # =====================================================
 # STOCK BATCH DETAIL
 # =====================================================
+
 
 class StockBatchDetailView(
     StockBatchBaseView,
@@ -137,18 +199,21 @@ class StockBatchDetailView(
             "quantity",
             "available_qty",
             "reserved_qty",
+            "created_by",
         ]
 
         for field in protected_fields:
 
             if field in serializer.validated_data:
 
-                raise ValidationError({
-                    field: (
-                        f"{field} cannot be changed directly. "
-                        "Use the appropriate inventory operation."
-                    )
-                })
+                raise ValidationError(
+                    {
+                        field: (
+                            f"{field} cannot be changed directly. "
+                            "Use the appropriate inventory operation."
+                        )
+                    }
+                )
 
         serializer.save()
 

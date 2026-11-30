@@ -12,3 +12,4 @@ from .stock_batch_serializers import *
 from .stock_transaction_item_serializers import *
 from .stock_transaction_serializers import *
 from .stock_transfer_serializers import *
+from .payment_transaction_serializers import *

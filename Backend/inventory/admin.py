@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 
+from .models.payment_transaction_models import PaymentTransaction
+
 from .models.stock_batch_models import StockBatch
 from .models.stock_transaction_models import StockTransaction
 from .models.stock_transaction_item_models import StockTransactionItem
@@ -530,4 +532,21 @@ class ExpiryDamageAdmin(RetailerBranchAdmin):
         "retailer",
         "branch",
         "issue_type",
+    )
+
+
+@admin.register(PaymentTransaction)
+class PaymentTransactionAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "transaction_no",
+        "payment",
+        "transaction_type",
+        "amount",
+        "payment_method",
+        "reference_no",
+        "transaction_date",
+        "reversal_of",
+        "created_by",
+        "created_at",
     )

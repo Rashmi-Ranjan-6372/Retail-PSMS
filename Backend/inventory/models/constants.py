@@ -245,3 +245,12 @@ TRANSFER_STATUS = (
     ("RECEIVED", "Received"),
     ("CANCELLED", "Cancelled"),
 )
+
+# =========================
+# PAYMENT TRANSACTION TYPE
+# =========================
+
+PAYMENT_TRANSACTION_TYPE = (
+    ("PAYMENT", "Payment"),
+    ("REVERSAL", "Payment Reversal"),
+)

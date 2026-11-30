@@ -14,7 +14,7 @@ from branches.models import Branch
 from .constants import TRANSACTION_TYPE, STOCK_TRANSACTION_STATUS
 class StockTransaction(models.Model):
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_transactions")
-    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_transactions")
+    branch = models.ForeignKey(Branch,on_delete=models.PROTECT,related_name="stock_transactions",)
     transaction_no = models.CharField(max_length=50, unique=True, blank=True)
     transaction_type = models.CharField(max_length=30, choices=TRANSACTION_TYPE)
     supplier = models.ForeignKey("masters.Supplier", on_delete=models.PROTECT, null=True, blank=True)

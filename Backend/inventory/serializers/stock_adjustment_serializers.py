@@ -74,10 +74,28 @@ class StockAdjustmentSerializer(serializers.ModelSerializer):
                 "retailer": "Retailer is required."
             })
 
-        if branch and branch.retailer_id != retailer.id:
+        if not branch:
+            raise serializers.ValidationError({
+                "branch": "Branch is required for stock adjustment."
+            })
+
+        if branch.retailer_id != retailer.id:
             raise serializers.ValidationError({
                 "branch": "Branch does not belong to this retailer."
             })
+
+        if request and request.user.is_authenticated:
+
+            user = request.user
+
+            if getattr(user, "role", None) not in ["admin", "superadmin"]:
+
+                user_branch = getattr(user, "branch", None)
+
+                if not user_branch or user_branch.id != branch.id:
+                    raise serializers.ValidationError({
+                        "branch": "You can only adjust stock in your assigned branch."
+                    })
 
         if product and product.retailer_id != retailer.id:
             raise serializers.ValidationError({

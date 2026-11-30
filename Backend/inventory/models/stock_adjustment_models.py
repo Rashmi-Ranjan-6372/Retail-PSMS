@@ -13,7 +13,7 @@ from .constants import ADJUSTMENT_TYPE
 
 class StockAdjustment(models.Model):
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_adjustments")
-    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="stock_adjustments")
+    branch = models.ForeignKey(Branch,on_delete=models.PROTECT,related_name="stock_adjustments")
     product = models.ForeignKey("masters.Product", on_delete=models.PROTECT)
     batch = models.ForeignKey("inventory.StockBatch", on_delete=models.PROTECT)
     adjustment_type = models.CharField(max_length=10, choices=ADJUSTMENT_TYPE)
@@ -23,7 +23,7 @@ class StockAdjustment(models.Model):
     reason = models.CharField(max_length=255)
     remarks = models.TextField(null=True, blank=True)
     reference_no = models.CharField(max_length=50, null=True, blank=True)
-    
+    is_processed = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
