@@ -1,25 +1,11 @@
-import { Button } from "@chakra-ui/react";
+import BaseButton from "./BaseButton";
 import { secondaryButton } from "../../../styles/components/buttons";
 
-const SecondaryButton = ({
-  children,
-  isLoading,
-  loadingText,
-  leftIcon,
-  rightIcon,
-  ...props
-}) => {
+const SecondaryButton = ({ children, sx, ...props }) => {
   return (
-    <Button
-      sx={secondaryButton}
-      isLoading={isLoading}
-      loadingText={loadingText}
-      leftIcon={leftIcon}
-      rightIcon={rightIcon}
-      {...props}
-    >
+    <BaseButton styles={secondaryButton} sx={sx} {...props}>
       {children}
-    </Button>
+    </BaseButton>
   );
 };
 

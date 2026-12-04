@@ -1,3 +1,4 @@
+export { default as BaseCard } from "./BaseCard";
 export { default as DashboardCard } from "./DashboardCard";
 export { default as FormCard } from "./FormCard";
 export { default as ModalCard } from "./ModalCard";

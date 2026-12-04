@@ -19,11 +19,20 @@ const statusStyles = {
   info: infoBadge,
 };
 
-const StatusBadge = ({ status = "", children }) => {
+const StatusBadge = ({ status = "", children, sx = {}, ...props }) => {
   const value = String(status).toLowerCase();
+  const badgeStyle = statusStyles[value] || infoBadge;
 
   return (
-    <Badge sx={statusStyles[value] || infoBadge}>{children || status}</Badge>
+    <Badge
+      sx={{
+        ...badgeStyle,
+        ...sx,
+      }}
+      {...props}
+    >
+      {children ?? status}
+    </Badge>
   );
 };
 

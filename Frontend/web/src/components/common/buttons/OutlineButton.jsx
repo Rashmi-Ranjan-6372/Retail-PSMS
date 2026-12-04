@@ -1,25 +1,11 @@
-import { Button } from "@chakra-ui/react";
+import BaseButton from "./BaseButton";
 import { outlineButton } from "../../../styles/components/buttons";
 
-const OutlineButton = ({
-  children,
-  isLoading,
-  loadingText,
-  leftIcon,
-  rightIcon,
-  ...props
-}) => {
+const OutlineButton = ({ children, sx, ...props }) => {
   return (
-    <Button
-      sx={outlineButton}
-      isLoading={isLoading}
-      loadingText={loadingText}
-      leftIcon={leftIcon}
-      rightIcon={rightIcon}
-      {...props}
-    >
+    <BaseButton styles={outlineButton} sx={sx} {...props}>
       {children}
-    </Button>
+    </BaseButton>
   );
 };
 

@@ -1,12 +1,8 @@
-import { Box } from "@chakra-ui/react";
+import BaseCard from "./BaseCard";
 import { modalCard } from "../../../styles/components/cards";
 
-const ModalCard = ({ children, ...props }) => {
-  return (
-    <Box sx={modalCard} {...props}>
-      {children}
-    </Box>
-  );
+const ModalCard = ({ sx = {}, ...props }) => {
+  return <BaseCard styles={modalCard} sx={sx} {...props} />;
 };
 
 export default ModalCard;

@@ -1,16 +1,8 @@
-import { Input } from "@chakra-ui/react";
+import BaseInput from "./BaseInput";
 import { textInput } from "../../../styles/components/inputs";
 
 const TextInput = ({ sx = {}, ...props }) => {
-  return (
-    <Input
-      sx={{
-        ...textInput,
-        ...sx,
-      }}
-      {...props}
-    />
-  );
+  return <BaseInput styles={textInput} sx={sx} {...props} />;
 };
 
 export default TextInput;

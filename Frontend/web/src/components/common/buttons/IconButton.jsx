@@ -4,11 +4,15 @@ import { iconButton } from "../../../styles/components/buttons";
 const IconButton = ({
   icon,
   "aria-label": ariaLabel = "icon-button",
+  sx,
   ...props
 }) => {
   return (
     <ChakraIconButton
-      sx={iconButton}
+      sx={{
+        ...iconButton,
+        ...sx,
+      }}
       icon={icon}
       aria-label={ariaLabel}
       {...props}

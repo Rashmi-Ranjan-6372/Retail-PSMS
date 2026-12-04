@@ -1,7 +1,7 @@
 import { Box, Flex, Text, Icon } from "@chakra-ui/react";
 
 import {
-  infoAlert,
+  notification,
   alertTitle,
   alertDescription,
 } from "../../../styles/components/alerts";
@@ -12,7 +12,7 @@ const NotificationAlert = ({ icon, title, message, sx = {}, ...props }) => {
       align="flex-start"
       gap={3}
       sx={{
-        ...infoAlert,
+        ...notification,
         ...sx,
       }}
       {...props}
@@ -22,7 +22,7 @@ const NotificationAlert = ({ icon, title, message, sx = {}, ...props }) => {
       <Box flex="1">
         {title && <Text sx={alertTitle}>{title}</Text>}
 
-        <Text sx={alertDescription}>{message}</Text>
+        {message && <Text sx={alertDescription}>{message}</Text>}
       </Box>
     </Flex>
   );

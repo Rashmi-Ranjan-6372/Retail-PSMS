@@ -1,12 +1,8 @@
-import { Box } from "@chakra-ui/react";
+import BaseCard from "./BaseCard";
 import { dashboardCard } from "../../../styles/components/cards";
 
-const DashboardCard = ({ children, ...props }) => {
-  return (
-    <Box sx={dashboardCard} {...props}>
-      {children}
-    </Box>
-  );
+const DashboardCard = ({ sx = {}, ...props }) => {
+  return <BaseCard styles={dashboardCard} sx={sx} {...props} />;
 };
 
 export default DashboardCard;

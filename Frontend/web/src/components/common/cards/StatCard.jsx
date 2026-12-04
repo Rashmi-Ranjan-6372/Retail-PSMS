@@ -1,12 +1,8 @@
-import { Box } from "@chakra-ui/react";
+import BaseCard from "./BaseCard";
 import { statCard } from "../../../styles/components/cards";
 
-const StatCard = ({ children, ...props }) => {
-  return (
-    <Box sx={statCard} {...props}>
-      {children}
-    </Box>
-  );
+const StatCard = ({ sx = {}, ...props }) => {
+  return <BaseCard styles={statCard} sx={sx} {...props} />;
 };
 
 export default StatCard;

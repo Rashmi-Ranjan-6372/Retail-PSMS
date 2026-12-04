@@ -1,2 +1,2 @@
-export { default as searchFilter } from "./searchFilter";
-export { default as statusFilter } from "./statusFilter";
+export { default as SearchFilter } from "./SearchFilter";
+export { default as StatusFilter } from "./StatusFilter";

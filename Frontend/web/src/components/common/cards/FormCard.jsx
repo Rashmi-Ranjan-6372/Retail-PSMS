@@ -1,12 +1,8 @@
-import { Box } from "@chakra-ui/react";
+import BaseCard from "./BaseCard";
 import { formCard } from "../../../styles/components/cards";
 
-const FormCard = ({ children, ...props }) => {
-  return (
-    <Box sx={formCard} {...props}>
-      {children}
-    </Box>
-  );
+const FormCard = ({ sx = {}, ...props }) => {
+  return <BaseCard styles={formCard} sx={sx} {...props} />;
 };
 
 export default FormCard;

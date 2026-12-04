@@ -1,6 +1,8 @@
 
 from django.conf import settings
 from django.db import models
+from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 
 class Notification(models.Model):
@@ -51,7 +53,9 @@ class Notification(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+
         ordering = ["-created_at"]
+
         indexes = [
             models.Index(
                 fields=["recipient", "is_read", "-created_at"],
@@ -71,13 +75,48 @@ class Notification(models.Model):
             ),
         ]
 
-    def __str__(self):
-        return f"{self.title} - {self.recipient}"
+    def clean(self):
+
+        if self.scope == "platform":
+
+            if self.retailer_id or self.branch_id:
+                raise ValidationError(
+                    "Platform notifications cannot be linked to a retailer or branch."
+                )
+
+        elif self.scope == "retailer":
+
+            if not self.retailer_id:
+                raise ValidationError(
+                    "Retailer notifications must have a retailer."
+                )
+
+            if self.branch_id:
+                if self.branch.retailer_id != self.retailer_id:
+                    raise ValidationError(
+                        "Branch must belong to the selected retailer."
+                    )
+
+        if self.read_at and not self.is_read:
+            raise ValidationError(
+                "A notification with read_at must be marked as read."
+            )
 
     def mark_as_read(self):
-        from django.utils import timezone
 
         if not self.is_read:
+
             self.is_read = True
             self.read_at = timezone.now()
-            self.save(update_fields=["is_read", "read_at", "updated_at"])
+
+            self.save(
+                update_fields=[
+                    "is_read",
+                    "read_at",
+                    "updated_at",
+                ]
+            )
+
+    def __str__(self):
+
+        return f"{self.title} - {self.recipient}"

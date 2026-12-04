@@ -29,11 +29,13 @@ const Alert = ({
   sx = {},
   ...props
 }) => {
+  const alertStyle = variants[status] || infoAlert;
+
   return (
     <ChakraAlert
-      status={status}
+      status={variants[status] ? status : "info"}
       sx={{
-        ...(variants[status] || infoAlert),
+        ...alertStyle,
         ...sx,
       }}
       {...props}

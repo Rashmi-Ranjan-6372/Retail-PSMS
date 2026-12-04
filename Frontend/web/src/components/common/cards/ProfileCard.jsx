@@ -1,12 +1,8 @@
-import { Box } from "@chakra-ui/react";
+import BaseCard from "./BaseCard";
 import { profileCard } from "../../../styles/components/cards";
 
-const ProfileCard = ({ children, ...props }) => {
-  return (
-    <Box sx={profileCard} {...props}>
-      {children}
-    </Box>
-  );
+const ProfileCard = ({ sx = {}, ...props }) => {
+  return <BaseCard styles={profileCard} sx={sx} {...props} />;
 };
 
 export default ProfileCard;
