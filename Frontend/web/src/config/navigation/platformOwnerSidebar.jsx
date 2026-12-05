@@ -19,18 +19,39 @@ import {
   FaHistory,
   FaRocket,
   FaSyncAlt,
+  FaBuilding,
+  FaEnvelope,
+  FaFileAlt,
+  FaCheckCircle,
+  FaExclamationTriangle,
+  FaChartLine,
+  FaCalendarAlt,
+  FaReceipt,
+  FaUserEdit,
+  FaUserClock,
+  FaClipboardList,
+  FaServer,
+  FaUserShield,
+  FaSlidersH,
 } from "react-icons/fa";
 
 const platformOwnerSidebar = [
-  // Dashboard
+  // =====================================================
+  // PLATFORM DASHBOARD
+  // =====================================================
+
   {
     id: "dashboard",
     label: "Dashboard",
     icon: FaTachometerAlt,
     path: "/dashboard",
+    exact: true,
   },
 
-  // Retailer Management
+  // =====================================================
+  // RETAILER MANAGEMENT
+  // =====================================================
+
   {
     id: "retailer-management",
     label: "Retailer Management",
@@ -38,7 +59,7 @@ const platformOwnerSidebar = [
     children: [
       {
         id: "retailers",
-        label: "Retailers",
+        label: "All Retailers",
         icon: FaStore,
         path: "/retailers",
       },
@@ -62,14 +83,59 @@ const platformOwnerSidebar = [
       },
       {
         id: "retailer-statistics",
-        label: "Statistics",
+        label: "Retailer Statistics",
         icon: FaChartPie,
         path: "/retailers/statistics",
+      },
+      {
+        id: "retailer-status",
+        label: "Retailer Status",
+        icon: FaCheckCircle,
+        path: "/retailers/status",
       },
     ],
   },
 
-  // Subscription Management
+  // =====================================================
+  // PLATFORM USER MANAGEMENT
+  // =====================================================
+
+  {
+    id: "platform-users",
+    label: "Platform User Management",
+    icon: FaUserShield,
+    children: [
+      {
+        id: "platform-user-list",
+        label: "Platform Users",
+        icon: FaUsers,
+        path: "/platform-users",
+      },
+      {
+        id: "platform-roles",
+        label: "Roles & Permissions",
+        icon: FaShieldAlt,
+        path: "/platform-users/roles",
+      },
+      {
+        id: "platform-user-sessions",
+        label: "User Sessions",
+        icon: FaUserClock,
+        path: "/platform-users/sessions",
+      },
+      {
+        id: "platform-user-activity",
+        label: "User Activity",
+        icon: FaHistory,
+        path: "/platform-users/activity",
+      },
+    ],
+  },
+
+  // =====================================================
+  // SUBSCRIPTION MANAGEMENT
+  // =====================================================
+
   {
     id: "subscription-management",
     label: "Subscription Management",
@@ -83,7 +149,7 @@ const platformOwnerSidebar = [
       },
       {
         id: "retailer-subscriptions",
-        label: "Retailer Subscriptions",
+        label: "All Subscriptions",
         icon: FaStore,
         path: "/subscriptions/retailers",
       },
@@ -96,13 +162,13 @@ const platformOwnerSidebar = [
       {
         id: "active-subscriptions",
         label: "Active Subscriptions",
-        icon: FaClipboardCheck,
+        icon: FaCheckCircle,
         path: "/subscriptions/active",
       },
       {
         id: "expiring-subscriptions",
         label: "Expiring Soon",
-        icon: FaHistory,
+        icon: FaExclamationTriangle,
         path: "/subscriptions/expiring",
       },
       {
@@ -119,9 +185,9 @@ const platformOwnerSidebar = [
       },
       {
         id: "renew-subscription",
-        label: "Renew Subscription",
+        label: "Renewals",
         icon: FaSyncAlt,
-        path: "/subscriptions/renew",
+        path: "/subscriptions/renewals",
       },
       {
         id: "subscription-history",
@@ -131,7 +197,11 @@ const platformOwnerSidebar = [
       },
     ],
   },
-  // Payment Management
+
+  // =====================================================
+  // PAYMENT MANAGEMENT
+  // =====================================================
+
   {
     id: "payment-management",
     label: "Payment Management",
@@ -140,7 +210,7 @@ const platformOwnerSidebar = [
       {
         id: "payment-history",
         label: "Payment History",
-        icon: FaMoneyBillWave,
+        icon: FaReceipt,
         path: "/payments/history",
       },
       {
@@ -152,7 +222,7 @@ const platformOwnerSidebar = [
       {
         id: "failed-payments",
         label: "Failed Payments",
-        icon: FaMoneyBillWave,
+        icon: FaExclamationTriangle,
         path: "/payments/failed",
       },
       {
@@ -162,9 +232,15 @@ const platformOwnerSidebar = [
         path: "/payments/refunds",
       },
       {
+        id: "payment-invoices",
+        label: "Invoices",
+        icon: FaFileAlt,
+        path: "/payments/invoices",
+      },
+      {
         id: "revenue-report",
-        label: "Revenue Report",
-        icon: FaChartBar,
+        label: "Revenue Overview",
+        icon: FaChartLine,
         path: "/payments/revenue",
       },
       {
@@ -173,16 +249,13 @@ const platformOwnerSidebar = [
         icon: FaChartBar,
         path: "/payments/tax",
       },
-      {
-        id: "invoices",
-        label: "Invoices",
-        icon: FaMoneyBillWave,
-        path: "/payments/invoices",
-      },
     ],
   },
 
-  // Support Center
+  // =====================================================
+  // SUPPORT CENTER
+  // =====================================================
+
   {
     id: "support-center",
     label: "Support Center",
@@ -190,32 +263,32 @@ const platformOwnerSidebar = [
     children: [
       {
         id: "support-tickets",
-        label: "Support Tickets",
-        icon: FaHeadset,
+        label: "All Support Tickets",
+        icon: FaClipboardList,
         path: "/support/tickets",
       },
       {
         id: "open-tickets",
         label: "Open Tickets",
-        icon: FaHeadset,
+        icon: FaExclamationTriangle,
         path: "/support/open",
       },
       {
         id: "tickets-in-progress",
         label: "In Progress",
-        icon: FaHeadset,
+        icon: FaHistory,
         path: "/support/in-progress",
       },
       {
         id: "closed-tickets",
         label: "Closed Tickets",
-        icon: FaHeadset,
+        icon: FaCheckCircle,
         path: "/support/closed",
       },
       {
         id: "ticket-categories",
         label: "Ticket Categories",
-        icon: FaHeadset,
+        icon: FaClipboardList,
         path: "/support/categories",
       },
       {
@@ -227,79 +300,91 @@ const platformOwnerSidebar = [
     ],
   },
 
-  // Backup & Recovery
+  // =====================================================
+  // BACKUP & RECOVERY
+  // =====================================================
+
   {
     id: "backup",
     label: "Backup & Recovery",
     icon: FaDatabase,
     children: [
       {
+        id: "backup-dashboard",
+        label: "Backup Dashboard",
+        icon: FaChartPie,
+        path: "/backups",
+      },
+      {
         id: "create-backup",
         label: "Create Backup",
         icon: FaDatabase,
-        path: "/backup/create",
+        path: "/backups/create",
       },
       {
         id: "backup-history",
         label: "Backup History",
-        icon: FaDatabase,
-        path: "/backup/history",
+        icon: FaHistory,
+        path: "/backups/history",
       },
       {
         id: "download-backup",
         label: "Download Backup",
         icon: FaDatabase,
-        path: "/backup/download",
+        path: "/backups/download",
       },
       {
         id: "restore-backup",
         label: "Restore Backup",
-        icon: FaDatabase,
-        path: "/backup/restore",
+        icon: FaSyncAlt,
+        path: "/backups/restore",
       },
       {
         id: "backup-schedule",
         label: "Backup Schedule",
-        icon: FaDatabase,
-        path: "/backup/schedule",
+        icon: FaCalendarAlt,
+        path: "/backups/schedule",
       },
       {
         id: "storage-usage",
         label: "Storage Usage",
-        icon: FaDatabase,
-        path: "/backup/storage",
+        icon: FaServer,
+        path: "/backups/storage",
       },
     ],
   },
 
-  // Audit & Security
+  // =====================================================
+  // AUDIT & SECURITY
+  // =====================================================
+
   {
-    id: "audit",
+    id: "audit-security",
     label: "Audit & Security",
     icon: FaShieldAlt,
     children: [
       {
         id: "audit-logs",
         label: "Audit Logs",
-        icon: FaShieldAlt,
+        icon: FaClipboardList,
         path: "/audit/logs",
       },
       {
         id: "login-logs",
         label: "Login Logs",
-        icon: FaShieldAlt,
+        icon: FaHistory,
         path: "/audit/login-logs",
       },
       {
         id: "user-sessions",
         label: "User Sessions",
-        icon: FaShieldAlt,
+        icon: FaUserClock,
         path: "/audit/sessions",
       },
       {
         id: "failed-login-attempts",
         label: "Failed Login Attempts",
-        icon: FaShieldAlt,
+        icon: FaExclamationTriangle,
         path: "/audit/failed-logins",
       },
       {
@@ -317,18 +402,22 @@ const platformOwnerSidebar = [
       {
         id: "api-logs",
         label: "API Logs",
-        icon: FaShieldAlt,
+        icon: FaClipboardList,
         path: "/audit/api-logs",
       },
       {
         id: "activity-timeline",
         label: "Activity Timeline",
-        icon: FaChartBar,
+        icon: FaHistory,
         path: "/audit/activity",
       },
     ],
   },
-  // Notifications
+
+  // =====================================================
+  // NOTIFICATIONS
+  // =====================================================
+
   {
     id: "notifications",
     label: "Notifications",
@@ -343,7 +432,7 @@ const platformOwnerSidebar = [
       {
         id: "email-broadcast",
         label: "Email Broadcast",
-        icon: FaBell,
+        icon: FaEnvelope,
         path: "/notifications/email",
       },
       {
@@ -355,7 +444,7 @@ const platformOwnerSidebar = [
       {
         id: "subscription-alerts",
         label: "Subscription Alerts",
-        icon: FaBell,
+        icon: FaCreditCard,
         path: "/notifications/subscription-alerts",
       },
       {
@@ -367,70 +456,88 @@ const platformOwnerSidebar = [
       {
         id: "notification-templates",
         label: "Notification Templates",
-        icon: FaBell,
+        icon: FaFileAlt,
         path: "/notifications/templates",
       },
     ],
   },
 
-  // Reports
+  // =====================================================
+  // PLATFORM REPORTS
+  // =====================================================
+
   {
     id: "reports",
-    label: "Reports",
+    label: "Platform Reports",
     icon: FaChartBar,
     children: [
       {
+        id: "platform-overview-report",
+        label: "Platform Overview",
+        icon: FaChartPie,
+        path: "/reports/overview",
+      },
+      {
         id: "retailer-report",
         label: "Retailer Report",
-        icon: FaChartBar,
+        icon: FaStore,
         path: "/reports/retailers",
+      },
+      {
+        id: "branch-report",
+        label: "Branch Report",
+        icon: FaBuilding,
+        path: "/reports/branches",
       },
       {
         id: "subscription-report",
         label: "Subscription Report",
-        icon: FaChartBar,
+        icon: FaCreditCard,
         path: "/reports/subscriptions",
       },
       {
         id: "revenue-report",
         label: "Revenue Report",
-        icon: FaChartBar,
+        icon: FaMoneyBillWave,
         path: "/reports/revenue",
       },
       {
         id: "payment-report",
         label: "Payment Report",
-        icon: FaChartBar,
+        icon: FaReceipt,
         path: "/reports/payments",
       },
       {
         id: "user-report",
         label: "User Report",
-        icon: FaChartBar,
+        icon: FaUsers,
         path: "/reports/users",
       },
       {
         id: "audit-report",
         label: "Audit Report",
-        icon: FaChartBar,
+        icon: FaShieldAlt,
         path: "/reports/audit",
       },
       {
         id: "backup-report",
         label: "Backup Report",
-        icon: FaChartBar,
+        icon: FaDatabase,
         path: "/reports/backups",
       },
       {
         id: "system-report",
         label: "System Report",
-        icon: FaChartBar,
+        icon: FaServer,
         path: "/reports/system",
       },
     ],
   },
 
-  // System Settings
+  // =====================================================
+  // SYSTEM SETTINGS
+  // =====================================================
+
   {
     id: "system-settings",
     label: "System Settings",
@@ -439,19 +546,31 @@ const platformOwnerSidebar = [
       {
         id: "platform-settings",
         label: "Platform Settings",
-        icon: FaCog,
+        icon: FaSlidersH,
         path: "/settings/platform",
+      },
+      {
+        id: "general-settings",
+        label: "General Settings",
+        icon: FaCog,
+        path: "/settings/general",
       },
       {
         id: "smtp-settings",
         label: "SMTP Settings",
-        icon: FaCog,
-        path: "/settings/smtp",
+        icon: FaEnvelope,
+        path: "/email-config/platform",
+      },
+      {
+        id: "retailer-email-settings",
+        label: "Retailer Email Settings",
+        icon: FaStore,
+        path: "/email-config/retailers",
       },
       {
         id: "sms-settings",
         label: "SMS Settings",
-        icon: FaCog,
+        icon: FaBell,
         path: "/settings/sms",
       },
       {
@@ -481,19 +600,16 @@ const platformOwnerSidebar = [
       {
         id: "system-configuration",
         label: "System Configuration",
-        icon: FaCog,
+        icon: FaSlidersH,
         path: "/settings/configuration",
-      },
-      {
-        id: "license-management",
-        label: "License Management",
-        icon: FaCog,
-        path: "/settings/license",
       },
     ],
   },
 
-  // Account
+  // =====================================================
+  // ACCOUNT
+  // =====================================================
+
   {
     id: "account",
     label: "Account",
@@ -502,7 +618,7 @@ const platformOwnerSidebar = [
       {
         id: "profile",
         label: "Profile",
-        icon: FaUserCircle,
+        icon: FaUserEdit,
         path: "/account/profile",
       },
       {
@@ -513,13 +629,13 @@ const platformOwnerSidebar = [
       },
       {
         id: "activity-log",
-        label: "Activity Log",
-        icon: FaChartBar,
+        label: "My Activity",
+        icon: FaHistory,
         path: "/account/activity",
       },
       {
         id: "notification-settings",
-        label: "Notification Settings",
+        label: "Notification Preferences",
         icon: FaBell,
         path: "/account/notifications",
       },

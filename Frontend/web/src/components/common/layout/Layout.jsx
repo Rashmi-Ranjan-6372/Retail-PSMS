@@ -5,9 +5,7 @@ import Sidebar from "./Sidebar";
 
 import {
   layoutWrapper,
-  sidebarWrapper,
   contentWrapper,
-  navbarWrapper,
   pageWrapper,
   pageContent,
 } from "../../../styles/components/layout";
@@ -18,17 +16,17 @@ import {
   blobTwo,
 } from "../../../styles/common/background";
 
+import sidebar from "../../../styles/components/layout/sidebar";
+
 const Layout = ({ children }) => {
   return (
     <Flex sx={layoutWrapper}>
-      <Box sx={sidebarWrapper}>
+      <Box sx={sidebar.sidebarWrapper}>
         <Sidebar />
       </Box>
 
       <Flex sx={contentWrapper}>
-        <Box sx={navbarWrapper}>
-          <Navbar />
-        </Box>
+        <Navbar />
 
         <Box sx={pageWrapper}>
           <Box sx={pageBackground}>

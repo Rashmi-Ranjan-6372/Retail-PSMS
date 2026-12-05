@@ -1,21 +1,22 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Box, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 
 import { resetPassword } from "../../api/authAPI";
 
 import Background from "../../components/common/Background";
+
 import { PasswordInput } from "../../components/common/inputs";
 import {
   PrimaryButton,
   SecondaryButton,
 } from "../../components/common/buttons";
+import { Heading, Text } from "../../components/common/typography";
 
 import { pageContainer } from "../../styles/common/layout";
 import { glassCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
 import { errorAlert, successAlert } from "../../styles/components/alerts";
-import { pageTitle, pageSubtitle } from "../../styles/common/typography";
 
 const ResetPassword = () => {
   const navigate = useNavigate();
@@ -27,14 +28,15 @@ const ResetPassword = () => {
   });
 
   const [loading, setLoading] = useState(false);
-
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
   };
 
@@ -95,13 +97,37 @@ const ResetPassword = () => {
       <Background />
 
       <Box sx={glassCard}>
-        <Text sx={pageTitle}>🔒 Reset Password</Text>
+        <Heading
+          variant="page"
+          sx={{
+            textAlign: "center",
+            mb: "5px",
+          }}
+        >
+          🔒 Reset Password
+        </Heading>
 
-        <Text sx={pageSubtitle}>Enter your new password to continue.</Text>
+        <Text
+          variant="muted"
+          sx={{
+            textAlign: "center",
+            mb: "28px",
+          }}
+        >
+          Enter your new password to continue.
+        </Text>
 
-        {error && <Box sx={errorAlert}>{error}</Box>}
+        {error && (
+          <Box sx={errorAlert} role="alert">
+            {error}
+          </Box>
+        )}
 
-        {success && <Box sx={successAlert}>{success}</Box>}
+        {success && (
+          <Box sx={successAlert} role="status">
+            {success}
+          </Box>
+        )}
 
         <Box as="form" sx={form} onSubmit={handleSubmit}>
           <PasswordInput
@@ -109,6 +135,7 @@ const ResetPassword = () => {
             name="password"
             value={formData.password}
             onChange={handleChange}
+            autoComplete="new-password"
           />
 
           <PasswordInput
@@ -116,17 +143,23 @@ const ResetPassword = () => {
             name="confirm_password"
             value={formData.confirm_password}
             onChange={handleChange}
+            autoComplete="new-password"
           />
 
           <PrimaryButton
             type="submit"
             isLoading={loading}
             loadingText="Resetting Password..."
+            isDisabled={Boolean(success)}
           >
             Reset Password
           </PrimaryButton>
 
-          <SecondaryButton type="button" onClick={() => navigate("/login")}>
+          <SecondaryButton
+            type="button"
+            onClick={() => navigate("/login")}
+            isDisabled={loading}
+          >
             Back to Login
           </SecondaryButton>
         </Box>

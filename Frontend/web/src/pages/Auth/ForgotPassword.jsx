@@ -1,24 +1,20 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, FormControl, Text } from "@chakra-ui/react";
+import { Box, Button, FormControl } from "@chakra-ui/react";
 
 import { forgotPassword } from "../../api/authAPI";
 
 import Background from "../../components/common/Background";
-import Spinner from "../../components/common/loaders/Spinner";
+
+import { PrimaryButton } from "../../components/common/buttons";
 import { TextInput } from "../../components/common/inputs";
+import { Heading, Text } from "../../components/common/typography";
 
 import { pageContainer } from "../../styles/common/layout";
 import { glassCard } from "../../styles/components/cards";
 import { form, formGroup } from "../../styles/components/forms";
 import { errorAlert, successAlert } from "../../styles/components/alerts";
-import { primaryButton, ghostButton } from "../../styles/components/buttons";
-import { buttonLoader } from "../../styles/components/loaders";
-import {
-  pageTitle,
-  pageSubtitle,
-  whiteButtonText,
-} from "../../styles/common/typography";
+import { ghostButton } from "../../styles/components/buttons";
 
 const ForgotPassword = () => {
   const navigate = useNavigate();
@@ -42,7 +38,9 @@ const ForgotPassword = () => {
     try {
       setLoading(true);
 
-      const { data } = await forgotPassword({ email });
+      const { data } = await forgotPassword({
+        email: email.trim(),
+      });
 
       if (data.success) {
         setMessage(
@@ -65,39 +63,63 @@ const ForgotPassword = () => {
       <Background />
 
       <Box sx={glassCard}>
-        <Text sx={pageTitle}>Forgot Password</Text>
+        <Heading
+          variant="page"
+          sx={{
+            textAlign: "center",
+            mb: "5px",
+          }}
+        >
+          Forgot Password
+        </Heading>
 
-        <Text sx={pageSubtitle}>
+        <Text
+          variant="muted"
+          sx={{
+            textAlign: "center",
+            mb: "28px",
+          }}
+        >
           Enter your registered email address to receive a password reset link.
         </Text>
 
-        {error && <Box sx={errorAlert}>{error}</Box>}
+        {error && (
+          <Box sx={errorAlert} role="alert">
+            {error}
+          </Box>
+        )}
 
-        {message && <Box sx={successAlert}>{message}</Box>}
+        {message && (
+          <Box sx={successAlert} role="status">
+            {message}
+          </Box>
+        )}
 
         <Box as="form" sx={form} onSubmit={handleSubmit}>
           <FormControl sx={formGroup}>
             <TextInput
               label="Registered Email"
+              name="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
             />
           </FormControl>
 
-          <Button
+          <PrimaryButton
             type="submit"
-            sx={primaryButton}
             isLoading={loading}
             loadingText="Sending..."
           >
-            {!loading && "Send Reset Link"}
-          </Button>
+            Send Reset Link
+          </PrimaryButton>
 
           <Button
             type="button"
             sx={ghostButton}
             onClick={() => navigate("/login")}
+            isDisabled={loading}
           >
             Back to Login
           </Button>

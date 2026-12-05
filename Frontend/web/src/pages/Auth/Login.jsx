@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Link, Text } from "@chakra-ui/react";
+import { Box, Link } from "@chakra-ui/react";
+
 import { loginUser } from "../../api/authAPI";
 import useAuth from "../../hooks/useAuth";
 import Background from "../../components/common/Background";
+
 import { PrimaryButton } from "../../components/common/buttons";
 import { TextInput, PasswordInput } from "../../components/common/inputs";
-import { pageContainer, linkContainer } from "../../styles/common/layout";
+import { Heading, Text } from "../../components/common/typography";
+
+import { pageContainer } from "../../styles/common/layout";
 import { glassCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
 import { errorAlert } from "../../styles/components/alerts";
-import { link, pageSubtitle, pageTitle } from "../../styles/common/typography";
+import { link } from "../../styles/common/typography";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -25,15 +29,16 @@ const Login = () => {
   const [error, setError] = useState("");
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: value,
     }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     setError("");
 
     if (!formData.username.trim() || !formData.password.trim()) {
@@ -79,20 +84,36 @@ const Login = () => {
       <Background />
 
       <Box sx={glassCard}>
-        <Text sx={pageTitle}>🔐 Welcome Back</Text>
+        <Heading variant="page" sx={{ textAlign: "center", mb: "5px" }}>
+          🔐 Welcome Back
+        </Heading>
 
-        <Text sx={pageSubtitle}>
+        <Text variant="muted" sx={{ textAlign: "center", mb: "28px" }}>
           Login to continue
         </Text>
 
-        {error && <Box sx={errorAlert}>{error}</Box>}
+        {error && (
+          <Box sx={errorAlert} role="alert">
+            {error}
+          </Box>
+        )}
 
-        <Box as="form" sx={form} onSubmit={handleSubmit} mt={6}>
+        <Box
+          as="form"
+          sx={form}
+          onSubmit={handleSubmit}
+          mt={6}
+          display="flex"
+          flexDirection="column"
+          gap="20px"
+        >
           <TextInput
             label="Username"
             name="username"
             value={formData.username}
             onChange={handleChange}
+            autoComplete="username"
+            isRequired
           />
 
           <PasswordInput
@@ -100,6 +121,8 @@ const Login = () => {
             name="password"
             value={formData.password}
             onChange={handleChange}
+            autoComplete="current-password"
+            isRequired
           />
 
           <Box display="flex" justifyContent="flex-end" mt={1} mb={4}>

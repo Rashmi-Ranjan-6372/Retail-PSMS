@@ -1,51 +1,49 @@
-// src/styles/common/animations.js
 
 import { keyframes } from "@emotion/react";
 
 export const floatBlob = keyframes`
   0% {
-    transform: translate(0, 0);
+    transform: translate(0, 0) scale(1);
   }
 
   50% {
-    transform: translate(35px, 25px);
+    transform: translate(45px, 35px) scale(1.08);
   }
 
   100% {
-    transform: translate(0, 0);
+    transform: translate(0, 0) scale(1);
   }
 `;
 
 export const floatIcon = keyframes`
   0% {
-    transform: translateY(0) rotate(0deg) scale(1);
+    transform: translate(0, 0) rotate(0deg) scale(1);
   }
 
-  25% {
-    transform: translateY(-18px) rotate(6deg) scale(1.04);
+  20% {
+    transform: translate(12px, -22px) rotate(7deg) scale(1.08);
   }
 
-  50% {
-    transform: translateY(10px) rotate(-6deg) scale(.97);
+  40% {
+    transform: translate(-8px, -35px) rotate(-5deg) scale(1.04);
   }
 
-  75% {
-    transform: translateY(-12px) rotate(4deg) scale(1.03);
+  60% {
+    transform: translate(-15px, -10px) rotate(6deg) scale(0.96);
+  }
+
+  80% {
+    transform: translate(10px, 15px) rotate(-7deg) scale(1.06);
   }
 
   100% {
-    transform: translateY(0) rotate(0deg) scale(1);
+    transform: translate(0, 0) rotate(0deg) scale(1);
   }
 `;
 
 export const fadeIn = keyframes`
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 `;
 
 export const slideUp = keyframes`
@@ -109,75 +107,33 @@ export const scaleIn = keyframes`
 `;
 
 export const spin = keyframes`
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 `;
 
 export const pulse = keyframes`
-  0% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.05);
-  }
-
-  100% {
-    transform: scale(1);
-  }
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
 `;
 
 export const bounce = keyframes`
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-8px);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 `;
 
 export const shake = keyframes`
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  20% {
-    transform: translateX(-6px);
-  }
-
-  40% {
-    transform: translateX(6px);
-  }
-
-  60% {
-    transform: translateX(-4px);
-  }
-
-  80% {
-    transform: translateX(4px);
-  }
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
 `;
 
 export const logoFloat = keyframes`
-  0% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-5px);
-  }
-
-  100% {
-    transform: translateY(0);
-  }
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+  100% { transform: translateY(0); }
 `;
 
 export default {

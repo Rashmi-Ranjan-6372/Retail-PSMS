@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Box, HStack, Input, Text } from "@chakra-ui/react";
+import { Box, HStack, Input } from "@chakra-ui/react";
+
 import { verifyOTP, resendOTP } from "../../api/authAPI";
 import useAuth from "../../hooks/useAuth";
+
 import Background from "../../components/common/Background";
+
 import {
   PrimaryButton,
   SecondaryButton,
 } from "../../components/common/buttons";
+
+import { Heading, Text } from "../../components/common/typography";
+
 import { pageContainer } from "../../styles/common/layout";
 import { glassCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
 import { pinContainer, pinInput } from "../../styles/components/inputs";
 import { errorAlert, successAlert } from "../../styles/components/alerts";
-import { pageTitle, pageSubtitle, body } from "../../styles/common/typography";
+import { body } from "../../styles/common/typography";
 
 const VerifyOTP = () => {
   const navigate = useNavigate();
@@ -168,21 +174,49 @@ const VerifyOTP = () => {
       <Background />
 
       <Box sx={glassCard}>
-        <Text sx={pageTitle}>Email Verification</Text>
+        <Heading
+          variant="page"
+          sx={{
+            textAlign: "center",
+            mb: "5px",
+          }}
+        >
+          Email Verification
+        </Heading>
 
-        <Text sx={pageSubtitle}>
+        <Text
+          variant="muted"
+          sx={{
+            textAlign: "center",
+            mb: "28px",
+          }}
+        >
           Enter the 6-digit OTP sent to your registered email.
         </Text>
 
         {username && (
-          <Text sx={body} textAlign="center" mb={6}>
+          <Text
+            variant="body"
+            sx={{
+              textAlign: "center",
+              mb: 6,
+            }}
+          >
             User: <strong>{username}</strong>
           </Text>
         )}
 
-        {error && <Box sx={errorAlert}>{error}</Box>}
+        {error && (
+          <Box sx={errorAlert} role="alert">
+            {error}
+          </Box>
+        )}
 
-        {message && <Box sx={successAlert}>{message}</Box>}
+        {message && (
+          <Box sx={successAlert} role="status">
+            {message}
+          </Box>
+        )}
 
         <Box as="form" sx={form} onSubmit={handleVerify}>
           <HStack sx={pinContainer}>
@@ -194,10 +228,13 @@ const VerifyOTP = () => {
                 maxLength={1}
                 type="text"
                 inputMode="numeric"
+                autoComplete={index === 0 ? "one-time-code" : "off"}
+                aria-label={`OTP digit ${index + 1}`}
                 sx={pinInput}
                 onChange={(e) => handleChange(e.target.value, index)}
                 onKeyDown={(e) => handleKeyDown(e, index)}
                 onPaste={handlePaste}
+                isDisabled={loading}
               />
             ))}
           </HStack>
@@ -207,6 +244,7 @@ const VerifyOTP = () => {
             type="submit"
             isLoading={loading}
             loadingText="Verifying..."
+            isDisabled={resending}
           >
             Verify OTP
           </PrimaryButton>
@@ -214,8 +252,10 @@ const VerifyOTP = () => {
 
         <SecondaryButton
           mt={4}
+          type="button"
           isLoading={resending}
           loadingText="Sending..."
+          isDisabled={loading}
           onClick={handleResend}
         >
           Resend OTP
@@ -223,7 +263,9 @@ const VerifyOTP = () => {
 
         <SecondaryButton
           mt={3}
+          type="button"
           variant="ghost"
+          isDisabled={loading || resending}
           onClick={() => navigate("/login")}
         >
           Back to Login

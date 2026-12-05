@@ -5,7 +5,8 @@ const searchInput = {
   h: "42px",
   pt: "0",
   pb: "0",
-  px: "14px",
+  pl: "42px",   
+  pr: "14px",  
 };
 
 export default searchInput;

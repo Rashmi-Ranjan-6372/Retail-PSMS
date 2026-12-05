@@ -24,10 +24,22 @@ import {
   FaUserEdit,
   FaKey,
   FaReceipt,
+  FaStore,
+  FaWallet,
+  FaBell,
+  FaEnvelope,
+  FaCog,
+  FaDatabase,
+  FaHeadset,
+  FaCreditCard,
+  FaShieldAlt,
+  FaCalendarAlt,
+  FaCheckCircle,
+  FaFileAlt,
+  FaBuilding,
 } from "react-icons/fa";
 
 const adminSidebar = [
-  // Dashboard
   {
     id: "dashboard",
     label: "Dashboard",
@@ -36,7 +48,6 @@ const adminSidebar = [
     exact: true,
   },
 
-  // Masters
   {
     id: "masters",
     label: "Masters",
@@ -81,12 +92,37 @@ const adminSidebar = [
     ],
   },
 
-  // Inventory
+  {
+    id: "branches",
+    label: "Branch Management",
+    icon: FaStore,
+    children: [
+      {
+        id: "branches-list",
+        label: "Branches",
+        icon: FaBuilding,
+        path: "/branches",
+      },
+      {
+        id: "branch-assignments",
+        label: "Branch Assignments",
+        icon: FaUsers,
+        path: "/branches/assignments",
+      },
+    ],
+  },
+
   {
     id: "inventory",
     label: "Inventory",
     icon: FaWarehouse,
     children: [
+      {
+        id: "stock-overview",
+        label: "Stock Overview",
+        icon: FaChartBar,
+        path: "/inventory/overview",
+      },
       {
         id: "stock-transactions",
         label: "Stock Transactions",
@@ -113,14 +149,13 @@ const adminSidebar = [
       },
       {
         id: "expiry-damages",
-        label: "Expiry Damages",
+        label: "Expiry & Damages",
         icon: FaExclamationTriangle,
         path: "/inventory/expiry-damages",
       },
     ],
   },
 
-  // Purchases
   {
     id: "purchases",
     label: "Purchases",
@@ -140,14 +175,13 @@ const adminSidebar = [
       },
       {
         id: "purchase-payments",
-        label: "Payments",
+        label: "Purchase Payments",
         icon: FaMoneyCheckAlt,
         path: "/purchase-payments",
       },
     ],
   },
 
-  // Sales
   {
     id: "sales",
     label: "Sales",
@@ -174,7 +208,68 @@ const adminSidebar = [
     ],
   },
 
-  // Reports
+  {
+    id: "expenses",
+    label: "Expenses",
+    icon: FaWallet,
+    children: [
+      {
+        id: "expenses-dashboard",
+        label: "Expense Dashboard",
+        icon: FaChartBar,
+        path: "/expenses/dashboard",
+      },
+      {
+        id: "expenses-list",
+        label: "Expenses",
+        icon: FaReceipt,
+        path: "/expenses",
+      },
+      {
+        id: "expense-categories",
+        label: "Expense Categories",
+        icon: FaBoxes,
+        path: "/expenses/categories",
+      },
+      {
+        id: "expense-vendors",
+        label: "Vendors",
+        icon: FaTruck,
+        path: "/expenses/vendors",
+      },
+      {
+        id: "expense-approvals",
+        label: "Approvals",
+        icon: FaCheckCircle,
+        path: "/expenses/approvals",
+      },
+      {
+        id: "expense-payments",
+        label: "Payments",
+        icon: FaMoneyCheckAlt,
+        path: "/expenses/payments",
+      },
+      {
+        id: "expense-budgets",
+        label: "Budgets",
+        icon: FaChartLine,
+        path: "/expenses/budgets",
+      },
+      {
+        id: "recurring-expenses",
+        label: "Recurring Expenses",
+        icon: FaCalendarAlt,
+        path: "/expenses/recurring",
+      },
+      {
+        id: "reimbursements",
+        label: "Reimbursements",
+        icon: FaFileInvoice,
+        path: "/expenses/reimbursements",
+      },
+    ],
+  },
+
   {
     id: "reports",
     label: "Reports",
@@ -182,19 +277,19 @@ const adminSidebar = [
     children: [
       {
         id: "sales-report",
-        label: "Sales Report",
+        label: "Sales Reports",
         icon: FaChartLine,
         path: "/reports/sales",
       },
       {
         id: "purchase-report",
-        label: "Purchase Report",
+        label: "Purchase Reports",
         icon: FaChartLine,
         path: "/reports/purchases",
       },
       {
         id: "stock-report",
-        label: "Stock Report",
+        label: "Stock Reports",
         icon: FaWarehouse,
         path: "/reports/stock",
       },
@@ -206,13 +301,13 @@ const adminSidebar = [
       },
       {
         id: "expiry-report",
-        label: "Expiry Report",
+        label: "Expiry Reports",
         icon: FaExclamationTriangle,
         path: "/reports/expiry",
       },
       {
         id: "low-stock-report",
-        label: "Low Stock Report",
+        label: "Low Stock Reports",
         icon: FaBoxes,
         path: "/reports/low-stock",
       },
@@ -234,10 +329,15 @@ const adminSidebar = [
         icon: FaCapsules,
         path: "/reports/product-ledger",
       },
+      {
+        id: "expense-report",
+        label: "Expense Reports",
+        icon: FaWallet,
+        path: "/reports/expenses",
+      },
     ],
   },
 
-  // User Management
   {
     id: "users",
     label: "User Management",
@@ -248,6 +348,12 @@ const adminSidebar = [
         label: "Users",
         icon: FaUsers,
         path: "/users",
+      },
+      {
+        id: "roles-permissions",
+        label: "Roles & Permissions",
+        icon: FaShieldAlt,
+        path: "/users/roles",
       },
       {
         id: "user-sessions",
@@ -270,7 +376,98 @@ const adminSidebar = [
     ],
   },
 
-  // Account
+  {
+    id: "subscriptions",
+    label: "Subscriptions",
+    icon: FaCreditCard,
+    children: [
+      {
+        id: "subscription-plans",
+        label: "Subscription Plans",
+        icon: FaFileAlt,
+        path: "/subscriptions/plans",
+      },
+      {
+        id: "retailer-subscriptions",
+        label: "Retailer Subscriptions",
+        icon: FaStore,
+        path: "/subscriptions/retailers",
+      },
+      {
+        id: "subscription-payments",
+        label: "Subscription Payments",
+        icon: FaMoneyCheckAlt,
+        path: "/subscriptions/payments",
+      },
+    ],
+  },
+
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: FaBell,
+    children: [
+      {
+        id: "notifications-list",
+        label: "Notifications",
+        icon: FaBell,
+        path: "/notifications",
+      },
+      {
+        id: "notification-templates",
+        label: "Notification Templates",
+        icon: FaFileAlt,
+        path: "/notifications/templates",
+      },
+    ],
+  },
+
+  {
+    id: "communication",
+    label: "Communication",
+    icon: FaEnvelope,
+    children: [
+      {
+        id: "platform-email",
+        label: "Platform Email Configuration",
+        icon: FaEnvelope,
+        path: "/email-config/platform",
+      },
+      {
+        id: "retailer-email",
+        label: "Retailer Email Configuration",
+        icon: FaStore,
+        path: "/email-config/retailers",
+      },
+    ],
+  },
+
+  {
+    id: "system",
+    label: "System",
+    icon: FaCog,
+    children: [
+      {
+        id: "general-settings",
+        label: "General Settings",
+        icon: FaCog,
+        path: "/settings",
+      },
+      {
+        id: "backup-management",
+        label: "Backup Management",
+        icon: FaDatabase,
+        path: "/backups",
+      },
+      {
+        id: "support",
+        label: "Support",
+        icon: FaHeadset,
+        path: "/support",
+      },
+    ],
+  },
+
   {
     id: "account",
     label: "Account",

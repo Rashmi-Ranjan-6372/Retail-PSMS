@@ -12,6 +12,8 @@ export const contentWrapper = {
   display: "flex",
   flexDirection: "column",
   minW: 0,
+  m: 0,
+  p: 0,
 };
 
 export const pageWrapper = {

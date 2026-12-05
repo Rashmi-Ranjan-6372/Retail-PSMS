@@ -1,5 +1,3 @@
-// styles/components/layout/navbar.js
-
 import { colors, shadows, borders } from "../../common/colors";
 import transitions from "../../common/transitions";
 
@@ -7,28 +5,53 @@ export const navbarWrapper = {
   position: "sticky",
   top: 0,
   zIndex: 1000,
-  h: "72px",
-  px: "24px",
+
+  width: "100%",
+  maxWidth: "100%",
+  minWidth: 0,
+  mx: 0,
+  my: 0,
+
+  h: "65px",
+  minH: "65px",
+  px: "16px",       
+  py: 0,
+
   display: "flex",
+  flexDirection: "row",
   justifyContent: "space-between",
   alignItems: "center",
+  gap: 4,
+  flexShrink: 0,
+  boxSizing: "border-box",
+
   bg: colors.glassMedium,
   backdropFilter: "blur(24px)",
   WebkitBackdropFilter: "blur(24px)",
   borderBottom: borders.glass,
   boxShadow: shadows.glass,
+  borderRadius: 0,
 };
 
 export const searchWrapper = {
-  width: "360px",
+  width: "100%",
+  maxWidth: "520px",
+  minWidth: 0,
+  flex: "1 1 auto",
+  m: 0,
+  p: 0,
 };
 
 export const rightSection = {
-  spacing: 4,
+  flexShrink: 0,
+  alignItems: "center",
+  ml: "auto",
+  m: 0,
 };
 
 export const branchWrapper = {
   minW: "220px",
+  flexShrink: 0,
 };
 
 export const notificationWrapper = {
@@ -36,6 +59,7 @@ export const notificationWrapper = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
+  flexShrink: 0,
 };
 
 export const userButton = {
@@ -44,6 +68,7 @@ export const userButton = {
   py: "8px",
   borderRadius: "14px",
   transition: transitions.normal,
+  whiteSpace: "nowrap",
 
   _hover: {
     bg: colors.glassHover,
@@ -114,6 +139,12 @@ export const divider = {
   borderColor: colors.glassBorder,
 };
 
+export const profileCard = {
+  px: 4,
+  py: 4,
+  textAlign: "center",
+};
+
 export const logoWrapper = {
   display: "flex",
   alignItems: "center",
@@ -145,6 +176,7 @@ export default {
   menuItem,
   logoutItem,
   divider,
+  profileCard,
   logoWrapper,
   logoImage,
   title,
