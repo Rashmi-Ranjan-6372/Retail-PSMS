@@ -1,36 +1,21 @@
-import { InputGroup, InputLeftElement } from "@chakra-ui/react";
-import { SearchIcon } from "@chakra-ui/icons";
-
-import {
-  searchWrapper,
-  searchIcon,
-} from "../../../styles/components/layout/navbar";
-
-import { searchFilter } from "../../../styles/components/filters";
-import TextInput from "../inputs/TextInput";
-
-const SearchFilter = ({
-  value,
-  onChange,
-  placeholder = "Search...",
-  sx = {},
-  ...props
-}) => {
-  return (
-    <InputGroup sx={searchWrapper}>
-      <InputLeftElement pointerEvents="none">
-        <SearchIcon sx={searchIcon} />
-      </InputLeftElement>
-
-      <TextInput
-        sx={{ ...searchFilter, ...sx }}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        {...props}
-      />
-    </InputGroup>
-  );
+const searchFilter = {
+  width: "100%",
+  height: "42px",
+  borderRadius: "10px",
+  border: "1px solid #CBD5E1",
+  background: "#FFFFFF",
+  color: "#1E293B",
+  fontSize: "14px",
+  _placeholder: {
+    color: "#94A3B8",
+  },
+  _hover: {
+    borderColor: "#0F766E",
+  },
+  _focus: {
+    borderColor: "#0F766E",
+    boxShadow: "0 0 0 1px #0F766E",
+  },
 };
 
-export default SearchFilter;
+export default searchFilter;

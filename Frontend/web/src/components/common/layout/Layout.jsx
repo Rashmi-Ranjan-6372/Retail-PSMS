@@ -1,4 +1,5 @@
 import { Flex, Box } from "@chakra-ui/react";
+import { Outlet } from "react-router-dom";
 
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
@@ -18,7 +19,7 @@ import {
 
 import sidebar from "../../../styles/components/layout/sidebar";
 
-const Layout = ({ children }) => {
+const Layout = () => {
   return (
     <Flex sx={layoutWrapper}>
       <Box sx={sidebar.sidebarWrapper}>
@@ -34,7 +35,9 @@ const Layout = ({ children }) => {
             <Box sx={blobTwo} />
           </Box>
 
-          <Box sx={pageContent}>{children}</Box>
+          <Box sx={pageContent}>
+            <Outlet />
+          </Box>
         </Box>
       </Flex>
     </Flex>

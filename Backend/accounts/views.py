@@ -31,6 +31,7 @@ from .serializers import (
     UserSerializer,
     CreateStaffSerializer,
     RetailerCreateSerializer,
+    RetailerUpdateSerializer,
     VerifyOTPSerializer,
     ResendOTPSerializer,
     AssignSubscriptionSerializer,
@@ -669,7 +670,7 @@ class UpdateRetailerView(APIView):
         except Retailer.DoesNotExist:
             return Response({"error": "Retailer not found"}, status=404)
 
-        serializer = RetailerCreateSerializer(retailer, data=request.data, partial=True)
+        serializer = RetailerUpdateSerializer(retailer, data=request.data, partial=True)
 
         if serializer.is_valid():
 
@@ -866,8 +867,12 @@ class RetailerFilterView(ListAPIView):
 # =====================================================
 # LOGIN
 # =====================================================
+
+
 class LoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
+
     MAX_ACTIVE_DEVICES = 3
 
     def post(self, request):
@@ -900,7 +905,7 @@ class LoginView(APIView):
         user = serializer.validated_data
 
         # =====================================================
-        #               ACCOUNT LOCKOUT CHECK
+        # ACCOUNT LOCKOUT CHECK
         # =====================================================
 
         if user.is_account_locked():
@@ -913,6 +918,10 @@ class LoginView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        # =====================================================
+        # ACCOUNT STATUS CHECK
+        # =====================================================
+
         if not user.is_active:
 
             return Response(
@@ -920,8 +929,17 @@ class LoginView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        if getattr(user, "is_deleted", False):
+
+            return Response(
+                {"success": False, "message": "Account has been deleted"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Reset failed login attempts after successful authentication
         user.failed_login_attempts = 0
         user.account_locked_until = None
+
         user.save(update_fields=["failed_login_attempts", "account_locked_until"])
 
         # =====================================================
@@ -988,8 +1006,10 @@ class LoginView(APIView):
 
             oldest_session.save(update_fields=["is_active", "revoked_at"])
 
+        # Generate JWT tokens
         tokens = get_tokens_for_user(user)
 
+        # Create user session
         session = UserSession.objects.create(
             user=user,
             retailer_id=user.retailer_id,
@@ -1001,6 +1021,7 @@ class LoginView(APIView):
             is_active=True,
         )
 
+        # Create login log
         LoginLog.objects.create(
             user=user,
             retailer=user.retailer,
@@ -1010,6 +1031,7 @@ class LoginView(APIView):
             status="success",
         )
 
+        # Create audit log
         create_audit_log(
             user=user,
             action="login",
@@ -1019,6 +1041,7 @@ class LoginView(APIView):
             request=request,
         )
 
+        # Update last login
         update_last_login(None, user)
 
         return Response(

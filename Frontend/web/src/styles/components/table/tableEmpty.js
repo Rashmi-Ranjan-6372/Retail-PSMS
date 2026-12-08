@@ -1,4 +1,4 @@
-import { colors } from "../common/colors";
+import { colors } from "../../common/colors";
 
 const tableEmpty = {
   py: "40px",

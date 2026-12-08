@@ -1,4 +1,4 @@
-import { colors } from "../common/colors";
+import { colors } from "../../common/colors";
 
 const tableCell = {
   px: "16px",

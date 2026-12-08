@@ -1,4 +1,4 @@
-import { colors, shadows } from "../common/colors";
+import { colors, shadows } from "../../common/colors";
 
 const tableContainer = {
   width: "100%",

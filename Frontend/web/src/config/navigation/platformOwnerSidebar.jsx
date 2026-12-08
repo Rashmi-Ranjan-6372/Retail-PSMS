@@ -33,6 +33,7 @@ import {
   FaServer,
   FaUserShield,
   FaSlidersH,
+  FaArrowUp,
 } from "react-icons/fa";
 
 const platformOwnerSidebar = [
@@ -65,33 +66,15 @@ const platformOwnerSidebar = [
       },
       {
         id: "retailer-requests",
-        label: "Retailer Requests",
+        label: "Registration Requests",
         icon: FaClipboardCheck,
         path: "/retailers/requests",
       },
       {
-        id: "retailer-branches",
-        label: "Retailer Branches",
-        icon: FaCodeBranch,
-        path: "/retailers/branches",
-      },
-      {
-        id: "retailer-users",
-        label: "Retailer Users",
-        icon: FaUsers,
-        path: "/retailers/users",
-      },
-      {
         id: "retailer-statistics",
-        label: "Retailer Statistics",
+        label: "Retailer Analytics",
         icon: FaChartPie,
         path: "/retailers/statistics",
-      },
-      {
-        id: "retailer-status",
-        label: "Retailer Status",
-        icon: FaCheckCircle,
-        path: "/retailers/status",
       },
     ],
   },
@@ -107,7 +90,7 @@ const platformOwnerSidebar = [
     children: [
       {
         id: "platform-user-list",
-        label: "Platform Users",
+        label: "All Platform Users",
         icon: FaUsers,
         path: "/platform-users",
       },
@@ -180,7 +163,7 @@ const platformOwnerSidebar = [
       {
         id: "upgrade-requests",
         label: "Upgrade Requests",
-        icon: FaRocket,
+        icon: FaArrowUp,
         path: "/subscriptions/upgrades",
       },
       {
@@ -238,7 +221,7 @@ const platformOwnerSidebar = [
         path: "/payments/invoices",
       },
       {
-        id: "revenue-report",
+        id: "payment-revenue-overview",
         label: "Revenue Overview",
         icon: FaChartLine,
         path: "/payments/revenue",
@@ -496,7 +479,7 @@ const platformOwnerSidebar = [
         path: "/reports/subscriptions",
       },
       {
-        id: "revenue-report",
+        id: "platform-revenue-report",
         label: "Revenue Report",
         icon: FaMoneyBillWave,
         path: "/reports/revenue",

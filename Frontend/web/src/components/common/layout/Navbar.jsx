@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -28,6 +28,8 @@ import {
   FaKey,
   FaGlobe,
   FaStore,
+  FaCalendarAlt,
+  FaClock,
 } from "react-icons/fa";
 
 import useAuth from "../../../hooks/useAuth";
@@ -42,14 +44,41 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const [selectedBranch, setSelectedBranch] = useState("main");
+  const [currentDateTime, setCurrentDateTime] = useState(new Date());
+
+  // Live Date and Time
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentDateTime(new Date());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  const formattedDate = new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(currentDateTime);
+
+  const formattedTime = new Intl.DateTimeFormat("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(currentDateTime);
 
   const userRole = user?.role?.toLowerCase() || "";
+
   const isPlatformOwner =
     userRole === "platform_owner" || user?.is_superuser === true;
+
   const isSuperAdmin = userRole === "superadmin";
 
   const userName =
     user?.name || user?.full_name || user?.username || "Administrator";
+
   const userEmail = user?.email || "";
   const profileImage = user?.profile_image || "";
 
@@ -68,13 +97,21 @@ const Navbar = () => {
   };
 
   return (
-    <Flex sx={navbar.navbarWrapper}>
+    <Flex
+      sx={navbar.navbarWrapper}
+      justify="space-between"
+      align="center"
+      gap={3}
+      width="100%"
+      minWidth={0}
+    >
       {/* Search */}
-      <Box sx={navbar.searchWrapper}>
+      <Box sx={navbar.searchWrapper} flex="1" minWidth={0} maxWidth="470px">
         <InputGroup>
           <InputLeftElement pointerEvents="none">
             <FaSearch />
           </InputLeftElement>
+
           <Input
             sx={searchInput}
             placeholder={
@@ -86,25 +123,71 @@ const Navbar = () => {
         </InputGroup>
       </Box>
 
+      {/* Date and Time */}
+      <HStack
+        spacing={3}
+        px={3}
+        py={2}
+        border="1px solid"
+        borderColor="gray.200"
+        borderRadius="lg"
+        bg="white"
+        flexShrink={0}
+        display={{ base: "none", md: "flex" }}
+      >
+        <HStack spacing={2}>
+          <FaCalendarAlt color="#0F766E" />
+
+          <Text
+            fontSize="sm"
+            fontWeight="600"
+            color="gray.700"
+            whiteSpace="nowrap"
+          >
+            {formattedDate}
+          </Text>
+        </HStack>
+
+        <Divider orientation="vertical" height="22px" />
+
+        <HStack spacing={2}>
+          <FaClock color="#0F766E" />
+
+          <Text
+            fontSize="sm"
+            fontWeight="700"
+            color="#0F766E"
+            whiteSpace="nowrap"
+            style={{ fontVariantNumeric: "tabular-nums" }}
+          >
+            {formattedTime}
+          </Text>
+        </HStack>
+      </HStack>
+
       {/* Right Section */}
-      <HStack sx={navbar.rightSection} spacing={{ base: 2, md: 4 }}>
+      <HStack spacing={{ base: 2, md: 4 }} flexShrink={0}>
+        {/* Platform Owner */}
         {isPlatformOwner && (
           <HStack
             spacing={2}
             px={3}
             py={2}
             borderRadius="md"
-            bg="blue.50"
-            color="blue.700"
+            bg="teal.50"
+            color="teal.700"
             whiteSpace="nowrap"
+            display={{ base: "none", sm: "flex" }}
           >
             <FaGlobe />
+
             <Text fontSize="sm" fontWeight="600">
               Platform
             </Text>
           </HStack>
         )}
 
+        {/* Branch Selector */}
         {isSuperAdmin && (
           <Box sx={navbar.branchWrapper}>
             <Select
@@ -122,6 +205,7 @@ const Navbar = () => {
           </Box>
         )}
 
+        {/* Notifications */}
         <Box sx={navbar.notificationWrapper}>
           <IconButton
             aria-label="Notifications"
@@ -130,15 +214,19 @@ const Navbar = () => {
             sx={notificationButton}
             onClick={() => navigate("/notifications")}
           />
+
           <Box sx={notificationBadge}>5</Box>
         </Box>
 
+        {/* User Menu */}
         <Menu>
           <MenuButton as={Box} cursor="pointer">
             <HStack sx={navbar.userButton} spacing={2}>
               <Avatar size="sm" name={userName} src={profileImage} />
+
               <Box sx={navbar.userInfo}>
                 <Text sx={navbar.userName}>{userName}</Text>
+
                 <Text sx={navbar.userRole}>{roleLabel}</Text>
               </Box>
             </HStack>
@@ -153,15 +241,18 @@ const Navbar = () => {
                 mx="auto"
                 mb={3}
               />
+
               <Text sx={navbar.userName} textAlign="center">
                 {userName}
               </Text>
+
               <Text sx={navbar.userRole} textAlign="center">
                 {userEmail}
               </Text>
+
               <Text
                 fontSize="xs"
-                color="blue.500"
+                color="teal.600"
                 fontWeight="600"
                 textAlign="center"
                 mt={1}

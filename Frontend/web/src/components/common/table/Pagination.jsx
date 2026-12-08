@@ -14,12 +14,17 @@ const Pagination = ({ page = 1, totalPages = 1, onPageChange }) => {
         sx={secondaryButton}
         size="sm"
         onClick={() => onPageChange(page - 1)}
-        isDisabled={page === 1}
+        isDisabled={page <= 1}
       >
         Previous
       </Button>
 
-      <Text fontWeight="600">
+      <Text
+        fontSize="sm"
+        fontWeight="600"
+        whiteSpace="nowrap"
+        textAlign="center"
+      >
         Page {page} of {totalPages}
       </Text>
 
@@ -27,7 +32,7 @@ const Pagination = ({ page = 1, totalPages = 1, onPageChange }) => {
         sx={primaryButton}
         size="sm"
         onClick={() => onPageChange(page + 1)}
-        isDisabled={page === totalPages}
+        isDisabled={page >= totalPages}
       >
         Next
       </Button>

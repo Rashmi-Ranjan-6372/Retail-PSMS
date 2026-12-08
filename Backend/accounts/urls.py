@@ -13,7 +13,6 @@ urlpatterns = [
     path("retailers/hard-delete/<int:retailer_id>/", HardDeleteRetailerView.as_view()),
     path("retailers/filter/", RetailerFilterView.as_view()),
     path('login/', LoginView.as_view()),
-    path('refresh-token/', CustomTokenRefreshView.as_view()),
     path("verify-otp/", VerifyOTPView.as_view()),
     path("verify-password-setup-otp/",VerifyPasswordSetupOTPView.as_view(),),
     path("forgot-password/", ForgotPasswordView.as_view()),

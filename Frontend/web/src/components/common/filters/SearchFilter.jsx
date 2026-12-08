@@ -3,7 +3,6 @@ import { SearchIcon } from "@chakra-ui/icons";
 
 import { searchWrapper } from "../../../styles/components/layout/navbar";
 import { searchFilter } from "../../../styles/components/filters";
-import { searchIcon } from "../../../styles/components/layout/navbar";
 
 import TextInput from "../inputs/TextInput";
 
@@ -16,7 +15,7 @@ const SearchFilter = ({
   return (
     <InputGroup sx={searchWrapper}>
       <InputLeftElement pointerEvents="none">
-        <SearchIcon sx={searchIcon} />
+        <SearchIcon color="gray.400" />
       </InputLeftElement>
 
       <TextInput

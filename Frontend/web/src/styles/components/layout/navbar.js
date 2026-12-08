@@ -9,27 +9,32 @@ export const navbarWrapper = {
   width: "100%",
   maxWidth: "100%",
   minWidth: 0,
+
   mx: 0,
   my: 0,
 
   h: "65px",
   minH: "65px",
-  px: "16px",       
+
+  px: "16px",
   py: 0,
 
   display: "flex",
   flexDirection: "row",
   justifyContent: "space-between",
   alignItems: "center",
+
   gap: 4,
   flexShrink: 0,
   boxSizing: "border-box",
 
-  bg: colors.glassMedium,
-  backdropFilter: "blur(24px)",
-  WebkitBackdropFilter: "blur(24px)",
+  bg: colors.glassStrong,
+  backdropFilter: "blur(22px)",
+  WebkitBackdropFilter: "blur(22px)",
+
   borderBottom: borders.glass,
-  boxShadow: shadows.glass,
+  boxShadow: shadows.sidebar,
+
   borderRadius: 0,
 };
 
@@ -64,17 +69,20 @@ export const notificationWrapper = {
 
 export const userButton = {
   cursor: "pointer",
+
   px: "12px",
   py: "8px",
-  borderRadius: "14px",
+
+  borderRadius: "12px",
+
+  color: colors.textPrimary,
   transition: transitions.normal,
   whiteSpace: "nowrap",
 
   _hover: {
     bg: colors.glassHover,
-    backdropFilter: "blur(16px)",
-    WebkitBackdropFilter: "blur(16px)",
-    boxShadow: shadows.glass,
+    color: colors.primary,
+    boxShadow: shadows.card,
   },
 };
 
@@ -98,21 +106,29 @@ export const userRole = {
 
 export const menuList = {
   minW: "240px",
-  bg: colors.glass,
-  backdropFilter: "blur(24px)",
-  WebkitBackdropFilter: "blur(24px)",
+
+  bg: colors.glassStrong,
+
+  backdropFilter: "blur(22px)",
+  WebkitBackdropFilter: "blur(22px)",
+
   border: borders.glass,
-  borderRadius: "18px",
-  boxShadow: shadows.glass,
+  borderRadius: "14px",
+
+  boxShadow: shadows.dropdown,
+
   py: "8px",
   overflow: "hidden",
 };
 
 export const menuItem = {
   fontSize: "14px",
+
   color: colors.textPrimary,
+
   py: "10px",
   px: "16px",
+
   transition: transitions.normal,
 
   _hover: {
@@ -122,11 +138,13 @@ export const menuItem = {
 
   _focus: {
     bg: colors.glassHover,
+    color: colors.primary,
   },
 };
 
 export const logoutItem = {
   ...menuItem,
+
   color: colors.danger,
 
   _hover: {
@@ -143,6 +161,7 @@ export const profileCard = {
   px: 4,
   py: 4,
   textAlign: "center",
+  bg: colors.glassHeader,
 };
 
 export const logoWrapper = {

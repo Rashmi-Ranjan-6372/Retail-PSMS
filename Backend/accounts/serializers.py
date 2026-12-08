@@ -1,4 +1,5 @@
-from datetime import timedelta, timezone
+from datetime import timedelta
+from django.utils import timezone
 from django.db import transaction
 from rest_framework import serializers
 from django.contrib.auth import authenticate
@@ -84,6 +85,11 @@ class RetailerCreateSerializer(serializers.Serializer):
         branch = Branch.objects.create(
             retailer=retailer,
             name=validated_data["branch_name"],
+            address=validated_data.get("address", ""),
+            phone=validated_data["mobile"],
+            email=validated_data["email"],
+            license_number=validated_data.get("license_number", ""),
+            gst_number=validated_data.get("gst_number", ""),
             created_by=request.user
         )
 
@@ -227,6 +233,53 @@ class AssignSubscriptionSerializer(serializers.Serializer):
 # =======================================================================
 #       SUBSCRIPTION PLAN & RETAILER SUBSCRIPTION SERIALIZERS
 # =======================================================================
+class RetailerUpdateSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Retailer
+        fields = [
+            "name",
+            "owner_name",
+            "mobile",
+            "email",
+            "address",
+            "gst_number",
+            "license_number",
+            "is_active",
+        ]
+
+    def validate_email(self, value):
+        retailer = self.instance
+
+        if Retailer.objects.filter(
+            email__iexact=value
+        ).exclude(pk=retailer.pk).exists():
+            raise serializers.ValidationError(
+                "This retailer email already exists."
+            )
+
+        if User.objects.filter(
+            email__iexact=value
+        ).exclude(retailer=retailer).exists():
+            raise serializers.ValidationError(
+                "This email is already used by another user."
+            )
+
+        return value
+
+    def validate_mobile(self, value):
+        retailer = self.instance
+
+        if Retailer.objects.filter(
+            mobile=value
+        ).exclude(pk=retailer.pk).exists():
+            raise serializers.ValidationError(
+                "This mobile number already exists."
+            )
+
+        return value
+
+
 class RetailerSubscriptionListSerializer(serializers.ModelSerializer):
     plan_name = serializers.CharField(source="subscription.plan.name", read_only=True)
     plan_type = serializers.CharField(source="subscription.plan.plan_type", read_only=True)

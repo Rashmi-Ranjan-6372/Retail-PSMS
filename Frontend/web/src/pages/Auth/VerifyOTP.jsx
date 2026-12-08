@@ -19,7 +19,8 @@ import { glassCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
 import { pinContainer, pinInput } from "../../styles/components/inputs";
 import { errorAlert, successAlert } from "../../styles/components/alerts";
-import { body } from "../../styles/common/typography";
+
+const OTP_TIMER_DURATION = 60;
 
 const VerifyOTP = () => {
   const navigate = useNavigate();
@@ -37,6 +38,8 @@ const VerifyOTP = () => {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  const [timeLeft, setTimeLeft] = useState(OTP_TIMER_DURATION);
+
   const inputRefs = useRef([]);
 
   useEffect(() => {
@@ -47,6 +50,26 @@ const VerifyOTP = () => {
 
     inputRefs.current[0]?.focus();
   }, [user_id, navigate]);
+
+  useEffect(() => {
+    if (timeLeft <= 0) return;
+
+    const timer = setInterval(() => {
+      setTimeLeft((previousTime) => (previousTime > 0 ? previousTime - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [timeLeft]);
+
+  // Format timer as MM:SS
+  const formatTime = (seconds) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+
+    return `${String(minutes).padStart(2, "0")}:${String(
+      remainingSeconds,
+    ).padStart(2, "0")}`;
+  };
 
   const handleChange = (value, index) => {
     if (!/^\d?$/.test(value)) return;
@@ -80,8 +103,8 @@ const VerifyOTP = () => {
     const values = pasted.split("");
     const updated = [...otp];
 
-    values.forEach((digit, i) => {
-      updated[i] = digit;
+    values.forEach((digit, index) => {
+      updated[index] = digit;
     });
 
     setOtp(updated);
@@ -139,6 +162,8 @@ const VerifyOTP = () => {
   };
 
   const handleResend = async () => {
+    if (timeLeft > 0 || resending) return;
+
     try {
       setResending(true);
 
@@ -154,6 +179,8 @@ const VerifyOTP = () => {
 
         setOtp(["", "", "", "", "", ""]);
 
+        setTimeLeft(OTP_TIMER_DURATION);
+
         inputRefs.current[0]?.focus();
       } else {
         setError(data.message || "Unable to resend OTP.");
@@ -168,6 +195,8 @@ const VerifyOTP = () => {
       setResending(false);
     }
   };
+
+  const canResend = timeLeft === 0 && !resending && !loading;
 
   return (
     <Box sx={pageContainer}>
@@ -234,7 +263,7 @@ const VerifyOTP = () => {
                 onChange={(e) => handleChange(e.target.value, index)}
                 onKeyDown={(e) => handleKeyDown(e, index)}
                 onPaste={handlePaste}
-                isDisabled={loading}
+                isDisabled={loading || resending}
               />
             ))}
           </HStack>
@@ -250,12 +279,45 @@ const VerifyOTP = () => {
           </PrimaryButton>
         </Box>
 
+        <Box textAlign="center" mt={5}>
+          {timeLeft > 0 ? (
+            <Text
+              variant="muted"
+              sx={{
+                fontSize: "13px",
+                textAlign: "center",
+              }}
+            >
+              Resend OTP available in{" "}
+              <Box
+                as="span"
+                display="inline"
+                color="primary"
+                fontWeight="700"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {formatTime(timeLeft)}
+              </Box>
+            </Text>
+          ) : (
+            <Text
+              variant="muted"
+              sx={{
+                fontSize: "13px",
+                textAlign: "center",
+              }}
+            >
+              Didn't receive the OTP? You can resend it now.
+            </Text>
+          )}
+        </Box>
+
         <SecondaryButton
-          mt={4}
+          mt={3}
           type="button"
           isLoading={resending}
           loadingText="Sending..."
-          isDisabled={loading}
+          isDisabled={!canResend}
           onClick={handleResend}
         >
           Resend OTP
