@@ -29,7 +29,7 @@ def get_branch_for_user(user, pk=None):
 
     queryset = Branch.objects.select_related("retailer", "created_by", "deleted_by")
 
-    if user.is_platform_owner():
+    if user.is_platform_owner:
         pass
 
     elif user.is_retailer_owner():
@@ -72,7 +72,7 @@ class BranchCreateView(APIView):
         user = request.user
 
         # PLATFORM OWNER
-        if user.is_platform_owner():
+        if user.is_platform_owner:
 
             retailer_id = request.data.get("retailer")
 
@@ -229,7 +229,7 @@ class BranchUpdateView(APIView):
 
         user = request.user
 
-        if not user.is_platform_owner():
+        if not user.is_platform_owner:
             check_branch_write_access(branch.retailer)
 
         serializer = BranchSerializer(
@@ -303,7 +303,7 @@ class BranchSoftDeleteView(APIView):
 
         user = request.user
 
-        if not user.is_platform_owner():
+        if not user.is_platform_owner:
             check_branch_write_access(branch.retailer)
 
         if not branch.is_active:
@@ -356,7 +356,7 @@ class BranchRestoreView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if not user.is_platform_owner():
+        if not user.is_platform_owner:
             check_branch_write_access(branch.retailer)
 
         try:
@@ -412,7 +412,7 @@ class BranchHardDeleteView(APIView):
 
         user = request.user
 
-        if not user.is_platform_owner():
+        if not user.is_platform_owner:
             check_branch_write_access(branch.retailer)
 
         branch_name = branch.name

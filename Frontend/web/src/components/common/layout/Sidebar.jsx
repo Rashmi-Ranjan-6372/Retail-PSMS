@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 
 import {
   Box,
@@ -31,41 +31,31 @@ const isPathActive = (pathname, path) => {
   return pathname === path || pathname.startsWith(`${path}/`);
 };
 
-// Check whether a menu or any of its children is active
-const hasActiveChild = (menu, pathname) => {
-  if (!menu.children?.length) return false;
-
-  return menu.children.some((child) => {
-    return (
-      isPathActive(pathname, child.path) || hasActiveChild(child, pathname)
-    );
-  });
-};
-
-// Check whether a menu is active
-const isMenuActive = (menu, pathname) => {
-  return isPathActive(pathname, menu.path) || hasActiveChild(menu, pathname);
-};
-
-// Find the complete menu path containing the current route
+// Select the most specific matching route so parent paths do not activate
+// multiple sibling submenu items (for example, /retailers and
+// /retailers/statistics).
 const getActiveMenuPath = (menus, pathname) => {
-  for (const menu of menus) {
-    const menuId = getMenuId(menu);
-
-    if (menu.children?.length) {
-      const childPath = getActiveMenuPath(menu.children, pathname);
-
-      if (childPath) {
-        return [menuId, ...childPath];
+  const matches = [];
+  const visit = (items, parentPath = []) => {
+    items.forEach((menu) => {
+      const menuPath = [...parentPath, getMenuId(menu)];
+      if (isPathActive(pathname, menu.path)) {
+        matches.push({
+          menuPath,
+          routeLength: menu.path.length,
+          isExact: pathname === menu.path,
+        });
       }
-    }
+      if (menu.children?.length) visit(menu.children, menuPath);
+    });
+  };
 
-    if (isPathActive(pathname, menu.path)) {
-      return [menuId];
-    }
-  }
-
-  return null;
+  visit(menus);
+  matches.sort(
+    (left, right) =>
+      right.routeLength - left.routeLength || Number(right.isExact) - Number(left.isExact),
+  );
+  return matches[0]?.menuPath || null;
 };
 
 // Generate default open menu state from current route
@@ -76,6 +66,7 @@ const getDefaultOpenState = (menus, pathname) => {
     return {
       mainMenuId: null,
       subMenus: {},
+      activeMenuIds: [],
     };
   }
 
@@ -88,6 +79,7 @@ const getDefaultOpenState = (menus, pathname) => {
   return {
     mainMenuId: activePath[0],
     subMenus,
+    activeMenuIds: activePath,
   };
 };
 
@@ -96,7 +88,7 @@ const MenuItem = ({
   item,
   level = 0,
   parentMenuId = null,
-  pathname,
+  activeMenuIds,
   navigate,
   openedMainMenuId,
   setOpenedMainMenuId,
@@ -114,7 +106,7 @@ const MenuItem = ({
       ? openedMainMenuId === menuId
       : openedSubMenus[parentMenuId] === menuId;
 
-  const isActive = isMenuActive(item, pathname);
+  const isActive = activeMenuIds.includes(menuId);
 
   const handleClick = () => {
     if (hasChildren) {
@@ -148,11 +140,16 @@ const MenuItem = ({
         sx={{
           ...sidebar.sidebarItem,
           ...(isActive ? sidebar.sidebarActive : sidebar.sidebarInactive),
-          pl: `${level === 0 ? 18 : level * 20 + 18}px`,
+          pl: {
+            base: "8px",
+            md: `${level === 0 ? 12 : level * 16 + 12}px`,
+            xl: `${level === 0 ? 18 : level * 20 + 18}px`,
+          },
           cursor: "pointer",
         }}
         onClick={handleClick}
         role="button"
+        title={item.label}
         tabIndex={0}
         aria-expanded={hasChildren ? isOpen : undefined}
         onKeyDown={(event) => {
@@ -168,7 +165,7 @@ const MenuItem = ({
               as={item.icon}
               sx={{
                 ...sidebar.sidebarIcon,
-                color: isActive ? colors.white : colors.primary,
+                color: isActive ? colors.primaryDark : colors.primary,
               }}
             />
           )}
@@ -176,7 +173,7 @@ const MenuItem = ({
           <Text
             sx={{
               ...sidebar.sidebarItemText,
-              color: isActive ? colors.white : colors.textPrimary,
+              color: isActive ? colors.primaryDark : colors.textPrimary,
             }}
           >
             {item.label}
@@ -188,7 +185,7 @@ const MenuItem = ({
             as={isOpen ? FaChevronUp : FaChevronDown}
             sx={{
               ...sidebar.sidebarChevron,
-              color: isActive ? colors.white : colors.textSecondary,
+              color: isActive ? colors.primaryDark : colors.textSecondary,
             }}
           />
         )}
@@ -203,7 +200,7 @@ const MenuItem = ({
                 item={child}
                 level={level + 1}
                 parentMenuId={menuId}
-                pathname={pathname}
+                activeMenuIds={activeMenuIds}
                 navigate={navigate}
                 openedMainMenuId={openedMainMenuId}
                 setOpenedMainMenuId={setOpenedMainMenuId}
@@ -218,8 +215,35 @@ const MenuItem = ({
   );
 };
 
+const SidebarMenuList = ({ menus, defaultOpenState, navigate }) => {
+  const [openedMainMenuId, setOpenedMainMenuId] = useState(
+    defaultOpenState.mainMenuId,
+  );
+  const [openedSubMenus, setOpenedSubMenus] = useState(
+    defaultOpenState.subMenus,
+  );
+
+  return (
+    <VStack align="stretch" spacing={2} sx={sidebar.sidebarMenu}>
+      {menus.map((menu, index) => (
+        <MenuItem
+          key={getMenuId(menu) || index}
+          item={menu}
+          level={0}
+          activeMenuIds={defaultOpenState.activeMenuIds}
+          navigate={navigate}
+          openedMainMenuId={openedMainMenuId}
+          setOpenedMainMenuId={setOpenedMainMenuId}
+          openedSubMenus={openedSubMenus}
+          setOpenedSubMenus={setOpenedSubMenus}
+        />
+      ))}
+    </VStack>
+  );
+};
+
 // Main Sidebar Component
-const Sidebar = () => {
+const Sidebar = ({ isOpen = true }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -238,28 +262,16 @@ const Sidebar = () => {
     [sidebarMenus, location.pathname],
   );
 
-  // Only one main menu ID is stored
-  const [openedMainMenuId, setOpenedMainMenuId] = useState(
-    defaultOpenState.mainMenuId,
-  );
-
-  // Nested menu state
-  const [openedSubMenus, setOpenedSubMenus] = useState(
-    defaultOpenState.subMenus,
-  );
-
-  // Update menus when route changes
-  useEffect(() => {
-    setOpenedMainMenuId(defaultOpenState.mainMenuId);
-    setOpenedSubMenus(defaultOpenState.subMenus);
-  }, [defaultOpenState]);
-
   // Company logo fallback
   const logo =
     user?.company_logo || user?.logo || user?.organization?.logo || DefaultLogo;
 
   return (
-    <Box sx={sidebar.sidebarWrapper}>
+    <Box
+      id="app-sidebar"
+      aria-hidden={!isOpen}
+      sx={isOpen ? sidebar.sidebarWrapper : sidebar.sidebarCollapsed}
+    >
       {/* Sidebar Header */}
       <Flex sx={sidebar.sidebarHeader}>
         <Box sx={sidebar.sidebarLogoWrapper}>
@@ -274,21 +286,12 @@ const Sidebar = () => {
 
       {/* Sidebar Menu */}
       <Box sx={sidebar.sidebarMenuWrapper}>
-        <VStack align="stretch" spacing={2} sx={sidebar.sidebarMenu}>
-          {sidebarMenus.map((menu, index) => (
-            <MenuItem
-              key={getMenuId(menu) || index}
-              item={menu}
-              level={0}
-              pathname={location.pathname}
-              navigate={navigate}
-              openedMainMenuId={openedMainMenuId}
-              setOpenedMainMenuId={setOpenedMainMenuId}
-              openedSubMenus={openedSubMenus}
-              setOpenedSubMenus={setOpenedSubMenus}
-            />
-          ))}
-        </VStack>
+        <SidebarMenuList
+          key={`${role}:${location.pathname}`}
+          menus={sidebarMenus}
+          defaultOpenState={defaultOpenState}
+          navigate={navigate}
+        />
       </Box>
     </Box>
   );

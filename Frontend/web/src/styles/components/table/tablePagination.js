@@ -1,4 +1,5 @@
 import { colors } from "../../common/colors";
+import { spacing } from "../../common/spacing";
 
 const tablePagination = {
   display: "flex",
@@ -6,16 +7,34 @@ const tablePagination = {
   justifyContent: "center",
   alignItems: "center",
   flexWrap: "nowrap",
-  gap: "16px",
-  width: "100%",
-  mt: "20px",
-  pt: "16px",
-  borderTop: `1px solid ${colors.borderLight}`,
+  gap: spacing.sm,
+  width: "auto",
+  flexShrink: 0,
+};
 
-  "& button": {
-    flexShrink: 0,
-    whiteSpace: "nowrap",
-  },
+export const tablePaginationButton = {
+  width: "auto",
+  minW: "96px",
+  h: "40px",
+  px: spacing.md,
+  flexShrink: 0,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  whiteSpace: "nowrap",
+};
+
+export const tablePaginationText = {
+  minW: "96px",
+  h: "40px",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  px: spacing.xs,
+  color: colors.textSecondary,
+  fontSize: "14px",
+  fontWeight: "600",
+  whiteSpace: "nowrap",
 };
 
 export default tablePagination;

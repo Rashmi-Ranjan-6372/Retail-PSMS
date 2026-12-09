@@ -1,20 +1,26 @@
-import { colors } from "../../common/colors";
+import { colors, shadows, gradients } from "../../common/colors";
+import { radius } from "../../common/spacing";
 
 export const notificationButton = {
   position: "relative",
-  borderRadius: "50%",
+  borderRadius: radius.glass,
   width: "40px",
   height: "40px",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  bg: colors.white,
-  border: `1px solid ${colors.border}`,
+  bg: gradients.glass,
+  border: `1px solid ${colors.glassBorderStrong}`,
+  boxShadow: shadows.glassSoft,
+  backdropFilter: "blur(12px)",
+  WebkitBackdropFilter: "blur(12px)",
   cursor: "pointer",
   transition: "0.2s",
 
   _hover: {
-    bg: colors.gray100,
+    bg: colors.glassStrong,
+    boxShadow: shadows.glass,
+    transform: "translateY(-1px)",
   },
 };
 

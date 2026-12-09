@@ -1,5 +1,6 @@
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import dashboard from "../../../styles/components/layout/dashboard";
+import { pageHeaderActions } from "../../../styles/components/layout/pageHeader";
 
 const PageHeader = ({ title, subtitle, children, actions, mb = 8 }) => {
   return (
@@ -18,7 +19,7 @@ const PageHeader = ({ title, subtitle, children, actions, mb = 8 }) => {
       </Box>
 
       {(actions || children) && (
-        <Flex gap={3} align="center">
+        <Flex sx={pageHeaderActions}>
           {actions}
           {children}
         </Flex>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, FormControl } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 
 import { forgotPassword } from "../../api/authAPI";
 
@@ -96,7 +96,7 @@ const ForgotPassword = () => {
         )}
 
         <Box as="form" sx={form} onSubmit={handleSubmit}>
-          <FormControl sx={formGroup}>
+          <Box sx={formGroup}>
             <TextInput
               label="Registered Email"
               name="email"
@@ -105,7 +105,7 @@ const ForgotPassword = () => {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
             />
-          </FormControl>
+          </Box>
 
           <PrimaryButton
             type="submit"

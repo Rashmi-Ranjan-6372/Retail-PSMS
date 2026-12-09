@@ -1,8 +1,8 @@
 import { InputGroup, InputLeftElement } from "@chakra-ui/react";
 import { SearchIcon } from "@chakra-ui/icons";
 
-import { searchWrapper } from "../../../styles/components/layout/navbar";
 import { searchFilter } from "../../../styles/components/filters";
+import { colors } from "../../../styles/common/colors";
 
 import TextInput from "../inputs/TextInput";
 
@@ -13,9 +13,9 @@ const SearchFilter = ({
   ...props
 }) => {
   return (
-    <InputGroup sx={searchWrapper}>
-      <InputLeftElement pointerEvents="none">
-        <SearchIcon color="gray.400" />
+    <InputGroup width="100%" minW="0">
+      <InputLeftElement pointerEvents="none" h="42px" color={colors.textMuted}>
+        <SearchIcon />
       </InputLeftElement>
 
       <TextInput

@@ -1,33 +1,117 @@
 import { colors, shadows, borders } from "../../common/colors";
+import { radius, spacing } from "../../common/spacing";
 import transitions from "../../common/transitions";
+import { slideUp } from "../../common/animations";
 
-export const statCard = {
-  bg: colors.white,
-  border: borders.light,
-  borderRadius: "16px",
-  boxShadow: shadows.card,
-  p: 6,
-  transition: transitions.normal,
-
+const createStatCardStyle = ({
+  accentColor = colors.primary,
+  accentBackground = colors.primaryBg,
+  animationDelay = "0ms",
+} = {}) => ({
+  position: "relative",
+  minH: "132px",
+  overflow: "hidden",
+  borderRadius: radius.glass,
+  border: borders.glass,
+  borderColor: `${accentColor}35`,
+  bg: `linear-gradient(145deg, ${accentBackground}D9 0%, rgba(255,255,255,.76) 88%)`,
+  boxShadow: shadows.glassSoft,
+  backdropFilter: "blur(18px)",
+  WebkitBackdropFilter: "blur(18px)",
+  p: { base: spacing.lg, md: spacing.xl },
+  transition: transitions.glassHover,
+  animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) both`,
+  animationDelay,
+  _dark: {
+    bg: `linear-gradient(145deg, ${accentColor}24 0%, rgba(37,38,32,.92) 88%)`,
+    borderColor: `${accentColor}35`,
+    boxShadow: "0 16px 38px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.08)",
+  },
+  _before: {
+    content: '""',
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    w: "4px",
+    bg: accentColor,
+    opacity: 0.8,
+  },
+  _after: {
+    content: '""',
+    position: "absolute",
+    top: "-34px",
+    right: "-28px",
+    w: "112px",
+    h: "112px",
+    borderRadius: radius.full,
+    bg: `${accentBackground}B8`,
+    filter: "blur(24px)",
+    pointerEvents: "none",
+  },
   _hover: {
     transform: "translateY(-4px)",
-    boxShadow: shadows.hover,
+    borderColor: `${accentColor}70`,
+    boxShadow: shadows.glass,
   },
+});
+
+export const statCard = createStatCardStyle();
+
+export const statContent = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  position: "relative",
+  zIndex: 1,
 };
 
 export const statTitle = {
-  fontSize: "14px",
-  color: colors.textSecondary,
+  fontSize: "xs",
+  color: colors.textLight,
+  fontWeight: "700",
+  letterSpacing: "0.04em",
+  mb: spacing.sm,
 };
 
 export const statValue = {
-  fontSize: "28px",
-  fontWeight: "700",
-  color: colors.textPrimary,
+  fontSize: { base: "2xl", md: "3xl" },
+  lineHeight: 1,
+  fontWeight: "800",
+  fontVariantNumeric: "tabular-nums",
 };
+
+export const statIcon = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  boxSize: "50px",
+  flexShrink: 0,
+  borderRadius: radius.glass,
+  border: "1px solid",
+  lineHeight: 0,
+};
+
+export const getStatCardStyle = createStatCardStyle;
+
+export const getStatIconStyle = (accentColor, accentBackground) => ({
+  background: `linear-gradient(145deg, ${colors.glassStrong}, ${accentBackground})`,
+  color: accentColor,
+  borderColor: `${accentColor}24`,
+  boxShadow: `0 8px 18px ${accentColor}18, inset 0 1px 0 rgba(255,255,255,.9)`,
+  _dark: {
+    background: `linear-gradient(145deg, ${accentColor}28, rgba(37,38,32,.92))`,
+    borderColor: `${accentColor}35`,
+    boxShadow: `0 8px 18px ${accentColor}18, inset 0 1px 0 rgba(255,255,255,.10)`,
+  },
+});
 
 export default {
   statCard,
+  statContent,
   statTitle,
   statValue,
+  statIcon,
+  getStatCardStyle,
+  getStatIconStyle,
 };

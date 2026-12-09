@@ -29,9 +29,18 @@ export const radius = {
   lg: "12px",
   xl: "16px",
   xxl: "20px",
+  glass: "16px",
 
   round: "9999px",
   full: "50%",
+};
+
+export const breakpoints = {
+  sm: "30em",
+  md: "48em",
+  lg: "62em",
+  xl: "80em",
+  "2xl": "96em",
 };
 
 export const sizes = {
@@ -71,6 +80,7 @@ export const zIndex = {
 export default {
   spacing,
   radius,
+  breakpoints,
   sizes,
   gaps,
   zIndex,

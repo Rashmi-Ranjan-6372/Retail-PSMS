@@ -1,5 +1,6 @@
 import { floatBlob, floatIcon } from "./animations";
-import { colors } from "./colors";
+import { colors, gradients } from "./colors";
+import { fontFamily } from "./typography";
 
 export const pageContainer = {
   minH: "100vh",
@@ -9,11 +10,11 @@ export const pageContainer = {
   p: "20px",
   position: "relative",
   overflow: "hidden",
-  fontFamily: "Inter, Arial, sans-serif",
+  fontFamily,
   background: `
-    linear-gradient(rgba(37,99,235,.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(37,99,235,.05) 1px, transparent 1px),
-    linear-gradient(135deg,#F8FAFC 0%,#EEF6FF 45%,#E0F2FE 100%)
+    linear-gradient(${colors.primaryGrid} 1px, transparent 1px),
+    linear-gradient(90deg, ${colors.primaryGrid} 1px, transparent 1px),
+    ${gradients.background}
   `,
   backgroundSize: "60px 60px, 60px 60px, 100% 100%",
 };
@@ -24,7 +25,7 @@ export const blobOne = {
   height: "340px",
   borderRadius: "50%",
   filter: "blur(80px)",
-  background: "rgba(37,99,235,.18)",
+  background: `${colors.primary}20`,
   top: "-120px",
   left: "-120px",
   zIndex: 0,
@@ -37,7 +38,7 @@ export const blobTwo = {
   height: "300px",
   borderRadius: "50%",
   filter: "blur(80px)",
-  background: "rgba(14,165,233,.18)",
+  background: `${colors.secondary}20`,
   bottom: "-120px",
   right: "-120px",
   zIndex: 0,
@@ -187,7 +188,7 @@ export const stickyHeader = {
   position: "sticky",
   top: 0,
   zIndex: 100,
-  bg: colors.white,
+  bg: colors.surface,
   borderBottom: `1px solid ${colors.borderLight}`,
   px: "24px",
   py: "16px",

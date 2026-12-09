@@ -24,8 +24,10 @@ export const pageSubtitle = {
 export const pageHeaderActions = {
   display: "flex",
   alignItems: "center",
+  justifyContent: { base: "flex-start", md: "flex-end" },
   gap: "12px",
   flexWrap: "wrap",
+  width: { base: "100%", md: "auto" },
 };
 
 export default {

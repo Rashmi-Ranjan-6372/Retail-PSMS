@@ -1,8 +1,12 @@
-import { colors } from "../../common/colors";
+import { colors, shadows } from "../../common/colors";
+import { radius } from "../../common/spacing";
 const textArea = {
-  bg: colors.white,
+  minH: "96px",
+  pt: "24px",
+  bg: colors.surface,
+  color: colors.textPrimary,
   border: `1.5px solid ${colors.border}`,
-  borderRadius: "8px",
+  borderRadius: radius.glass,
   fontSize: "15px",
   transition: ".25s",
 
@@ -12,7 +16,7 @@ const textArea = {
 
   _focusVisible: {
     borderColor: colors.primary,
-    boxShadow: "0 0 0 4px rgba(37,99,235,.15)",
+    boxShadow: shadows.inputFocus,
   },
 };
 

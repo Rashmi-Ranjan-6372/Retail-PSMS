@@ -17,6 +17,7 @@ import {
   Text,
   Select,
   Divider,
+  useColorMode,
 } from "@chakra-ui/react";
 
 import {
@@ -30,17 +31,22 @@ import {
   FaStore,
   FaCalendarAlt,
   FaClock,
+  FaMoon,
+  FaSun,
+  FaBars,
 } from "react-icons/fa";
 
 import useAuth from "../../../hooks/useAuth";
 
 import navbar from "../../../styles/components/layout/navbar";
-import { searchInput } from "../../../styles/components/inputs";
+import { searchInput, selectInput } from "../../../styles/components/inputs";
 import { notificationButton } from "../../../styles/components/buttons";
 import { notificationBadge } from "../../../styles/components/badges";
+import { colors } from "../../../styles/common/colors";
 
-const Navbar = () => {
+const Navbar = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
+  const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
 
   const [selectedBranch, setSelectedBranch] = useState("main");
@@ -101,10 +107,20 @@ const Navbar = () => {
       sx={navbar.navbarWrapper}
       justify="space-between"
       align="center"
-      gap={3}
       width="100%"
       minWidth={0}
     >
+      <IconButton
+        aria-label="Toggle sidebar"
+        title="Toggle sidebar"
+        aria-controls="app-sidebar"
+        icon={<FaBars />}
+        variant="ghost"
+        sx={notificationButton}
+        flexShrink={0}
+        onClick={onToggleSidebar}
+      />
+
       {/* Search */}
       <Box sx={navbar.searchWrapper} flex="1" minWidth={0} maxWidth="470px">
         <InputGroup>
@@ -126,22 +142,16 @@ const Navbar = () => {
       {/* Date and Time */}
       <HStack
         spacing={3}
-        px={3}
-        py={2}
-        border="1px solid"
-        borderColor="gray.200"
-        borderRadius="lg"
-        bg="white"
-        flexShrink={0}
-        display={{ base: "none", md: "flex" }}
+        sx={navbar.dateTimePill}
+        display={{ base: "none", "2xl": "flex" }}
       >
         <HStack spacing={2}>
-          <FaCalendarAlt color="#0F766E" />
+          <FaCalendarAlt color={colors.primary} />
 
           <Text
             fontSize="sm"
             fontWeight="600"
-            color="gray.700"
+            color={colors.textSecondary}
             whiteSpace="nowrap"
           >
             {formattedDate}
@@ -151,12 +161,12 @@ const Navbar = () => {
         <Divider orientation="vertical" height="22px" />
 
         <HStack spacing={2}>
-          <FaClock color="#0F766E" />
+          <FaClock color={colors.primary} />
 
           <Text
             fontSize="sm"
             fontWeight="700"
-            color="#0F766E"
+            color={colors.primary}
             whiteSpace="nowrap"
             style={{ fontVariantNumeric: "tabular-nums" }}
           >
@@ -166,18 +176,13 @@ const Navbar = () => {
       </HStack>
 
       {/* Right Section */}
-      <HStack spacing={{ base: 2, md: 4 }} flexShrink={0}>
+      <HStack spacing={{ base: 2, md: 3, xl: 4 }} flexShrink={0}>
         {/* Platform Owner */}
         {isPlatformOwner && (
           <HStack
             spacing={2}
-            px={3}
-            py={2}
-            borderRadius="md"
-            bg="teal.50"
-            color="teal.700"
-            whiteSpace="nowrap"
-            display={{ base: "none", sm: "flex" }}
+            sx={navbar.platformPill}
+            display={{ base: "none", xl: "flex" }}
           >
             <FaGlobe />
 
@@ -189,8 +194,12 @@ const Navbar = () => {
 
         {/* Branch Selector */}
         {isSuperAdmin && (
-          <Box sx={navbar.branchWrapper}>
+          <Box
+            sx={navbar.branchWrapper}
+            display={{ base: "none", md: "block" }}
+          >
             <Select
+              sx={selectInput}
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
               size="sm"
@@ -204,6 +213,15 @@ const Navbar = () => {
             </Select>
           </Box>
         )}
+
+        <IconButton
+          aria-label={`Switch to ${colorMode === "light" ? "dark" : "light"} mode`}
+          title={`Switch to ${colorMode === "light" ? "dark" : "light"} mode`}
+          icon={colorMode === "light" ? <FaMoon /> : <FaSun />}
+          variant="ghost"
+          sx={notificationButton}
+          onClick={toggleColorMode}
+        />
 
         {/* Notifications */}
         <Box sx={navbar.notificationWrapper}>

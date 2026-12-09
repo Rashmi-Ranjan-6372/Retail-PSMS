@@ -1,17 +1,17 @@
+import selectInput from "../inputs/selectInput";
+
 const statusFilter = {
+  ...selectInput,
   width: "100%",
   height: "42px",
-  borderRadius: "10px",
-  border: "1px solid #CBD5E1",
-  background: "#FFFFFF",
-  color: "#1E293B",
+  pt: 0,
+  pb: 0,
   fontSize: "14px",
   _hover: {
-    borderColor: "#0F766E",
+    ...selectInput._hover,
   },
-  _focus: {
-    borderColor: "#0F766E",
-    boxShadow: "0 0 0 1px #0F766E",
+  _focusVisible: {
+    ...selectInput._focusVisible,
   },
 };
 

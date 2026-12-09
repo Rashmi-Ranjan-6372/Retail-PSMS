@@ -2,6 +2,12 @@
 import api from "../../api/api";
 import { ENDPOINTS } from "../../api/endpoints";
 
+export const getRetailerBranches = () =>
+    api.get("/branches/filter/", { params: { status: "all" } });
+export const getRetailerStockBatches = () => api.get("/inventory/stock-batches/");
+export const getRetailerUsers = (retailerId) =>
+    api.get(ENDPOINTS.USERS_FILTER, { params: { retailer_id: retailerId } });
+
 // =====================================================
 // GET ALL RETAILERS
 // =====================================================
@@ -9,6 +15,8 @@ import { ENDPOINTS } from "../../api/endpoints";
 export const getRetailers = () => {
     return api.get(ENDPOINTS.RETAILERS_LIST);
 };
+
+export const getRetailerRegistration = () => api.get(ENDPOINTS.RETAILERS_FILTER);
 
 // =====================================================
 // FILTER RETAILERS

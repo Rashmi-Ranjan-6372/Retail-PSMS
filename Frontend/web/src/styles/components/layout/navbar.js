@@ -1,10 +1,12 @@
-import { colors, shadows, borders } from "../../common/colors";
+import { colors, shadows, borders, gradients } from "../../common/colors";
 import transitions from "../../common/transitions";
+import { radius, zIndex } from "../../common/spacing";
+import { slideUp } from "../../common/animations";
 
 export const navbarWrapper = {
   position: "sticky",
   top: 0,
-  zIndex: 1000,
+  zIndex: zIndex.sticky,
 
   width: "100%",
   maxWidth: "100%",
@@ -16,7 +18,7 @@ export const navbarWrapper = {
   h: "65px",
   minH: "65px",
 
-  px: "16px",
+  px: { base: "10px", md: "14px", xl: "16px" },
   py: 0,
 
   display: "flex",
@@ -24,23 +26,24 @@ export const navbarWrapper = {
   justifyContent: "space-between",
   alignItems: "center",
 
-  gap: 4,
+  gap: { base: 2, md: 3, xl: 4 },
   flexShrink: 0,
+  alignSelf: "stretch",
   boxSizing: "border-box",
 
-  bg: colors.glassStrong,
-  backdropFilter: "blur(22px)",
-  WebkitBackdropFilter: "blur(22px)",
+  bg: gradients.glass,
+  backdropFilter: "blur(28px) saturate(155%)",
+  WebkitBackdropFilter: "blur(28px) saturate(155%)",
 
   borderBottom: borders.glass,
-  boxShadow: shadows.sidebar,
+  boxShadow: "0 10px 30px rgba(167,139,250,.07), 0 4px 18px rgba(244,114,182,.06), inset 0 -1px 0 rgba(255,255,255,.8)",
 
   borderRadius: 0,
 };
 
 export const searchWrapper = {
   width: "100%",
-  maxWidth: "520px",
+  maxWidth: { base: "100%", md: "360px", xl: "470px" },
   minWidth: 0,
   flex: "1 1 auto",
   m: 0,
@@ -55,8 +58,36 @@ export const rightSection = {
 };
 
 export const branchWrapper = {
-  minW: "220px",
+  minW: { base: "118px", md: "150px", xl: "220px" },
   flexShrink: 0,
+};
+
+export const dateTimePill = {
+  px: 3,
+  py: 2,
+  border: `1px solid ${colors.glassBorderStrong}`,
+  borderRadius: "14px",
+  bg: colors.glassStrong,
+  boxShadow: "0 8px 22px rgba(124,58,237,.07), inset 0 1px 0 rgba(255,255,255,.96)",
+  backdropFilter: "blur(16px) saturate(145%)",
+  WebkitBackdropFilter: "blur(16px) saturate(145%)",
+  flexShrink: 0,
+};
+
+export const platformPill = {
+  px: 3,
+  py: 2,
+  borderRadius: "12px",
+  bg: "rgba(204,251,241,.62)",
+  color: colors.primaryDark,
+  border: `1px solid ${colors.glassBorderStrong}`,
+  boxShadow: "0 6px 18px rgba(20,184,166,.08), inset 0 1px 0 rgba(255,255,255,.95)",
+  whiteSpace: "nowrap",
+  _dark: {
+    bg: "rgba(20,184,166,.16)",
+    borderColor: colors.glassBorderStrong,
+    color: colors.primaryLight,
+  },
 };
 
 export const notificationWrapper = {
@@ -87,7 +118,7 @@ export const userButton = {
 };
 
 export const userInfo = {
-  display: "flex",
+  display: { base: "none", xl: "flex" },
   flexDirection: "column",
   alignItems: "flex-start",
   lineHeight: 1.2,
@@ -107,18 +138,19 @@ export const userRole = {
 export const menuList = {
   minW: "240px",
 
-  bg: colors.glassStrong,
+  bg: gradients.glass,
 
-  backdropFilter: "blur(22px)",
-  WebkitBackdropFilter: "blur(22px)",
+  backdropFilter: "blur(22px) saturate(150%)",
+  WebkitBackdropFilter: "blur(22px) saturate(150%)",
 
-  border: borders.glass,
-  borderRadius: "14px",
+  border: borders.glassStrong,
+  borderRadius: radius.glass,
 
   boxShadow: shadows.dropdown,
 
   py: "8px",
   overflow: "hidden",
+  animation: `${slideUp} 180ms ease-out both`,
 };
 
 export const menuItem = {
@@ -130,6 +162,7 @@ export const menuItem = {
   px: "16px",
 
   transition: transitions.normal,
+  borderRadius: "10px",
 
   _hover: {
     bg: colors.glassHover,
@@ -139,6 +172,11 @@ export const menuItem = {
   _focus: {
     bg: colors.glassHover,
     color: colors.primary,
+  },
+
+  _active: {
+    bg: colors.glassActive,
+    color: colors.primaryDark,
   },
 };
 
@@ -186,6 +224,8 @@ export default {
   searchWrapper,
   rightSection,
   branchWrapper,
+  dateTimePill,
+  platformPill,
   notificationWrapper,
   userButton,
   userInfo,

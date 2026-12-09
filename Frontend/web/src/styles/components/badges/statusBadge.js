@@ -31,8 +31,10 @@ export const activeBadge = {
 
 export const inactiveBadge = {
   ...badge,
-  bg: colors.borderLight,
-  color: colors.textMuted,
+  bg: colors.warningBg,
+  color: colors.warningDark,
+  border: `1px solid ${colors.warning}35`,
+  fontWeight: "700",
 };
 
 export default {

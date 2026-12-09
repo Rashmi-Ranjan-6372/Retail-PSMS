@@ -1,18 +1,50 @@
+import { useId } from "react";
 import { Select } from "@chakra-ui/react";
 
 import { selectInput } from "../../../styles/components/inputs";
+import FloatingField from "./FloatingField";
+import useFloatingField from "./useFloatingField";
 
-const SelectInput = ({ children, sx = {}, ...props }) => {
+const SelectInput = ({
+  children,
+  sx = {},
+  label,
+  id,
+  isRequired = false,
+  value,
+  defaultValue = "",
+  onChange,
+  onFocus,
+  onBlur,
+  ...props
+}) => {
+  const generatedId = useId();
+  const inputId = id || generatedId;
+  const { isActive, fieldProps } = useFloatingField({
+    value,
+    defaultValue,
+    onChange,
+    onFocus,
+    onBlur,
+  });
+
   return (
-    <Select
-      sx={{
-        ...selectInput,
-        ...sx,
-      }}
-      {...props}
+    <FloatingField
+      id={inputId}
+      label={label}
+      isRequired={isRequired}
+      isActive={isActive}
     >
-      {children}
-    </Select>
+      <Select
+        id={inputId}
+        isRequired={isRequired}
+        sx={{ ...selectInput, ...sx }}
+        {...fieldProps}
+        {...props}
+      >
+        {children}
+      </Select>
+    </FloatingField>
   );
 };
 

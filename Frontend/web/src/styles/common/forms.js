@@ -1,4 +1,4 @@
-import { colors } from "./colors";
+import { colors, shadows } from "./colors";
 
 export const form = {
   width: "100%",
@@ -54,7 +54,7 @@ export const textInput = {
   px: "15px",
   pt: "20px",
   pb: "0",
-  bg: colors.white,
+  bg: colors.surface,
   border: `1.5px solid ${colors.border}`,
   borderRadius: "8px",
   fontSize: "15px",
@@ -66,7 +66,7 @@ export const textInput = {
 
   _focusVisible: {
     borderColor: colors.primary,
-    boxShadow: "0 0 0 4px rgba(37,99,235,.15)",
+    boxShadow: shadows.inputFocus,
   },
 };
 
@@ -74,7 +74,7 @@ export const floatingLabel = {
   position: "absolute",
   left: "15px",
   top: "17px",
-  bg: colors.white,
+  bg: colors.surface,
   color: colors.textMuted,
   fontSize: "14px",
   pointerEvents: "none",
@@ -106,7 +106,7 @@ export const inputAction = {
 };
 
 export const textArea = {
-  bg: colors.white,
+  bg: colors.surface,
   border: `1.5px solid ${colors.border}`,
   borderRadius: "8px",
   fontSize: "15px",
@@ -118,12 +118,12 @@ export const textArea = {
 
   _focusVisible: {
     borderColor: colors.primary,
-    boxShadow: "0 0 0 4px rgba(37,99,235,.15)",
+    boxShadow: shadows.inputFocus,
   },
 };
 
 export const selectInput = {
-  bg: colors.white,
+  bg: colors.surface,
   border: `1.5px solid ${colors.border}`,
   borderRadius: "8px",
   fontSize: "15px",
@@ -135,7 +135,7 @@ export const selectInput = {
 
   _focusVisible: {
     borderColor: colors.primary,
-    boxShadow: "0 0 0 4px rgba(37,99,235,.15)",
+    boxShadow: shadows.inputFocus,
   },
 };
 
@@ -160,7 +160,7 @@ export const pinInput = {
   textAlign: "center",
   fontSize: "26px",
   fontWeight: "700",
-  bg: colors.white,
+  bg: colors.surface,
   border: `1.5px solid ${colors.border}`,
   borderRadius: "10px",
   transition: ".25s",
@@ -171,7 +171,7 @@ export const pinInput = {
 
   _focusVisible: {
     borderColor: colors.primary,
-    boxShadow: "0 0 0 4px rgba(37,99,235,.15)",
+    boxShadow: shadows.inputFocus,
     transform: "scale(1.08)",
   },
 };

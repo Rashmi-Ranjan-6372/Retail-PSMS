@@ -1,5 +1,5 @@
 
-import { colors, shadows, borders } from "../../common/colors";
+import { colors, shadows, borders, gradients } from "../../common/colors";
 import transitions from "../../common/transitions";
 import { logoFloat } from "../../common/animations";
 
@@ -7,9 +7,9 @@ export const sidebarContainer = {
   display: "flex",
   flexDirection: "column",
 
-  width: "290px",
-  minWidth: "290px",
-  maxWidth: "290px",
+  width: { base: "64px", md: "200px", lg: "230px", xl: "290px" },
+  minWidth: { base: "64px", md: "200px", lg: "230px", xl: "290px" },
+  maxWidth: { base: "64px", md: "200px", lg: "230px", xl: "290px" },
 
   height: "100vh",
   minHeight: "100vh",
@@ -17,13 +17,13 @@ export const sidebarContainer = {
 
   flexShrink: 0,
 
-  bg: colors.glassStrong,
+  bg: gradients.glass,
 
-  backdropFilter: "blur(22px)",
-  WebkitBackdropFilter: "blur(22px)",
+  backdropFilter: "blur(28px) saturate(155%)",
+  WebkitBackdropFilter: "blur(28px) saturate(155%)",
 
   borderRight: borders.glass,
-  boxShadow: shadows.sidebar,
+  boxShadow: "10px 0 38px rgba(167,139,250,.09), 2px 0 22px rgba(244,114,182,.08), inset -1px 0 0 rgba(255,255,255,.78)",
 
   boxSizing: "border-box",
 };
@@ -36,6 +36,25 @@ export const sidebarWrapper = {
   zIndex: 100,
 
   overflow: "hidden",
+  opacity: 1,
+  visibility: "visible",
+  pointerEvents: "auto",
+  transition:
+    "width .25s ease, min-width .25s ease, max-width .25s ease, opacity .2s ease, visibility 0s linear",
+};
+
+export const sidebarCollapsed = {
+  ...sidebarWrapper,
+  width: 0,
+  minWidth: 0,
+  maxWidth: 0,
+  borderRight: "none",
+  boxShadow: "none",
+  visibility: "hidden",
+  opacity: 0,
+  pointerEvents: "none",
+  transition:
+    "width .25s ease, min-width .25s ease, max-width .25s ease, opacity .2s ease, visibility 0s linear .25s",
 };
 
 export const sidebarHeader = {
@@ -43,8 +62,8 @@ export const sidebarHeader = {
   justifyContent: "center",
   alignItems: "center",
 
-  minH: "110px",
-  height: "110px",
+  minH: { base: "78px", md: "90px", xl: "110px" },
+  height: { base: "78px", md: "90px", xl: "110px" },
   flexShrink: 0,
 
   bg: colors.glassHeader,
@@ -53,12 +72,12 @@ export const sidebarHeader = {
 };
 
 export const sidebarLogoWrapper = {
-  width: "76px",
-  height: "76px",
+  width: { base: "42px", md: "62px", xl: "76px" },
+  height: { base: "42px", md: "62px", xl: "76px" },
 
   borderRadius: "20px",
 
-  bg: colors.white,
+  bg: colors.surface,
   border: borders.glassStrong,
 
   display: "flex",
@@ -79,8 +98,8 @@ export const sidebarLogoWrapper = {
 };
 
 export const sidebarLogoImage = {
-  width: "54px",
-  height: "54px",
+  width: { base: "32px", md: "44px", xl: "54px" },
+  height: { base: "32px", md: "44px", xl: "54px" },
   objectFit: "contain",
 };
 
@@ -92,8 +111,8 @@ export const sidebarMenuWrapper = {
   overflowY: "auto",
   overflowX: "hidden",
 
-  py: 5,
-  px: 3,
+  py: { base: 3, xl: 5 },
+  px: { base: 1, md: 2, xl: 3 },
 
   overscrollBehaviorY: "contain",
   WebkitOverflowScrolling: "touch",
@@ -140,13 +159,13 @@ export const sidebarItem = {
   justifyContent: "space-between",
 
   width: "100%",
-  minHeight: "48px",
-  height: "48px",
+  minHeight: "46px",
+  height: "46px",
 
-  pl: "16px",
-  pr: "16px",
+  pl: { base: "8px", md: "12px", xl: "16px" },
+  pr: { base: "8px", md: "12px", xl: "16px" },
 
-  borderRadius: "10px",
+  borderRadius: "14px",
 
   cursor: "pointer",
   userSelect: "none",
@@ -167,6 +186,7 @@ export const sidebarItemContent = {
   display: "flex",
   alignItems: "center",
   gap: "13px",
+  justifyContent: { base: "center", md: "flex-start" },
 
   flex: 1,
   minWidth: 0,
@@ -177,6 +197,7 @@ export const sidebarItemText = {
   fontWeight: "600",
 
   color: "inherit",
+  display: { base: "none", md: "block" },
 
   whiteSpace: "nowrap",
   overflow: "hidden",
@@ -199,14 +220,15 @@ export const sidebarHover = {
 };
 
 export const sidebarActive = {
-  bg: colors.primary,
-  color: colors.white,
+  bg: gradients.sidebarActive,
+  color: colors.primaryDark,
 
-  borderRadius: "10px",
+  border: `1px solid ${colors.glassBorderStrong}`,
+  borderRadius: "14px",
 
   marginX: "0px",
 
-  boxShadow: shadows.primary,
+  boxShadow: "0 9px 24px rgba(219,39,119,.10), 0 5px 16px rgba(124,58,237,.08), inset 0 1px 0 rgba(255,255,255,.96)",
 
   transform: "translateX(2px)",
 
@@ -215,10 +237,10 @@ export const sidebarActive = {
   zIndex: 2,
 
   _hover: {
-    bg: colors.primaryDark,
-    color: colors.white,
+    bg: gradients.sidebarActive,
+    color: colors.primaryDark,
     transform: "translateX(2px)",
-    boxShadow: shadows.primaryHover,
+    boxShadow: "0 12px 28px rgba(219,39,119,.14), 0 6px 18px rgba(124,58,237,.11), inset 0 1px 0 rgba(255,255,255,.98)",
   },
 };
 
@@ -247,12 +269,14 @@ export const sidebarChevron = {
   color: colors.textMuted,
 
   flexShrink: 0,
+  display: { base: "none", md: "block" },
   transition: transitions.normal,
 };
 
 export default {
   sidebarContainer,
   sidebarWrapper,
+  sidebarCollapsed,
   sidebarHeader,
   sidebarLogoWrapper,
   sidebarLogoImage,

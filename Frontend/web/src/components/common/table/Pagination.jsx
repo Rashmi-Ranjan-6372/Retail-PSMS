@@ -1,6 +1,10 @@
 import { Flex, Button, Text } from "@chakra-ui/react";
 
-import { tablePagination } from "../../../styles/components/table";
+import {
+  tablePagination,
+  tablePaginationButton,
+  tablePaginationText,
+} from "../../../styles/components/table";
 
 import {
   primaryButton,
@@ -11,7 +15,7 @@ const Pagination = ({ page = 1, totalPages = 1, onPageChange }) => {
   return (
     <Flex sx={tablePagination}>
       <Button
-        sx={secondaryButton}
+        sx={{ ...secondaryButton, ...tablePaginationButton }}
         size="sm"
         onClick={() => onPageChange(page - 1)}
         isDisabled={page <= 1}
@@ -19,17 +23,12 @@ const Pagination = ({ page = 1, totalPages = 1, onPageChange }) => {
         Previous
       </Button>
 
-      <Text
-        fontSize="sm"
-        fontWeight="600"
-        whiteSpace="nowrap"
-        textAlign="center"
-      >
+      <Text sx={tablePaginationText}>
         Page {page} of {totalPages}
       </Text>
 
       <Button
-        sx={primaryButton}
+        sx={{ ...primaryButton, ...tablePaginationButton }}
         size="sm"
         onClick={() => onPageChange(page + 1)}
         isDisabled={page >= totalPages}

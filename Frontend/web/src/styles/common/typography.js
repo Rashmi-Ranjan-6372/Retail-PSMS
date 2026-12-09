@@ -2,6 +2,8 @@
 
 import { colors } from "./colors";
 
+export const fontFamily = "Poppins, Inter, ui-sans-serif, system-ui, sans-serif";
+
 export const display = {
   fontSize: { base: "40px", md: "52px" },
   fontWeight: "800",
@@ -158,9 +160,10 @@ export const breadcrumb = {
 
 export const tableHeader = {
   fontSize: "13px",
-  fontWeight: "600",
+  fontWeight: "700",
   textTransform: "uppercase",
-  color: colors.textSecondary,
+  color: colors.textPrimary,
+  letterSpacing: "0.4px",
 };
 
 export const tableCell = {
@@ -207,6 +210,7 @@ export const pageSubtitle = {
 };
 
 export default {
+  fontFamily,
   display,
   heading1,
   heading2,

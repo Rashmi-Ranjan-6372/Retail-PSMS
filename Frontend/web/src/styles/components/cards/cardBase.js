@@ -1,12 +1,17 @@
-import { colors, shadows } from "../../common/colors";
+import { colors, shadows, gradients } from "../../common/colors";
 import transitions from "../../common/transitions";
+import { slideUp } from "../../common/animations";
+import { radius } from "../../common/spacing";
 
 export const cardBase = {
-  bg: colors.white,
-  borderRadius: "12px",
-  border: `1px solid ${colors.borderLight}`,
-  boxShadow: shadows.card,
-  transition: transitions.normal,
+  bg: gradients.glass,
+  borderRadius: radius.glass,
+  border: `1px solid ${colors.glassBorder}`,
+  boxShadow: shadows.glassSoft,
+  backdropFilter: "blur(18px)",
+  WebkitBackdropFilter: "blur(18px)",
+  transition: transitions.glassHover,
+  animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) both`,
 };
 
 export const smallCard = {
@@ -15,7 +20,7 @@ export const smallCard = {
 
   _hover: {
     transform: "translateY(-2px)",
-    boxShadow: shadows.cardHover,
+    boxShadow: shadows.glass,
   },
 };
 
@@ -26,8 +31,9 @@ export const clickableCard = {
 
   _hover: {
     transform: "translateY(-2px)",
-    borderColor: colors.primary,
-    boxShadow: shadows.primary,
+    borderColor: colors.glassBorderStrong,
+    bg: gradients.glass,
+    boxShadow: shadows.glass,
   },
 };
 

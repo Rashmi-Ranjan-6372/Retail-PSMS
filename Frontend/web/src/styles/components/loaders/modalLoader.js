@@ -1,5 +1,3 @@
-import { colors } from "../../common/colors";
-
 export const modalLoader = {
   position: "absolute",
   inset: 0,

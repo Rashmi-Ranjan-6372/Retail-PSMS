@@ -1,4 +1,5 @@
-import { colors } from "../../common/colors";
+import { colors, shadows } from "../../common/colors";
+import { radius } from "../../common/spacing";
 
 const pinInput = {
   w: "55px",
@@ -6,9 +7,9 @@ const pinInput = {
   textAlign: "center",
   fontSize: "26px",
   fontWeight: "700",
-  bg: colors.white,
+  bg: colors.surface,
   border: `1.5px solid ${colors.border}`,
-  borderRadius: "10px",
+  borderRadius: radius.glass,
   transition: ".25s",
 
   _hover: {
@@ -17,7 +18,7 @@ const pinInput = {
 
   _focusVisible: {
     borderColor: colors.primary,
-    boxShadow: "0 0 0 4px rgba(37,99,235,.15)",
+    boxShadow: shadows.inputFocus,
     transform: "scale(1.08)",
   },
 };

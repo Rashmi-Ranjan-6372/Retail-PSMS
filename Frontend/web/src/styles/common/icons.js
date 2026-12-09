@@ -86,7 +86,7 @@ export const infoFilledIcon = {
 
 export const outlinedIcon = {
   ...iconContainer,
-  bg: colors.white,
+  bg: colors.surface,
   border: `1px solid ${colors.borderLight}`,
 };
 

@@ -1,4 +1,4 @@
-import { colors, shadows } from "../../common/colors";
+import { shadows } from "../../common/colors";
 import { cardBase } from "./cardBase";
 
 export const dashboardCard = {

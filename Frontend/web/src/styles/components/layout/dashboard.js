@@ -1,9 +1,16 @@
 import { colors } from "../../common/colors";
+import { slideUp } from "../../common/animations";
+import {
+  statCard,
+  statTitle,
+  statValue,
+} from "../cards/statCard";
 
 export const dashboardWrapper = {
   w: "100%",
   minH: "100%",
-  p: 6,
+  minW: 0,
+  p: { base: 4, md: 5, xl: 6 },
 };
 
 export const dashboardHeader = {
@@ -12,13 +19,14 @@ export const dashboardHeader = {
   alignItems: "center",
   flexWrap: "wrap",
   gap: "16px",
-  mb: 8,
+  mb: { base: 5, md: 6, xl: 8 },
 };
 
 export const dashboardTitle = {
-  fontSize: "28px",
+  fontSize: { base: "28px", md: "26px", xl: "28px" },
   fontWeight: "700",
   color: colors.textPrimary,
+  animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) both`,
 };
 
 export const dashboardSubtitle = {
@@ -40,4 +48,7 @@ export default {
   dashboardTitle,
   dashboardSubtitle,
   dashboardActions,
-}; 
+  statCard,
+  statTitle,
+  statValue,
+};

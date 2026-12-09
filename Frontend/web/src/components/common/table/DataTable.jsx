@@ -1,4 +1,3 @@
-import React from "react";
 import { Table, Thead, Tbody, Tr, Th, Td, Box } from "@chakra-ui/react";
 
 import {
@@ -21,7 +20,13 @@ const DataTable = ({
         <Thead>
           <Tr>
             {columns.map((column) => (
-              <Th key={column.accessor} sx={tableHeader}>
+              <Th
+                key={column.accessor}
+                sx={tableHeader}
+                textAlign={column.align || "left"}
+                width={column.width}
+                aria-sort={column.ariaSort}
+              >
                 {column.Header}
               </Th>
             ))}
@@ -33,7 +38,12 @@ const DataTable = ({
             data.map((row, index) => (
               <Tr key={index} sx={tableRow}>
                 {columns.map((column) => (
-                  <Td key={column.accessor} sx={tableCell}>
+                  <Td
+                    key={column.accessor}
+                    sx={tableCell}
+                    textAlign={column.align || "left"}
+                    width={column.width}
+                  >
                     {column.Cell ? column.Cell(row) : row[column.accessor]}
                   </Td>
                 ))}

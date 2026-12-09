@@ -11,18 +11,16 @@ export const glassCard = {
     base: "28px",
     md: "40px",
   },
-  bg: "rgba(255,255,255,0.82)",
+  bg: colors.glassStrong,
   backdropFilter: "blur(24px)",
   WebkitBackdropFilter: "blur(24px)",
-  border: "1px solid rgba(255,255,255,0.35)",
+  border: `1px solid ${colors.glassBorderStrong}`,
   borderRadius: "24px",
-  boxShadow:
-    "0 20px 60px rgba(15,23,42,0.15), 0 8px 20px rgba(59,130,246,0.08)",
+  boxShadow: shadows.glassStrong,
   transition: "all .3s ease",
   _hover: {
     transform: "translateY(-4px)",
-    boxShadow:
-      "0 30px 70px rgba(15,23,42,0.18), 0 10px 24px rgba(59,130,246,0.12)",
+    boxShadow: shadows.glassStrong,
   },
 };
 

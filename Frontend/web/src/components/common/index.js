@@ -3,6 +3,7 @@ export * from "./alerts";
 export * from "./badges";
 export * from "./buttons";
 export * from "./cards";
+export * from "./charts";
 export * from "./emptyState";
 export * from "./filters";
 export * from "./inputs";

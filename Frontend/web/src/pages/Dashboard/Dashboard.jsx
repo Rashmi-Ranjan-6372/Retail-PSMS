@@ -1,16 +1,6 @@
-import { Box, Text, Heading, Flex, SimpleGrid } from "@chakra-ui/react";
+import { Box, Text, Heading, Flex } from "@chakra-ui/react";
 
 import { dashboard } from "../../styles/components/layout";
-
-const DashboardCard = ({ title, value }) => {
-  return (
-    <Box sx={dashboard.statCard}>
-      <Text sx={dashboard.statTitle}>{title}</Text>
-
-      <Heading sx={dashboard.statValue}>{value}</Heading>
-    </Box>
-  );
-};
 
 const Dashboard = () => {
   return (

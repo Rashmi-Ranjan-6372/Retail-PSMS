@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Flex, Box } from "@chakra-ui/react";
 import { Outlet } from "react-router-dom";
 
@@ -17,17 +18,16 @@ import {
   blobTwo,
 } from "../../../styles/common/background";
 
-import sidebar from "../../../styles/components/layout/sidebar";
 
 const Layout = () => {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
   return (
     <Flex sx={layoutWrapper}>
-      <Box sx={sidebar.sidebarWrapper}>
-        <Sidebar />
-      </Box>
+      <Sidebar isOpen={isSidebarOpen} />
 
       <Flex sx={contentWrapper}>
-        <Navbar />
+        <Navbar onToggleSidebar={() => setIsSidebarOpen((isOpen) => !isOpen)} />
 
         <Box sx={pageWrapper}>
           <Box sx={pageBackground}>

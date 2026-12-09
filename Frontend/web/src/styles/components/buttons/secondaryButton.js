@@ -1,16 +1,18 @@
-import { colors } from "../../common/colors";
+import { colors, shadows, gradients } from "../../common/colors";
 import { buttonBase } from "./buttonBase";
 
 export const secondaryButton = {
   ...buttonBase,
   width: "100%",
   h: "50px",
-  bg: colors.white,
+  bg: gradients.glass,
   color: colors.primary,
-  border: `1px solid ${colors.primary}`,
+  border: `1px solid ${colors.glassBorderStrong}`,
+  boxShadow: shadows.glassSoft,
 
   _hover: {
-    bg: colors.backgroundSecondary,
+    bg: gradients.glass,
+    boxShadow: shadows.glass,
   },
 };
 
@@ -18,12 +20,13 @@ export const outlineButton = {
   ...buttonBase,
   width: "100%",
   h: "50px",
-  bg: colors.transparent,
+  bg: colors.glassLight,
   color: colors.primary,
   border: `1px solid ${colors.primary}`,
 
   _hover: {
-    bg: colors.backgroundSecondary,
+    bg: colors.glassStrong,
+    boxShadow: shadows.glass,
   },
 };
 
@@ -33,7 +36,8 @@ export const ghostButton = {
   color: colors.primary,
 
   _hover: {
-    bg: colors.backgroundSecondary,
+    bg: colors.glassHover,
+    boxShadow: shadows.glassSoft,
   },
 };
 

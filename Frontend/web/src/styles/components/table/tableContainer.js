@@ -1,12 +1,17 @@
-import { colors, shadows } from "../../common/colors";
+import { colors, shadows, gradients } from "../../common/colors";
+import { radius } from "../../common/spacing";
 
 const tableContainer = {
   width: "100%",
   overflowX: "auto",
-  bg: colors.white,
-  border: `1px solid ${colors.borderLight}`,
-  borderRadius: "12px",
-  boxShadow: shadows.card,
+  overscrollBehaviorX: "contain",
+  WebkitOverflowScrolling: "touch",
+  bg: gradients.glass,
+  border: `1px solid ${colors.glassBorder}`,
+  borderRadius: radius.glass,
+  boxShadow: shadows.glassSoft,
+  backdropFilter: "blur(16px)",
+  WebkitBackdropFilter: "blur(16px)",
 };
 
 export default tableContainer;

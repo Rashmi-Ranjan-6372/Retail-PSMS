@@ -1,4 +1,4 @@
-import { colors } from "../../common/colors";
+import { colors, shadows, gradients } from "../../common/colors";
 import { buttonBase } from "./buttonBase";
 
 export const iconButton = {
@@ -7,12 +7,18 @@ export const iconButton = {
   h: "42px",
   minW: "42px",
   p: 0,
-  bg: colors.white,
-  border: `1px solid ${colors.borderLight}`,
+  bg: gradients.glass,
+  color: colors.primary,
+  border: `1px solid ${colors.glassBorderStrong}`,
+  boxShadow: shadows.glassSoft,
+  backdropFilter: "blur(12px)",
+  WebkitBackdropFilter: "blur(12px)",
 
   _hover: {
-    bg: colors.backgroundSecondary,
-    borderColor: colors.primary,
+    bg: colors.glassStrong,
+    borderColor: colors.glassBorderStrong,
+    boxShadow: shadows.glass,
+    transform: "translateY(-1px)",
   },
 };
 
@@ -22,12 +28,15 @@ export const tableActionButton = {
   h: "34px",
   minW: "34px",
   p: 0,
-  bg: colors.backgroundLight,
-  border: `1px solid ${colors.borderLight}`,
+  bg: colors.glassLight,
+  color: colors.primary,
+  border: `1px solid ${colors.glassBorderStrong}`,
+  boxShadow: shadows.glassSoft,
 
   _hover: {
-    bg: colors.backgroundSecondary,
-    borderColor: colors.primary,
+    bg: colors.glassStrong,
+    borderColor: colors.glassBorderStrong,
+    boxShadow: shadows.glass,
   },
 };
 

@@ -1,20 +1,28 @@
+import { colors, shadows } from "../../common/colors";
+import { radius } from "../../common/spacing";
+
 const searchFilter = {
   width: "100%",
   height: "42px",
-  borderRadius: "10px",
-  border: "1px solid #CBD5E1",
-  background: "#FFFFFF",
-  color: "#1E293B",
+  pt: 0,
+  pb: 0,
+  pl: "42px",
+  pr: "14px",
+  borderRadius: radius.glass,
+  border: `1px solid ${colors.border}`,
+  background: colors.glassStrong,
+  color: colors.textPrimary,
+  backdropFilter: "blur(12px)",
   fontSize: "14px",
   _placeholder: {
-    color: "#94A3B8",
+    color: colors.textMuted,
   },
   _hover: {
-    borderColor: "#0F766E",
+    borderColor: colors.primaryLight,
   },
   _focus: {
-    borderColor: "#0F766E",
-    boxShadow: "0 0 0 1px #0F766E",
+    borderColor: colors.primary,
+    boxShadow: shadows.inputFocus,
   },
 };
 

@@ -1,19 +1,53 @@
-import { colors } from "../../common/colors";
+import { colors, shadows, gradients } from "../../common/colors";
+import { radius } from "../../common/spacing";
 
 const selectInput = {
-  bg: colors.white,
-  border: `1.5px solid ${colors.border}`,
-  borderRadius: "8px",
+  h: "55px",
+  pt: "14px",
+  bg: gradients.glass,
+  color: colors.textPrimary,
+  border: `1px solid ${colors.glassBorderStrong}`,
+  borderRadius: radius.glass,
   fontSize: "15px",
-  transition: ".25s",
+  boxShadow: shadows.glassSoft,
+  backdropFilter: "blur(14px) saturate(140%)",
+  WebkitBackdropFilter: "blur(14px) saturate(140%)",
+  transition: "all .2s ease",
+  iconColor: colors.primary,
+
+  "& option": {
+    backgroundColor: colors.surface,
+    color: colors.textPrimary,
+    fontFamily: "inherit",
+    padding: "10px 12px",
+  },
+
+  "& option:checked": {
+    backgroundColor: colors.primary,
+    color: colors.white,
+  },
+
+  "& option:hover, & option:focus": {
+    backgroundColor: colors.primaryBg,
+    color: colors.primaryDark,
+  },
 
   _hover: {
-    borderColor: colors.primaryLight,
+    borderColor: colors.glassBorderStrong,
+    boxShadow: shadows.glass,
   },
 
   _focusVisible: {
     borderColor: colors.primary,
-    boxShadow: "0 0 0 4px rgba(37,99,235,.15)",
+    boxShadow: shadows.inputFocus,
+    bg: colors.glassStrong,
+  },
+
+  _dark: {
+    "& option": {
+      backgroundColor: colors.surface,
+      color: colors.textPrimary,
+    },
   },
 };
 

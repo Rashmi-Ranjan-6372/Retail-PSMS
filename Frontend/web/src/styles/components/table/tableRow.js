@@ -4,7 +4,7 @@ const tableRow = {
   transition: "0.2s",
 
   _hover: {
-    bg: colors.backgroundLight,
+    bg: colors.glassHover,
   },
 };
 
