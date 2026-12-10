@@ -59,6 +59,11 @@ const theme = extendTheme({
     glass: shadows.glass,
   },
   components: {
+    Modal: {
+      defaultProps: {
+        isCentered: true,
+      },
+    },
     Button: {
       defaultProps: {
         colorScheme: "brand",

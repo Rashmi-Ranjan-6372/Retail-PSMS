@@ -1,4 +1,6 @@
-import { Table, Thead, Tbody, Tr, Th, Td, Box } from "@chakra-ui/react";
+import { useMemo, useState } from "react";
+import { Button, Icon, Table, Thead, Tbody, Tr, Th, Td, Box } from "@chakra-ui/react";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 
 import {
   tableContainer,
@@ -7,6 +9,10 @@ import {
   tableRow,
   tableCell,
   tableEmpty,
+  sortableTableHeaderButton,
+  sortableTableHeaderIcon,
+  sortableTableHeaderIconActive,
+  sortableTableHeaderIconInactive,
 } from "../../../styles/components/table";
 
 const DataTable = ({
@@ -14,6 +20,35 @@ const DataTable = ({
   data = [],
   emptyMessage = "No records found",
 }) => {
+  const [sort, setSort] = useState({ accessor: null, direction: "asc" });
+  const sortableColumns = columns.filter((column) => column.sortable !== false && typeof column.Header === "string");
+  const sortedData = useMemo(() => {
+    if (!sort.accessor) return data;
+    const column = columns.find((item) => item.accessor === sort.accessor);
+    const getValue = column?.sortValue || ((row) => row?.[sort.accessor]);
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    return [...data].sort((left, right) => {
+      const a = getValue(left);
+      const b = getValue(right);
+      if (a == null && b == null) return 0;
+      if (a == null) return 1;
+      if (b == null) return -1;
+      const aDate = typeof a === "string" ? Date.parse(a) : NaN;
+      const bDate = typeof b === "string" ? Date.parse(b) : NaN;
+      let comparison;
+      if (Number.isFinite(aDate) && Number.isFinite(bDate)) comparison = aDate - bDate;
+      else if (typeof a === "number" && typeof b === "number") comparison = a - b;
+      else if (typeof a === "boolean" && typeof b === "boolean") comparison = Number(a) - Number(b);
+      else comparison = collator.compare(String(a), String(b));
+      return sort.direction === "asc" ? comparison : -comparison;
+    });
+  }, [columns, data, sort]);
+
+  const toggleSort = (accessor) => setSort((current) => ({
+    accessor,
+    direction: current.accessor === accessor && current.direction === "asc" ? "desc" : "asc",
+  }));
+
   return (
     <Box sx={tableContainer}>
       <Table sx={table}>
@@ -25,9 +60,26 @@ const DataTable = ({
                 sx={tableHeader}
                 textAlign={column.align || "left"}
                 width={column.width}
-                aria-sort={column.ariaSort}
+                aria-sort={column.ariaSort ?? (sort.accessor === column.accessor ? (sort.direction === "asc" ? "ascending" : "descending") : "none")}
               >
-                {column.Header}
+                {sortableColumns.includes(column) ? (
+                  <Button
+                    variant="unstyled"
+                    sx={sortableTableHeaderButton}
+                    aria-label={`Sort ${column.Header}${sort.accessor === column.accessor ? `, currently ${sort.direction === "asc" ? "ascending" : "descending"}` : ""}`}
+                    onClick={() => toggleSort(column.accessor)}
+                  >
+                    {column.Header}
+                    <Icon
+                      as={sort.accessor !== column.accessor ? FaSort : sort.direction === "asc" ? FaSortUp : FaSortDown}
+                      sx={{
+                        ...sortableTableHeaderIcon,
+                        ...(sort.accessor === column.accessor ? sortableTableHeaderIconActive : sortableTableHeaderIconInactive),
+                      }}
+                      aria-hidden="true"
+                    />
+                  </Button>
+                ) : column.Header}
               </Th>
             ))}
           </Tr>
@@ -35,7 +87,7 @@ const DataTable = ({
 
         <Tbody>
           {data.length > 0 ? (
-            data.map((row, index) => (
+            sortedData.map((row, index) => (
               <Tr key={index} sx={tableRow}>
                 {columns.map((column) => (
                   <Td

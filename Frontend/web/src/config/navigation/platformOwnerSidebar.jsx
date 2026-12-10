@@ -10,11 +10,9 @@ import {
   FaStore,
   FaTachometerAlt,
   FaUserCircle,
-  FaUserShield,
 } from "react-icons/fa";
 
 import retailerManagementSubmenu from "./platform-owner/submenus/retailerManagement";
-import platformUsersSubmenu from "./platform-owner/submenus/platformUsers";
 import subscriptionsSubmenu from "./platform-owner/submenus/subscriptions";
 import paymentsSubmenu from "./platform-owner/submenus/payments";
 import supportCenterSubmenu from "./platform-owner/submenus/supportCenter";
@@ -47,17 +45,6 @@ const platformOwnerSidebar = [
     label: "Retailer Management",
     icon: FaStore,
     children: retailerManagementSubmenu,
-  },
-
-  // =====================================================
-  // PLATFORM USER MANAGEMENT
-  // =====================================================
-
-  {
-    id: "platform-users",
-    label: "Platform User Management",
-    icon: FaUserShield,
-    children: platformUsersSubmenu,
   },
 
   // =====================================================

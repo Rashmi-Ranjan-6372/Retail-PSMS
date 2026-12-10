@@ -21,6 +21,39 @@ const RetailerDetails = lazy(
 const RetailerAnalytics = lazy(
   () => import("../pages/platform-owner/retailer-management/RetailerAnalytics"),
 );
+const SubscriptionPlans = lazy(
+  () =>
+    import(
+      "../pages/platform-owner/subscription-management/SubscriptionPlans"
+    ),
+);
+const AllSubscriptions = lazy(
+  () =>
+    import(
+      "../pages/platform-owner/subscription-management/AllSubscriptions"
+    ),
+);
+const SubscriptionRequests = lazy(
+  () =>
+    import(
+      "../pages/platform-owner/subscription-management/SubscriptionRequests"
+    ),
+);
+const SubscriptionHistory = lazy(
+  () =>
+    import(
+      "../pages/platform-owner/subscription-management/SubscriptionHistory"
+    ),
+);
+const BackupOperations = lazy(
+  () => import("../pages/platform-owner/backup-recovery/BackupOperations"),
+);
+const BackupHistory = lazy(
+  () => import("../pages/platform-owner/backup-recovery/BackupHistory"),
+);
+const RestoreBackup = lazy(
+  () => import("../pages/platform-owner/backup-recovery/RestoreBackup"),
+);
 
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -91,6 +124,65 @@ const AppRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
+            <Route
+              path="/subscriptions/plans"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <SubscriptionPlans />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/subscriptions/retailers"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <AllSubscriptions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/subscriptions/requests"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <SubscriptionRequests />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/subscriptions/history"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <SubscriptionHistory />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/backups/operations"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <BackupOperations />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/backups/create" element={<Navigate to="/backups/operations" replace />} />
+            <Route
+              path="/backups/history"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <BackupHistory />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/backups/restore"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <RestoreBackup />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/backups/schedule" element={<Navigate to="/backups/operations" replace />} />
           </Route>
 
           {/* Fallback */}

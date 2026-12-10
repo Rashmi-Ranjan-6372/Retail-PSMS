@@ -2,7 +2,7 @@ import { Box, Button, Alert, AlertIcon, Flex } from "@chakra-ui/react";
 import { useState } from "react";
 import { FaFileExport, FaFileImport, FaRedo } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
-import { ConfirmModal, PageHeader } from "../../../components/common";
+import { ConfirmModal, PageHeader, PageNavigation } from "../../../components/common";
 import { colors } from "../../../styles/common/colors";
 import RetailerFilters from "./components/RetailerFilters";
 import RetailerImportModal from "./components/RetailerImportModal";
@@ -30,6 +30,7 @@ const RetailerList = () => {
 
   return (
     <Box>
+      <PageNavigation />
       <PageHeader
         title="All Retailers"
         subtitle="Manage retailers, subscriptions, users and branches."

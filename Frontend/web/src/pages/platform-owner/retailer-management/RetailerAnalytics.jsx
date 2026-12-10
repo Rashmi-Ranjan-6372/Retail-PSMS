@@ -1,10 +1,26 @@
-import { Box, Button, Flex, Grid, Icon, Spinner, VStack } from "@chakra-ui/react";
-import { FaBuilding, FaChartLine, FaCheckCircle, FaRedo, FaStore, FaUsers } from "react-icons/fa";
+import {
+  Box,
+  Button,
+  Flex,
+  Grid,
+  Icon,
+  Spinner,
+  VStack,
+} from "@chakra-ui/react";
+import {
+  FaBuilding,
+  FaChartLine,
+  FaCheckCircle,
+  FaRedo,
+  FaStore,
+  FaUsers,
+} from "react-icons/fa";
 import {
   BarChart,
   DonutChart,
   LineChart,
   PageHeader,
+  PageNavigation,
   Text,
 } from "../../../components/common";
 import { colors } from "../../../styles/common/colors";
@@ -16,10 +32,34 @@ import RetailerInsightGrid from "./components/analytics/RetailerInsightGrid";
 import useRetailerAnalytics from "./hooks/useRetailerAnalytics";
 
 const summaryCards = [
-  { key: "retailers", label: "Retailers", icon: FaStore, color: colors.primaryDark, tint: colors.mintTint },
-  { key: "active", label: "Active accounts", icon: FaCheckCircle, color: colors.success, tint: colors.successBg },
-  { key: "users", label: "Registered users", icon: FaUsers, color: colors.violetAccent, tint: colors.violetTint },
-  { key: "branches", label: "Branches", icon: FaBuilding, color: colors.warningDark, tint: colors.amberTint },
+  {
+    key: "retailers",
+    label: "Retailers",
+    icon: FaStore,
+    color: colors.primaryDark,
+    tint: colors.mintTint,
+  },
+  {
+    key: "active",
+    label: "Active accounts",
+    icon: FaCheckCircle,
+    color: colors.success,
+    tint: colors.successBg,
+  },
+  {
+    key: "users",
+    label: "Registered users",
+    icon: FaUsers,
+    color: colors.violetAccent,
+    tint: colors.violetTint,
+  },
+  {
+    key: "branches",
+    label: "Branches",
+    icon: FaBuilding,
+    color: colors.warningDark,
+    tint: colors.amberTint,
+  },
 ];
 
 const RetailerAnalytics = () => {
@@ -27,6 +67,7 @@ const RetailerAnalytics = () => {
 
   return (
     <Box>
+      <PageNavigation />
       <PageHeader
         title="Retailer Analytics"
         subtitle="Monitor retailer growth, account health, subscriptions, users, and branch coverage."
@@ -71,7 +112,8 @@ const RetailerAnalytics = () => {
             templateColumns={{
               base: "1fr",
               sm: "repeat(2, 1fr)",
-              xl: "repeat(4, 1fr)",
+              xl: "repeat(2, 1fr)",
+              "2xl": "repeat(4, 1fr)",
             }}
             gap={4}
           >
@@ -88,7 +130,7 @@ const RetailerAnalytics = () => {
           <Grid
             templateColumns={{
               base: "1fr",
-              xl: "minmax(0, 1.35fr) minmax(360px, .9fr)",
+              xl: "minmax(0, 1.35fr) minmax(280px, .9fr)",
             }}
             gap={4}
           >
@@ -98,7 +140,10 @@ const RetailerAnalytics = () => {
               accentColor={colors.primary}
               accentTint={colors.mintTint}
             >
-              <LineChart data={analytics.registrationTrend} color={colors.primary} />
+              <LineChart
+                data={analytics.registrationTrend}
+                color={colors.primary}
+              />
             </AnalyticsChartCard>
             <AnalyticsChartCard
               title="Subscription plan mix"
@@ -133,8 +178,8 @@ const RetailerAnalytics = () => {
           </AnalyticsChartCard>
           <Text variant="small" color={colors.textSecondary}>
             <Icon as={FaChartLine} verticalAlign="middle" mr={1} />
-            Registration history comes from retailer registration dates; user and
-            branch totals come from current retailer records.
+            Registration history comes from retailer registration dates; user
+            and branch totals come from current retailer records.
           </Text>
         </VStack>
       )}

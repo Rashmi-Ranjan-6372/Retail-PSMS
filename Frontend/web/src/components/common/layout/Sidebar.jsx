@@ -142,8 +142,9 @@ const MenuItem = ({
           ...(isActive ? sidebar.sidebarActive : sidebar.sidebarInactive),
           pl: {
             base: "8px",
-            md: `${level === 0 ? 12 : level * 16 + 12}px`,
-            xl: `${level === 0 ? 18 : level * 20 + 18}px`,
+            md: "8px",
+            lg: `${level === 0 ? 12 : level * 14 + 12}px`,
+            xl: `${level === 0 ? 16 : level * 16 + 16}px`,
           },
           cursor: "pointer",
         }}

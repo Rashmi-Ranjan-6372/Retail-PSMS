@@ -35,8 +35,8 @@ export const pageContent = {
   zIndex: 2,
   width: "100%",
   minW: 0,
-  // Keep mobile spacing as-is; reclaim a little room on tablet content areas.
-  p: { base: 4, md: 4, xl: 6 },
+  // Keep tablet spacing compact and add room as desktop content expands.
+  p: { base: 4, md: 4, lg: 5, xl: 6 },
 };
 
 export default {

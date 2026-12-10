@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, useToast, Button } from "@chakra-ui/react";
-import { FaArrowLeft } from "react-icons/fa";
+import { Box, useToast } from "@chakra-ui/react";
 
-import PageHeader from "../../../components/common/layout/PageHeader";
+import { PageHeader, PageNavigation } from "../../../components/common";
 import RetailerForm from "./components/RetailerForm";
 import { createRetailer } from "../../../services/platform-owner/retailerAPI";
 
@@ -85,19 +84,12 @@ const RetailerCreate = () => {
 
   return (
     <Box>
+      <PageNavigation />
       <PageHeader
         title="Create Retailer"
         subtitle="Register a new pharmacy retailer and assign an initial subscription."
         mb={4}
-      >
-        <Button
-          leftIcon={<FaArrowLeft />}
-          variant="outline"
-          onClick={() => navigate("/retailers")}
-        >
-          Back to Retailers
-        </Button>
-      </PageHeader>
+      />
 
       <RetailerForm onSubmit={handleCreate} submitting={submitting} />
     </Box>

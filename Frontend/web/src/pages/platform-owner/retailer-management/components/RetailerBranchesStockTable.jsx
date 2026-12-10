@@ -3,6 +3,7 @@ import { Box, Button, Flex, HStack, Icon, Text as ChakraText, VStack } from "@ch
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { DataTable, InsightCard, StatusBadge, Text } from "../../../../components/common";
 import { colors } from "../../../../styles/common/colors";
+import { sortableTableHeaderButton, sortableTableHeaderIcon, sortableTableHeaderIconActive, sortableTableHeaderIconInactive } from "../../../../styles/components/table";
 
 const branchColumns = [
   {
@@ -79,17 +80,7 @@ const RetailerBranchesStockTable = ({ branches = [], usersAvailable, onRefresh, 
       Header: (
         <Button
           variant="unstyled"
-          display="inline-flex"
-          alignItems="center"
-          justifyContent={align === "center" ? "center" : "flex-start"}
-          w="100%"
-          minW="0"
-          h="auto"
-          p={0}
-          fontSize="inherit"
-          fontWeight="inherit"
-          color="inherit"
-          _hover={{ color: colors.primary }}
+          sx={{ ...sortableTableHeaderButton, width: "100%", justifyContent: align === "center" ? "center" : "flex-start" }}
           aria-label={`Sort ${Header} ${nextDirection}`}
           onClick={() => setSort((current) => ({
             accessor,
@@ -98,7 +89,7 @@ const RetailerBranchesStockTable = ({ branches = [], usersAvailable, onRefresh, 
         >
           <HStack spacing={2}>
             <span>{Header}</span>
-            <Icon as={SortIcon} aria-hidden="true" color={active ? colors.primary : colors.textMuted} boxSize={3} />
+            <Icon as={SortIcon} aria-hidden="true" sx={{ ...sortableTableHeaderIcon, ...(active ? sortableTableHeaderIconActive : sortableTableHeaderIconInactive) }} />
           </HStack>
         </Button>
       ),

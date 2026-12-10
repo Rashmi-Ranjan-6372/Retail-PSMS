@@ -7,9 +7,9 @@ export const sidebarContainer = {
   display: "flex",
   flexDirection: "column",
 
-  width: { base: "64px", md: "200px", lg: "230px", xl: "290px" },
-  minWidth: { base: "64px", md: "200px", lg: "230px", xl: "290px" },
-  maxWidth: { base: "64px", md: "200px", lg: "230px", xl: "290px" },
+  width: { base: "64px", md: "64px", lg: "210px", xl: "260px" },
+  minWidth: { base: "64px", md: "64px", lg: "210px", xl: "260px" },
+  maxWidth: { base: "64px", md: "64px", lg: "210px", xl: "260px" },
 
   height: "100vh",
   minHeight: "100vh",
@@ -62,8 +62,8 @@ export const sidebarHeader = {
   justifyContent: "center",
   alignItems: "center",
 
-  minH: { base: "78px", md: "90px", xl: "110px" },
-  height: { base: "78px", md: "90px", xl: "110px" },
+  minH: { base: "64px", md: "72px", lg: "82px", xl: "90px" },
+  height: { base: "64px", md: "72px", lg: "82px", xl: "90px" },
   flexShrink: 0,
 
   bg: colors.glassHeader,
@@ -72,8 +72,8 @@ export const sidebarHeader = {
 };
 
 export const sidebarLogoWrapper = {
-  width: { base: "42px", md: "62px", xl: "76px" },
-  height: { base: "42px", md: "62px", xl: "76px" },
+  width: { base: "38px", md: "46px", lg: "58px", xl: "64px" },
+  height: { base: "38px", md: "46px", lg: "58px", xl: "64px" },
 
   borderRadius: "20px",
 
@@ -98,8 +98,8 @@ export const sidebarLogoWrapper = {
 };
 
 export const sidebarLogoImage = {
-  width: { base: "32px", md: "44px", xl: "54px" },
-  height: { base: "32px", md: "44px", xl: "54px" },
+  width: { base: "30px", md: "36px", lg: "44px", xl: "50px" },
+  height: { base: "30px", md: "36px", lg: "44px", xl: "50px" },
   objectFit: "contain",
 };
 
@@ -186,7 +186,7 @@ export const sidebarItemContent = {
   display: "flex",
   alignItems: "center",
   gap: "13px",
-  justifyContent: { base: "center", md: "flex-start" },
+  justifyContent: { base: "center", lg: "flex-start" },
 
   flex: 1,
   minWidth: 0,
@@ -197,7 +197,7 @@ export const sidebarItemText = {
   fontWeight: "600",
 
   color: "inherit",
-  display: { base: "none", md: "block" },
+  display: { base: "none", lg: "block" },
 
   whiteSpace: "nowrap",
   overflow: "hidden",
@@ -269,7 +269,7 @@ export const sidebarChevron = {
   color: colors.textMuted,
 
   flexShrink: 0,
-  display: { base: "none", md: "block" },
+  display: { base: "none", lg: "block" },
   transition: transitions.normal,
 };
 

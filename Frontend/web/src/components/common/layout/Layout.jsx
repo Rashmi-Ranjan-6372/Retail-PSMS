@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Flex, Box } from "@chakra-ui/react";
 import { Outlet } from "react-router-dom";
 
@@ -20,7 +20,17 @@ import {
 
 
 const Layout = () => {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    window.matchMedia("(min-width: 62em)").matches,
+  );
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 62em)");
+    const syncSidebarToViewport = (event) => setIsSidebarOpen(event.matches);
+
+    desktopQuery.addEventListener("change", syncSidebarToViewport);
+    return () => desktopQuery.removeEventListener("change", syncSidebarToViewport);
+  }, []);
 
   return (
     <Flex sx={layoutWrapper}>

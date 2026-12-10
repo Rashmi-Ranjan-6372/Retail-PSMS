@@ -16,6 +16,7 @@ import {
 } from "react-icons/fa";
 import { StatusBadge, Text } from "../../../../components/common";
 import { colors } from "../../../../styles/common/colors";
+import { sortableTableHeaderButton, sortableTableHeaderIcon, sortableTableHeaderIconActive, sortableTableHeaderIconInactive } from "../../../../styles/components/table";
 import RetailerActions from "./RetailerActions";
 
 const sortableColumns = [
@@ -59,16 +60,7 @@ const createRetailerColumns = ({
       Header: (
         <Button
           variant="unstyled"
-          display="inline-flex"
-          alignItems="center"
-          height="auto"
-          minW="0"
-          p={0}
-          textTransform="inherit"
-          fontSize="inherit"
-          fontWeight="inherit"
-          color="inherit"
-          _hover={{ color: colors.primary }}
+          sx={sortableTableHeaderButton}
           aria-label={`Sort ${Header} ${nextDirection}`}
           onClick={() => onSort(accessor)}
         >
@@ -77,8 +69,7 @@ const createRetailerColumns = ({
             <Icon
               as={SortIcon}
               aria-hidden="true"
-              color={isActive ? colors.primary : colors.textMuted}
-              boxSize={3}
+              sx={{ ...sortableTableHeaderIcon, ...(isActive ? sortableTableHeaderIconActive : sortableTableHeaderIconInactive) }}
             />
           </HStack>
         </Button>
@@ -148,6 +139,7 @@ const createRetailerColumns = ({
   columns.push({
     Header: "Actions",
     accessor: "actions",
+    sortable: false,
     Cell: (row) => (
       <RetailerActions
         retailer={row}

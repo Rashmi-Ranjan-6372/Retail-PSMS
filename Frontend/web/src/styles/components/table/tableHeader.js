@@ -14,4 +14,27 @@ const tableHeader = {
   },
 };
 
+export const sortableTableHeaderButton = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "flex-start",
+  height: "auto",
+  minW: 0,
+  p: 0,
+  textAlign: "left",
+  textTransform: "inherit",
+  fontSize: "inherit",
+  fontWeight: "inherit",
+  color: "inherit",
+  _hover: { color: colors.primary },
+};
+
+export const sortableTableHeaderIcon = {
+  ml: 2,
+  boxSize: 3,
+};
+
+export const sortableTableHeaderIconActive = { color: colors.primary };
+export const sortableTableHeaderIconInactive = { color: colors.textMuted };
+
 export default tableHeader;

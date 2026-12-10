@@ -115,7 +115,7 @@ const RetailerForm = ({ onSubmit, submitting = false }) => {
               </Text>
             </Box>
 
-            <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} spacing={4}>
+            <SimpleGrid columns={{ base: 1, md: 2, "2xl": 3 }} spacing={4}>
               <TextInput
                 label="Retailer Name"
                 name="retailer_name"
@@ -212,7 +212,7 @@ const RetailerForm = ({ onSubmit, submitting = false }) => {
                 {planError}
               </Alert>
             ) : (
-              <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} spacing={4}>
+              <SimpleGrid columns={{ base: 1, md: 2, "2xl": 3 }} spacing={4}>
                 <SelectInput
                   label="Subscription Plan"
                   name="plan_id"

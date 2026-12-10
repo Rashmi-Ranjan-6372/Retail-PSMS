@@ -26,6 +26,7 @@ const SelectInput = ({
     onChange,
     onFocus,
     onBlur,
+    alwaysFloat: true,
   });
 
   return (

@@ -23,7 +23,7 @@ export const dashboardHeader = {
 };
 
 export const dashboardTitle = {
-  fontSize: { base: "28px", md: "26px", xl: "28px" },
+  fontSize: { base: "24px", md: "24px", lg: "26px", xl: "28px" },
   fontWeight: "700",
   color: colors.textPrimary,
   animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) both`,
