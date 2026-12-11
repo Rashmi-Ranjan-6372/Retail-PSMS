@@ -3,8 +3,8 @@ import api from "../../api/api";
 import { ENDPOINTS } from "../../api/endpoints";
 
 export const getRetailerBranches = () =>
-    api.get("/branches/filter/", { params: { status: "all" } });
-export const getRetailerStockBatches = () => api.get("/inventory/stock-batches/");
+    api.get(ENDPOINTS.BRANCHES_FILTER, { params: { status: "all" } });
+export const getRetailerStockBatches = () => api.get(ENDPOINTS.STOCK_BATCHES);
 export const getRetailerUsers = (retailerId) =>
     api.get(ENDPOINTS.USERS_FILTER, { params: { retailer_id: retailerId } });
 
@@ -64,8 +64,10 @@ export const reactivateRetailer = (id) => {
 // PERMANENTLY DELETE RETAILER
 // =====================================================
 
-export const deleteRetailer = (id) => {
-    return api.delete(ENDPOINTS.HARD_DELETE_RETAILER(id));
+export const deleteRetailer = (id, confirmationName, purgeLinkedRecords) => {
+    return api.delete(ENDPOINTS.HARD_DELETE_RETAILER(id), {
+        data: { confirmation_name: confirmationName, purge_linked_records: purgeLinkedRecords },
+    });
 };
 
 // =====================================================
@@ -81,5 +83,5 @@ export const assignSubscription = (data) => {
 // =====================================================
 
 export const getSubscriptionPlans = () => {
-    return api.get("/subscriptions/plans/");
+    return api.get(ENDPOINTS.SUBSCRIPTION_PLANS);
 };

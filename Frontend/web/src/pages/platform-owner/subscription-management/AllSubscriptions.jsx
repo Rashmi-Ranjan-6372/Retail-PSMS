@@ -5,18 +5,16 @@ import {
   Badge,
   Box,
   Button,
-  HStack,
-  Select,
   Spinner,
   Tbody,
   Td,
-  Text,
   Th,
   Thead,
   Tr,
   useToast,
 } from "@chakra-ui/react";
 import { ConfirmModal, PageNavigation } from "../../../components/common";
+import { SelectInput } from "../../../components/common/inputs";
 import PageHeader from "../../../components/common/layout/PageHeader";
 import SortableHeader from "./components/SortableHeader";
 import SubscriptionActions from "./components/SubscriptionActions";
@@ -98,7 +96,14 @@ const AllSubscriptions = () => {
       </PageHeader>
       {!loading && <SubscriptionDashboard subscriptions={rows} />}
       {error && <Alert status="error" mb={4}><AlertIcon />{error}</Alert>}
-      <HStack mb={4} maxW="260px"><Text whiteSpace="nowrap">Filter status</Text><Select value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="expired">Expired</option><option value="suspended">Suspended</option></Select></HStack>
+      <Box mb={4} maxW="260px">
+        <SelectInput label="Status" size="sm" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="expired">Expired</option>
+          <option value="suspended">Suspended</option>
+        </SelectInput>
+      </Box>
       {loading ? <Box py={12} textAlign="center"><Spinner color="teal.500" /></Box> : (
         <SubscriptionTable>
             <Thead><Tr>

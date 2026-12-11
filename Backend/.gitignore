@@ -3,5 +3,8 @@ __pycache__/
 *.pyc
 db.sqlite3
 .env
+.env.*
+!.env.example
+private_backups/
 media/
 staticfiles/

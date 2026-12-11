@@ -105,6 +105,7 @@ const RetailerFilters = ({ filters, onFilterChange, onReset, onCreate }) => {
       >
         <Box flex="1" minW="0">
           <SearchFilter
+            label="Search retailers"
             value={filters.search || ""}
             onChange={(event) => onFilterChange({ search: event.target.value })}
             placeholder="Search by retailer, owner, email or mobile..."

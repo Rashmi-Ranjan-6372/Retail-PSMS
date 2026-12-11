@@ -3,12 +3,24 @@ from django.urls import path
 
 from settings.views.setting_views import (
     FinancialYearView,
-    GeneralSettingView
+    GeneralSettingView,
+    PlatformSettingView,
+    PlatformSettingsActivityView,
 )
 
 
 urlpatterns = [
-    path("financial-years/",FinancialYearView.as_view(),name="financial-year-list-create"),
-    path("financial-years/<int:pk>/",FinancialYearView.as_view(),name="financial-year-detail"),
+    path("platform/", PlatformSettingView.as_view(), name="platform-settings"),
+    path("platform/activity/", PlatformSettingsActivityView.as_view(), name="platform-settings-activity"),
+    path(
+        "financial-years/",
+        FinancialYearView.as_view(http_method_names=["get", "post", "head", "options"]),
+        name="financial-year-list-create",
+    ),
+    path(
+        "financial-years/<int:pk>/",
+        FinancialYearView.as_view(http_method_names=["put", "delete", "options"]),
+        name="financial-year-detail",
+    ),
     path("general-settings/",GeneralSettingView.as_view(),name="general-settings"),
 ]

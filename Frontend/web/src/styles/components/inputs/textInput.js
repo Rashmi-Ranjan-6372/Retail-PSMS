@@ -4,7 +4,7 @@ const textInput = {
   width: "100%",
   h: "55px",
   px: "15px",
-  pt: "20px",
+  pt: "0",
   pb: "0",
   bg: colors.surface,
   color: colors.textPrimary,

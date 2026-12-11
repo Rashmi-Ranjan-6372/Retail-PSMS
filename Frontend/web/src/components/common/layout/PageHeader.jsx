@@ -2,7 +2,7 @@ import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import dashboard from "../../../styles/components/layout/dashboard";
 import { pageHeaderActions } from "../../../styles/components/layout/pageHeader";
 
-const PageHeader = ({ title, subtitle, children, actions, mb = 8 }) => {
+const PageHeader = ({ title, subtitle, children, actions, mb }) => {
   return (
     <Flex
       sx={dashboard.dashboardHeader}

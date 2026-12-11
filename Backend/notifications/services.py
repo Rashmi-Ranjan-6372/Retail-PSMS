@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -7,6 +9,7 @@ from django.utils import timezone
 from notifications.models import Notification
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 # =====================================================
@@ -76,6 +79,7 @@ def create_platform_notification(
     notification_type="general",
     priority="normal",
     recipient=None,
+    deduplicate=False,
 ):
 
     if recipient is not None:
@@ -92,7 +96,7 @@ def create_platform_notification(
 
         validate_platform_recipient(user)
 
-        notification = Notification.objects.create(
+        fields = dict(
             scope="platform",
             retailer=None,
             branch=None,
@@ -102,10 +106,30 @@ def create_platform_notification(
             notification_type=notification_type,
             priority=priority,
         )
+        if deduplicate:
+            notification, _ = Notification.objects.get_or_create(**fields)
+        else:
+            notification = Notification.objects.create(**fields)
 
         notifications.append(notification)
 
     return notifications
+
+
+def notify_platform_backup_failure(backup_type, backup_scope):
+    try:
+        create_platform_notification(
+            title="Backup failed",
+            message=(
+                f"The {backup_type} {backup_scope} backup failed on "
+                f"{timezone.localdate():%d %b %Y}. Check Backup History for details."
+            ),
+            notification_type="backup_failed",
+            priority="high",
+            deduplicate=True,
+        )
+    except Exception:
+        logger.exception("Could not record a platform backup failure notification.")
 
 
 # =====================================================

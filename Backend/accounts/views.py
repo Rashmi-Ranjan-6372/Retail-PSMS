@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Mapping
 
 from config import settings
 from branches.models import Branch
@@ -14,6 +15,7 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError, RestrictedError
 from django.utils import timezone
 from django.db import transaction
 from django.contrib.auth import authenticate
@@ -41,6 +43,7 @@ from .serializers import (
 )
 
 from .permissions import IsAdmin, IsRetailerOwnerOrPlatformOwner
+from .retailer_purge import RetailerPurgeConflict, purge_retailer
 from .models import AuditLog, LoginLog, Retailer, UserSession, EmailOTP
 from subscriptions.utils import (
     validate_user_subscription,
@@ -709,14 +712,52 @@ class HardDeleteRetailerView(APIView):
             return Response({"error": "Permission denied"}, status=403)
 
         try:
-            retailer = Retailer.objects.get(id=retailer_id)
+            with transaction.atomic():
+                retailer = Retailer.objects.select_for_update().get(id=retailer_id)
+
+                if retailer.is_active:
+                    return Response(
+                        {"error": "Deactivate this retailer before permanently deleting it."},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
+                confirmation_name = (
+                    request.data.get("confirmation_name") if isinstance(request.data, Mapping) else None
+                )
+                if (
+                    not isinstance(confirmation_name, str)
+                    or confirmation_name.strip() != retailer.name.strip()
+                ):
+                    return Response(
+                        {"error": "Enter the retailer name exactly as shown to confirm deletion."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                retailer_name = retailer.name
+                if request.data.get("purge_linked_records") is True:
+                    if retailer.users.filter(Q(is_superuser=True) | Q(role="platform_owner")).exists():
+                        raise RetailerPurgeConflict("A Platform Owner account is linked to this retailer.")
+                    purge_retailer(retailer)
+                else:
+                    retailer.delete()
 
         except Retailer.DoesNotExist:
             return Response({"error": "Retailer not found"}, status=404)
-
-        retailer_name = retailer.name
-
-        retailer.delete()
+        except RetailerPurgeConflict as error:
+            return Response(
+                {"error": f"{error} The retailer remains deactivated."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except (ProtectedError, RestrictedError) as error:
+            records = (
+                error.protected_objects if isinstance(error, ProtectedError) else error.restricted_objects
+            )
+            record_types = sorted({str(record._meta.verbose_name_plural) for record in records})
+            details = f" Linked records include {', '.join(record_types)}." if record_types else ""
+            return Response(
+                {"error": f"This retailer has protected records and remains deactivated.{details}"},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         create_audit_log(
             user=request.user,
@@ -748,8 +789,11 @@ class ReactivateRetailerView(APIView):
         except Retailer.DoesNotExist:
             return Response({"error": "Retailer not found"}, status=404)
 
-        retailer.is_active = True
-        retailer.save()
+        updated = Retailer.objects.filter(pk=retailer.pk, is_deleted=False).update(
+            is_active=True, updated_at=timezone.now()
+        )
+        if not updated:
+            return Response({"error": "Retailer not found"}, status=404)
 
         create_audit_log(
             user=request.user,
@@ -783,10 +827,13 @@ class DeactivateRetailerView(APIView):
         except Retailer.DoesNotExist:
             return Response({"error": "Retailer not found"}, status=404)
 
-        retailer.is_active = False
-        retailer.save()
-
-        User.objects.filter(retailer=retailer).update(is_active=False)
+        with transaction.atomic():
+            updated = Retailer.objects.filter(pk=retailer.pk, is_deleted=False).update(
+                is_active=False, updated_at=timezone.now()
+            )
+            if not updated:
+                return Response({"error": "Retailer not found"}, status=404)
+            User.objects.filter(retailer=retailer).update(is_active=False)
 
         create_audit_log(
             user=request.user,

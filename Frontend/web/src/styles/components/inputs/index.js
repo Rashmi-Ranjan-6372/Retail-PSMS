@@ -4,6 +4,8 @@ export { default as textArea } from "./textArea";
 export { default as passwordInput } from "./passwordInput";
 export { default as searchInput } from "./searchInput";
 
+export const compactInput = { h: "42px", fontSize: "14px" };
+
 export { default as floatingLabel } from "./floatingLabel";
 export { default as floatingLabelActive } from "./floatingLabelActive";
 

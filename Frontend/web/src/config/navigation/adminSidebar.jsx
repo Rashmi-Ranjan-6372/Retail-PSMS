@@ -27,7 +27,6 @@ import {
   FaStore,
   FaWallet,
   FaBell,
-  FaEnvelope,
   FaCog,
   FaDatabase,
   FaHeadset,
@@ -423,26 +422,6 @@ const adminSidebar = [
   },
 
   {
-    id: "communication",
-    label: "Communication",
-    icon: FaEnvelope,
-    children: [
-      {
-        id: "platform-email",
-        label: "Platform Email Configuration",
-        icon: FaEnvelope,
-        path: "/email-config/platform",
-      },
-      {
-        id: "retailer-email",
-        label: "Retailer Email Configuration",
-        icon: FaStore,
-        path: "/email-config/retailers",
-      },
-    ],
-  },
-
-  {
     id: "system",
     label: "System",
     icon: FaCog,
@@ -452,6 +431,12 @@ const adminSidebar = [
         label: "General Settings",
         icon: FaCog,
         path: "/settings",
+      },
+      {
+        id: "financial-years",
+        label: "Financial Years",
+        icon: FaCalendarAlt,
+        path: "/settings/financial-years",
       },
       {
         id: "backup-management",

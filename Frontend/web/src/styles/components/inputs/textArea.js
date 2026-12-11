@@ -2,7 +2,7 @@ import { colors, shadows } from "../../common/colors";
 import { radius } from "../../common/spacing";
 const textArea = {
   minH: "96px",
-  pt: "24px",
+  pt: "14px",
   bg: colors.surface,
   color: colors.textPrimary,
   border: `1.5px solid ${colors.border}`,

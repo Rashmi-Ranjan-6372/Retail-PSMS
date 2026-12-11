@@ -3,6 +3,7 @@ from rest_framework import serializers
 from settings.models.models import FinancialYear, GeneralSetting
 
 class FinancialYearSerializer(serializers.ModelSerializer):
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
 
     class Meta:
         model = FinancialYear

@@ -144,7 +144,7 @@ const MenuItem = ({
             base: "8px",
             md: "8px",
             lg: `${level === 0 ? 12 : level * 14 + 12}px`,
-            xl: `${level === 0 ? 16 : level * 16 + 16}px`,
+            "2xl": `${level === 0 ? 16 : level * 16 + 16}px`,
           },
           cursor: "pointer",
         }}

@@ -30,6 +30,7 @@ from .serializers import (
 )
 
 from accounts.permissions import IsRetailerOwnerOrPlatformOwner
+from notifications.services import notify_platform_backup_failure
 from accounts.views import create_audit_log
 
 logger = logging.getLogger(__name__)
@@ -712,6 +713,7 @@ class CreateBackupView(
         except (ValueError, FileNotFoundError) as error:
 
             logger.exception("Invalid platform backup request.")
+            notify_platform_backup_failure("manual", backup_scope)
 
             return Response(
                 {
@@ -724,6 +726,7 @@ class CreateBackupView(
         except Exception:
 
             logger.exception("Manual platform backup failed.")
+            notify_platform_backup_failure("manual", backup_scope)
 
             return Response(
                 {

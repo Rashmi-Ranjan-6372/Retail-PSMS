@@ -5,6 +5,8 @@ from django.db.models.signals import (
 
 from django.dispatch import receiver
 
+from accounts.models import Retailer
+
 # =====================================================
 # SALES ITEM SIGNALS
 # =====================================================
@@ -49,6 +51,9 @@ def restore_stock_after_sales_delete(
     instance,
     **kwargs
 ):
+    origin = kwargs.get("origin")
+    if isinstance(origin, Retailer) and origin.pk == instance.retailer_id:
+        return
 
     batch = instance.batch
 

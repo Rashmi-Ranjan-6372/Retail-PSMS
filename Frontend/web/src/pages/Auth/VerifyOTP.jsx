@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Box, HStack, Input } from "@chakra-ui/react";
+import { Box, HStack, Input, useToast } from "@chakra-ui/react";
 
 import { verifyOTP, resendOTP } from "../../api/authAPI";
 import useAuth from "../../hooks/useAuth";
@@ -18,12 +18,13 @@ import { pageContainer } from "../../styles/common/layout";
 import { glassCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
 import { pinContainer, pinInput } from "../../styles/components/inputs";
-import { errorAlert, successAlert } from "../../styles/components/alerts";
+import { errorAlert } from "../../styles/components/alerts";
 
 const OTP_TIMER_DURATION = 60;
 
 const VerifyOTP = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const location = useLocation();
   const { login } = useAuth();
 
@@ -36,7 +37,6 @@ const VerifyOTP = () => {
   const [resending, setResending] = useState(false);
 
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   const [timeLeft, setTimeLeft] = useState(OTP_TIMER_DURATION);
 
@@ -116,7 +116,6 @@ const VerifyOTP = () => {
     e.preventDefault();
 
     setError("");
-    setMessage("");
 
     const otpValue = otp.join("");
 
@@ -168,14 +167,13 @@ const VerifyOTP = () => {
       setResending(true);
 
       setError("");
-      setMessage("");
 
       const { data } = await resendOTP({
         user_id,
       });
 
       if (data.success) {
-        setMessage("A new OTP has been sent to your registered email.");
+        toast({ status: "success", title: "New OTP sent", description: "Check your registered email." });
 
         setOtp(["", "", "", "", "", ""]);
 
@@ -238,12 +236,6 @@ const VerifyOTP = () => {
         {error && (
           <Box sx={errorAlert} role="alert">
             {error}
-          </Box>
-        )}
-
-        {message && (
-          <Box sx={successAlert} role="status">
-            {message}
           </Box>
         )}
 

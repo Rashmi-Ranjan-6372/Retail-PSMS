@@ -20,7 +20,6 @@ import backupRecoverySubmenu from "./platform-owner/submenus/backupRecovery";
 import auditSecuritySubmenu from "./platform-owner/submenus/auditSecurity";
 import notificationsSubmenu from "./platform-owner/submenus/notifications";
 import platformReportsSubmenu from "./platform-owner/submenus/platformReports";
-import systemSettingsSubmenu from "./platform-owner/submenus/systemSettings";
 import accountSubmenu from "./platform-owner/submenus/account";
 
 const platformOwnerSidebar = [
@@ -132,7 +131,7 @@ const platformOwnerSidebar = [
     id: "system-settings",
     label: "System Settings",
     icon: FaCog,
-    children: systemSettingsSubmenu,
+    path: "/settings/platform",
   },
 
   // =====================================================

@@ -106,6 +106,7 @@ const SubscriptionPlanFilters = ({ filters, onFilterChange, onReset, onCreate })
       >
         <Box flex="1" minW="0">
           <SearchFilter
+            label="Search plans"
             value={filters.search}
             onChange={(event) => onFilterChange({ search: event.target.value })}
             placeholder="Search plans by name..."
@@ -114,6 +115,7 @@ const SubscriptionPlanFilters = ({ filters, onFilterChange, onReset, onCreate })
         </Box>
         <Box w={{ base: "100%", md: "220px" }} flexShrink={0}>
           <StatusFilter
+            label="Plan type"
             value={filters.planType}
             onChange={(event) => onFilterChange({ planType: event.target.value })}
             aria-label="Filter by plan type"
@@ -122,6 +124,7 @@ const SubscriptionPlanFilters = ({ filters, onFilterChange, onReset, onCreate })
         </Box>
         <Box w={{ base: "100%", md: "180px" }} flexShrink={0}>
           <StatusFilter
+            label="Plan status"
             value={filters.status}
             onChange={(event) => onFilterChange({ status: event.target.value })}
             aria-label="Filter by plan status"

@@ -1,8 +1,6 @@
 
 import axios from "axios";
-import { ENDPOINTS } from "./endpoints";
-
-const API_BASE_URL = "http://127.0.0.1:8002/";
+import { API_BASE_URL, ENDPOINTS, RESET_PASSWORD_VALIDATION_PATH } from "./endpoints";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -21,7 +19,7 @@ const isPublicAuthRequest = (url = "") => {
 
   return (
     publicEndpoints.some((endpoint) => url.includes(endpoint)) ||
-    url.includes("/auth/reset-password/validate/")
+    url.includes(RESET_PASSWORD_VALIDATION_PATH)
   );
 };
 

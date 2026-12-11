@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button } from "@chakra-ui/react";
+import { Box, Button, useToast } from "@chakra-ui/react";
 
 import { forgotPassword } from "../../api/authAPI";
 
@@ -13,22 +13,21 @@ import { Heading, Text } from "../../components/common/typography";
 import { pageContainer } from "../../styles/common/layout";
 import { glassCard } from "../../styles/components/cards";
 import { form, formGroup } from "../../styles/components/forms";
-import { errorAlert, successAlert } from "../../styles/components/alerts";
+import { errorAlert } from "../../styles/components/alerts";
 import { ghostButton } from "../../styles/components/buttons";
 
 const ForgotPassword = () => {
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     setError("");
-    setMessage("");
 
     if (!email.trim()) {
       setError("Please enter your registered email.");
@@ -43,9 +42,11 @@ const ForgotPassword = () => {
       });
 
       if (data.success) {
-        setMessage(
-          "Password reset link has been sent to your registered email.",
-        );
+        toast({
+          status: "success",
+          title: "Password reset requested",
+          description: "If the email is registered, a reset link will be sent.",
+        });
       } else {
         setError(data.message || "Something went wrong.");
       }
@@ -86,12 +87,6 @@ const ForgotPassword = () => {
         {error && (
           <Box sx={errorAlert} role="alert">
             {error}
-          </Box>
-        )}
-
-        {message && (
-          <Box sx={successAlert} role="status">
-            {message}
           </Box>
         )}
 

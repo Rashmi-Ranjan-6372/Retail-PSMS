@@ -16,6 +16,7 @@ import {
   FaMapMarkedAlt,
   FaUsers,
   FaCog,
+  FaEnvelope,
   FaCalendarAlt,
   FaPercentage,
   FaDatabase,
@@ -299,6 +300,12 @@ const superAdminSidebar = [
         id: "general-settings",
         label: "General Settings",
         path: "/settings/general",
+      },
+      {
+        id: "retailer-email-settings",
+        label: "Email",
+        icon: FaEnvelope,
+        path: "/email-config/retailers",
       },
       {
         id: "financial-years",

@@ -7,6 +7,10 @@ const VerifyOTP = lazy(() => import("../pages/Auth/VerifyOTP"));
 const ForgotPassword = lazy(() => import("../pages/Auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../pages/Auth/ResetPassword"));
 
+const Notifications = lazy(() => import("../pages/Notifications/Notifications"));
+const PlatformSettings = lazy(() => import("../pages/Settings/PlatformSettings"));
+const EmailSettings = lazy(() => import("../pages/Settings/EmailSettings"));
+const FinancialYears = lazy(() => import("../pages/Settings/FinancialYears"));
 const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
 
 const RetailerList = lazy(
@@ -87,6 +91,11 @@ const AppRoutes = () => {
             }
           >
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route
+              path="/settings/financial-years"
+              element={<ProtectedRoute roles={["superadmin", "admin"]}><FinancialYears /></ProtectedRoute>}
+            />
+            <Route path="/notifications" element={<Notifications />} />
 
             {/* Platform Owner Routes */}
             <Route
@@ -156,6 +165,18 @@ const AppRoutes = () => {
                   <SubscriptionHistory />
                 </ProtectedRoute>
               }
+            />
+            <Route
+              path="/settings/platform"
+              element={<ProtectedRoute roles={["platform_owner"]}><PlatformSettings /></ProtectedRoute>}
+            />
+            <Route
+              path="/email-config/platform"
+              element={<Navigate to="/settings/platform" replace />}
+            />
+            <Route
+              path="/email-config/retailers"
+              element={<ProtectedRoute roles={["superadmin"]}><EmailSettings key="retailer" retailer /></ProtectedRoute>}
             />
             <Route
               path="/backups/operations"

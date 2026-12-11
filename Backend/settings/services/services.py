@@ -1,4 +1,9 @@
+from datetime import date
+
 from django.db import transaction
+from django.utils import timezone
+
+from accounts.models import Retailer
 
 from settings.models.models import FinancialYear, GeneralSetting
 
@@ -30,10 +35,13 @@ class FinancialYearService:
 
         with transaction.atomic():
 
+            Retailer.objects.select_for_update().get(pk=instance.retailer_id)
+            instance = FinancialYear.objects.get(pk=instance.pk)
             for key, value in validated_data.items():
                 setattr(instance, key, value)
 
-            instance.save()
+            if validated_data:
+                instance.save(update_fields=[*validated_data, "updated_at"])
 
         return instance
 
@@ -58,6 +66,25 @@ class FinancialYearService:
             return queryset.filter(branch__isnull=True).first()
 
         return queryset.filter(branch__isnull=True).first()
+
+    @staticmethod
+    def suggest_next_financial_year(retailer, branch=None):
+        today = timezone.localdate()
+        latest_end = (
+            FinancialYear.objects.filter(retailer=retailer, branch=branch)
+            .order_by("-end_date")
+            .values_list("end_date", flat=True)
+            .first()
+        )
+        cutoff = max(today, latest_end or today)
+        start_year = cutoff.year + (cutoff.month >= 4)
+        if start_year >= date.max.year:
+            return None
+        return {
+            "name": f"{start_year}–{start_year + 1}",
+            "start_date": date(start_year, 4, 1),
+            "end_date": date(start_year + 1, 3, 31),
+        }
 
 
 class GeneralSettingService:

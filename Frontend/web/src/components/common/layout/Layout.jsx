@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom";
 
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
+import useNotifications from "../../../hooks/useNotifications";
 
 import {
   layoutWrapper,
@@ -20,6 +21,7 @@ import {
 
 
 const Layout = () => {
+  const notifications = useNotifications();
   const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
     window.matchMedia("(min-width: 62em)").matches,
   );
@@ -37,7 +39,7 @@ const Layout = () => {
       <Sidebar isOpen={isSidebarOpen} />
 
       <Flex sx={contentWrapper}>
-        <Navbar onToggleSidebar={() => setIsSidebarOpen((isOpen) => !isOpen)} />
+        <Navbar notifications={notifications} onToggleSidebar={() => setIsSidebarOpen((isOpen) => !isOpen)} />
 
         <Box sx={pageWrapper}>
           <Box sx={pageBackground}>
@@ -46,7 +48,7 @@ const Layout = () => {
           </Box>
 
           <Box sx={pageContent}>
-            <Outlet />
+            <Outlet context={{ notifications }} />
           </Box>
         </Box>
       </Flex>

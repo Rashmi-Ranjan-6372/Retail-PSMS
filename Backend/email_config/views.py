@@ -10,6 +10,7 @@ from rest_framework import status
 
 from accounts.models import Retailer
 
+from .audit import record_platform_email_activity
 from .models import PlatformEmailConfiguration, RetailerEmailConfiguration
 
 from .serializers import (
@@ -137,7 +138,12 @@ class PlatformEmailConfigurationAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        serializer.save()
+        was_active = configuration.is_active if configuration else False
+        saved = serializer.save()
+        event = "updated" if configuration else "created"
+        if was_active and not saved.is_active:
+            event = "updated_and_deactivated"
+        record_platform_email_activity(request, saved.pk, event)
 
         return Response(
             {
@@ -178,7 +184,20 @@ class PlatformEmailConfigurationAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        serializer.save()
+        was_active = configuration.is_active
+        saved = serializer.save()
+        if was_active != saved.is_active:
+            if saved.is_active:
+                event = "activated"
+            else:
+                event = (
+                    "deactivated"
+                    if set(serializer.validated_data) == {"is_active"}
+                    else "updated_and_deactivated"
+                )
+        else:
+            event = "updated"
+        record_platform_email_activity(request, saved.pk, event)
 
         return Response(
             {
@@ -204,7 +223,9 @@ class PlatformEmailConfigurationAPIView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        configuration_id = configuration.pk
         configuration.delete()
+        record_platform_email_activity(request, configuration_id, "deleted")
 
         return Response(
             {
@@ -386,11 +407,13 @@ class PlatformSMTPTestAPIView(APIView):
 
         try:
             test_smtp(configuration, recipient)
+            record_platform_email_activity(request, configuration.pk, "test_sent")
 
             return Response(
                 {
                     "success": True,
                     "message": "Platform SMTP test email sent successfully. Configuration is verified.",
+                    "data": {"last_tested_at": configuration.last_tested_at},
                 }
             )
 
@@ -443,6 +466,7 @@ class RetailerSMTPTestAPIView(APIView):
                 {
                     "success": True,
                     "message": "Retailer SMTP test email sent successfully. Configuration is verified.",
+                    "data": {"last_tested_at": configuration.last_tested_at},
                 }
             )
 

@@ -10,7 +10,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <ChakraProvider
       theme={theme}
-      toastOptions={{ defaultOptions: { position: "top-right" } }}
+      toastOptions={{ defaultOptions: { position: "top-right", isClosable: true } }}
     >
       <ColorModeScript initialColorMode={theme.config.initialColorMode} />
       <App />

@@ -13,6 +13,7 @@ import { colors } from "../../../styles/common/colors";
 import RetailerDetailStats from "./components/RetailerDetailStats";
 import RetailerInformationCard from "./components/RetailerInformationCard";
 import RetailerBranchesStockTable from "./components/RetailerBranchesStockTable";
+import RetailerDangerZone from "./components/RetailerDangerZone";
 import useRetailerDetails from "./hooks/useRetailerDetails";
 
 const RetailerDetails = () => {
@@ -100,6 +101,7 @@ const RetailerDetails = () => {
         onRefresh={loadDetails}
         loading={loading}
       />
+      {retailer.is_active === false && <RetailerDangerZone retailer={retailer} />}
     </Box>
   );
 };

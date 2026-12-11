@@ -2,6 +2,7 @@ import logging
 
 from celery import shared_task
 from django.utils import timezone
+from notifications.services import notify_platform_backup_failure
 
 from .models import BackupSchedule, BackupLog
 from .views import BackupHelperMixin
@@ -48,24 +49,25 @@ def execute_scheduled_backup():
             notes="Automatically generated platform-level backup.",
         )
 
-        schedule.last_run_at = timezone.now()
-
-        schedule.save(
-            update_fields=[
-                "last_run_at",
-                "updated_at",
-            ]
-        )
-
-        logger.info(
-            "Automatic backup completed successfully. Backup ID: %s",
-            backup.id,
-        )
-
-        return f"Backup created successfully. ID: {backup.id}"
-
     except Exception:
 
         logger.exception("Automatic platform backup failed.")
+        notify_platform_backup_failure("automatic", schedule.backup_scope)
 
         raise
+
+    schedule.last_run_at = timezone.now()
+
+    schedule.save(
+        update_fields=[
+            "last_run_at",
+            "updated_at",
+        ]
+    )
+
+    logger.info(
+        "Automatic backup completed successfully. Backup ID: %s",
+        backup.id,
+    )
+
+    return f"Backup created successfully. ID: {backup.id}"

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Box } from "@chakra-ui/react";
+import { Box, useToast } from "@chakra-ui/react";
 
 import { resetPassword } from "../../api/authAPI";
 
@@ -16,10 +16,11 @@ import { Heading, Text } from "../../components/common/typography";
 import { pageContainer } from "../../styles/common/layout";
 import { glassCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
-import { errorAlert, successAlert } from "../../styles/components/alerts";
+import { errorAlert } from "../../styles/components/alerts";
 
 const ResetPassword = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const { uid, token } = useParams();
 
   const [formData, setFormData] = useState({
@@ -29,7 +30,6 @@ const ResetPassword = () => {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -44,7 +44,6 @@ const ResetPassword = () => {
     e.preventDefault();
 
     setError("");
-    setSuccess("");
 
     if (!formData.password.trim() || !formData.confirm_password.trim()) {
       setError("Please fill all fields.");
@@ -71,12 +70,8 @@ const ResetPassword = () => {
       });
 
       if (data.success) {
-        setSuccess("Password reset successfully. Redirecting to Login...");
-
-        setTimeout(() => {
-          navigate("/login");
-        }, 2000);
-
+        toast({ status: "success", title: "Password reset", description: "Sign in with your new password." });
+        navigate("/login", { replace: true });
         return;
       }
 
@@ -123,12 +118,6 @@ const ResetPassword = () => {
           </Box>
         )}
 
-        {success && (
-          <Box sx={successAlert} role="status">
-            {success}
-          </Box>
-        )}
-
         <Box as="form" sx={form} onSubmit={handleSubmit}>
           <PasswordInput
             label="New Password"
@@ -150,7 +139,6 @@ const ResetPassword = () => {
             type="submit"
             isLoading={loading}
             loadingText="Resetting Password..."
-            isDisabled={Boolean(success)}
           >
             Reset Password
           </PrimaryButton>

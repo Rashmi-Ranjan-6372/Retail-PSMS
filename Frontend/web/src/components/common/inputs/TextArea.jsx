@@ -33,11 +33,18 @@ const TextArea = ({
       label={label}
       isRequired={isRequired}
       isActive={isActive}
+      labelTop="24px"
     >
       <Textarea
         id={inputId}
         isRequired={isRequired}
-        sx={{ ...textArea, ...sx }}
+        sx={{
+          ...textArea,
+          ...sx,
+          ...(label && !isActive && {
+            _placeholder: { ...textArea._placeholder, ...sx._placeholder, opacity: 0 },
+          }),
+        }}
         {...fieldProps}
         {...props}
       />

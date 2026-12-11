@@ -6,7 +6,7 @@ import TextInput from "./TextInput";
 
 import { searchInput, inputAction } from "../../../styles/components/inputs";
 
-const SearchInput = ({ sx = {}, ...props }) => {
+const SearchInput = ({ label = "Search", sx = {}, ...props }) => {
   return (
     <InputGroup>
       <InputLeftElement pointerEvents="none" h="100%">
@@ -14,6 +14,8 @@ const SearchInput = ({ sx = {}, ...props }) => {
       </InputLeftElement>
 
       <TextInput
+        label={label}
+        labelOffset="42px"
         {...props}
         sx={{
           ...searchInput,

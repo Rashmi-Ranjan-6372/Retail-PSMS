@@ -5,9 +5,6 @@ import {
   Flex,
   Box,
   HStack,
-  Input,
-  InputGroup,
-  InputLeftElement,
   IconButton,
   Avatar,
   Menu,
@@ -15,14 +12,11 @@ import {
   MenuList,
   MenuItem,
   Text,
-  Select,
   Divider,
   useColorMode,
 } from "@chakra-ui/react";
 
 import {
-  FaBell,
-  FaSearch,
   FaUser,
   FaCog,
   FaSignOutAlt,
@@ -37,14 +31,14 @@ import {
 } from "react-icons/fa";
 
 import useAuth from "../../../hooks/useAuth";
+import { SearchInput, SelectInput } from "../inputs";
 
 import navbar from "../../../styles/components/layout/navbar";
-import { searchInput, selectInput } from "../../../styles/components/inputs";
 import { notificationButton } from "../../../styles/components/buttons";
-import { notificationBadge } from "../../../styles/components/badges";
+import NotificationBell from "./NotificationBell";
 import { colors } from "../../../styles/common/colors";
 
-const Navbar = ({ onToggleSidebar }) => {
+const Navbar = ({ onToggleSidebar, notifications }) => {
   const { user, logout } = useAuth();
   const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
@@ -122,21 +116,14 @@ const Navbar = ({ onToggleSidebar }) => {
       />
 
       {/* Search */}
-      <Box sx={navbar.searchWrapper} flex="1" minWidth={0} maxWidth="470px">
-        <InputGroup>
-          <InputLeftElement pointerEvents="none">
-            <FaSearch />
-          </InputLeftElement>
-
-          <Input
-            sx={searchInput}
-            placeholder={
-              isPlatformOwner
-                ? "Search retailers, subscriptions, users..."
-                : "Search products, invoices, customers..."
-            }
-          />
-        </InputGroup>
+      <Box sx={navbar.searchWrapper}>
+        <SearchInput
+          placeholder={
+            isPlatformOwner
+              ? "Retailers, subscriptions, users..."
+              : "Products, invoices, customers..."
+          }
+        />
       </Box>
 
       {/* Date and Time */}
@@ -198,19 +185,18 @@ const Navbar = ({ onToggleSidebar }) => {
             sx={navbar.branchWrapper}
             display={{ base: "none", md: "block" }}
           >
-            <Select
-              sx={selectInput}
+            <SelectInput
+              label="Branch"
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
               size="sm"
-              aria-label="Select branch"
             >
               <option value="main">Main Branch</option>
               <option value="bbsr">Bhubaneswar</option>
               <option value="ctc">Cuttack</option>
               <option value="puri">Puri</option>
               <option value="berhampur">Berhampur</option>
-            </Select>
+            </SelectInput>
           </Box>
         )}
 
@@ -223,18 +209,7 @@ const Navbar = ({ onToggleSidebar }) => {
           onClick={toggleColorMode}
         />
 
-        {/* Notifications */}
-        <Box sx={navbar.notificationWrapper}>
-          <IconButton
-            aria-label="Notifications"
-            icon={<FaBell />}
-            variant="ghost"
-            sx={notificationButton}
-            onClick={() => navigate("/notifications")}
-          />
-
-          <Box sx={notificationBadge}>5</Box>
-        </Box>
+        <NotificationBell notifications={notifications} />
 
         {/* User Menu */}
         <Menu>

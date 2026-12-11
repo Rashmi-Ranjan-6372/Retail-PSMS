@@ -1,8 +1,12 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError
 from django.db.models import Q
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 
 from settings.models import GeneralSetting, FinancialYear
@@ -11,8 +15,54 @@ from settings.serializers.serializers import FinancialYearSerializer, GeneralSet
 
 from settings.services.services import FinancialYearService, GeneralSettingService
 
-from accounts.permissions import IsAdmin, IsSameRetailerAndBranch, IsSameRetailer
+from accounts.permissions import IsAdmin, IsPlatformOwner, IsSameRetailerAndBranch, IsSameRetailer
+from accounts.models import AuditLog
 from accounts.views import create_audit_log
+from email_config.audit import PLATFORM_EMAIL_AUDIT_MODEL, PLATFORM_EMAIL_EVENTS
+
+
+class PlatformSettingView(APIView):
+    permission_classes = [IsAuthenticated, IsPlatformOwner]
+
+    def get(self, request):
+        return Response({
+            "success": True,
+            "data": {
+                "language": settings.LANGUAGE_CODE,
+                "timezone": settings.TIME_ZONE,
+                "default_from_email": settings.DEFAULT_FROM_EMAIL,
+            },
+        })
+
+
+class PlatformSettingsActivityView(APIView):
+    permission_classes = [IsAuthenticated, IsPlatformOwner]
+
+    def get(self, request):
+        email_events = {description for _, description in PLATFORM_EMAIL_EVENTS.values()}
+        events = (
+            AuditLog.objects.filter(retailer__isnull=True, branch__isnull=True)
+            .filter(
+                Q(model_name="BackupSchedule", action__in=("create", "update"))
+                | Q(model_name=PLATFORM_EMAIL_AUDIT_MODEL, description__in=email_events)
+            )
+            .select_related("user")
+            .order_by("-timestamp", "-id")[:5]
+        )
+        return Response({
+            "success": True,
+            "data": [
+                {
+                    "id": entry.pk,
+                    "event": (
+                        "Backup schedule created" if entry.action == "create" else "Backup schedule updated"
+                    ) if entry.model_name == "BackupSchedule" else entry.description,
+                    "actor": entry.user.get_username() if entry.user else None,
+                    "timestamp": entry.timestamp,
+                }
+                for entry in events
+            ],
+        })
 
 
 class FinancialYearView(APIView):
@@ -33,7 +83,7 @@ class FinancialYearView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        queryset = FinancialYear.objects.filter(retailer=retailer)
+        queryset = FinancialYear.objects.filter(retailer=retailer).select_related("branch")
 
         # Branch users can view their branch years
         # and retailer-wide financial years.
@@ -42,9 +92,10 @@ class FinancialYearView(APIView):
         else:
             queryset = queryset.filter(branch__isnull=True)
 
-        queryset = queryset.order_by("-start_date")
+        queryset = queryset.order_by("-start_date", "-id")
 
         serializer = FinancialYearSerializer(queryset, many=True)
+        effective_year = FinancialYearService.get_active_financial_year(retailer, branch)
 
         create_audit_log(
             user=request.user,
@@ -64,6 +115,9 @@ class FinancialYearView(APIView):
                 "success": True,
                 "message": "Financial years fetched successfully",
                 "data": serializer.data,
+                "scope": {"branch_id": request.user.branch_id, "branch_name": branch.name if branch else None},
+                "effective_year_id": effective_year.pk if effective_year else None,
+                "next_year": FinancialYearService.suggest_next_financial_year(retailer, branch),
             },
             status=status.HTTP_200_OK,
         )
@@ -94,9 +148,14 @@ class FinancialYearView(APIView):
         validated_data.pop("branch", None)
         validated_data["branch"] = branch
 
-        financial_year = FinancialYearService.create_financial_year(
-            validated_data=validated_data, retailer=retailer, user=request.user
-        )
+        try:
+            financial_year = FinancialYearService.create_financial_year(
+                validated_data=validated_data, retailer=retailer, user=request.user
+            )
+        except DjangoValidationError as error:
+            raise ValidationError(error.message_dict) from error
+        except IntegrityError as error:
+            raise ValidationError("Financial year conflicts with an existing year in this scope.") from error
 
         response_serializer = FinancialYearSerializer(financial_year)
 
@@ -159,9 +218,14 @@ class FinancialYearView(APIView):
         validated_data.pop("created_by", None)
         validated_data.pop("branch", None)
 
-        financial_year = FinancialYearService.update_financial_year(
-            instance=instance, validated_data=validated_data
-        )
+        try:
+            financial_year = FinancialYearService.update_financial_year(
+                instance=instance, validated_data=validated_data
+            )
+        except DjangoValidationError as error:
+            raise ValidationError(error.message_dict) from error
+        except IntegrityError as error:
+            raise ValidationError("Financial year conflicts with an existing year in this scope.") from error
 
         response_serializer = FinancialYearSerializer(financial_year)
 

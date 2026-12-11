@@ -1,9 +1,10 @@
 import { colors } from "../../common/colors";
 
 const floatingLabelActive = {
-  top: "-10px",
+  top: "0",
   left: "12px",
   px: "6px",
+  bg: colors.surface,
   fontSize: "12px",
   fontWeight: "700",
   color: colors.primaryDark,

@@ -3,6 +3,7 @@ import SelectInput from "../inputs/SelectInput";
 import { statusFilter } from "../../../styles/components/filters";
 
 const StatusFilter = ({
+  label = "Status",
   value,
   onChange,
   options = [
@@ -13,7 +14,7 @@ const StatusFilter = ({
   ...props
 }) => {
   return (
-    <SelectInput sx={statusFilter} value={value} onChange={onChange} {...props}>
+    <SelectInput label={label} sx={statusFilter} value={value} onChange={onChange} {...props}>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}

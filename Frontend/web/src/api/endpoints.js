@@ -1,3 +1,7 @@
+const configuredApiUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+export const API_BASE_URL = `${(configuredApiUrl || "http://127.0.0.1:8002").replace(/\/+$/, "")}/`;
+export const RESET_PASSWORD_VALIDATION_PATH = "/auth/reset-password/validate/";
+
 export const ENDPOINTS = {
     LOGIN: "/auth/login/",
     VERIFY_OTP: "/auth/verify-otp/",
@@ -13,7 +17,7 @@ export const ENDPOINTS = {
 
     FORGOT_PASSWORD: "/auth/forgot-password/",
     VALIDATE_RESET_TOKEN: (uid, token) =>
-        `/auth/reset-password/validate/${uid}/${token}/`,
+        `${RESET_PASSWORD_VALIDATION_PATH}${uid}/${token}/`,
     RESET_PASSWORD: "/auth/reset-password/",
 
     CREATE_RETAILER: "/auth/create-retailer/",
@@ -36,4 +40,33 @@ export const ENDPOINTS = {
     DEACTIVATE_USER: (id) => `/auth/user/deactivate/${id}/`,
     REACTIVATE_USER: (id) => `/auth/user/reactivate/${id}/`,
     DELETE_USER: (id) => `/auth/user/delete/${id}/`,
+
+    BRANCHES_FILTER: "/branches/filter/",
+    STOCK_BATCHES: "/inventory/stock-batches/",
+
+    SUBSCRIPTION_PLANS: "/subscriptions/plans/",
+    SUBSCRIPTION_PLAN: (id) => `/subscriptions/plans/${id}/`,
+    RETAILER_SUBSCRIPTIONS: "/subscriptions/retailer-subscriptions/",
+    RETAILER_SUBSCRIPTION: (id) => `/subscriptions/retailer-subscriptions/${id}/`,
+    SUBSCRIPTION_PAYMENTS: "/subscriptions/payments/",
+
+    PLATFORM_SETTINGS: "/settings/platform/",
+    PLATFORM_SETTINGS_ACTIVITY: "/settings/platform/activity/",
+    FINANCIAL_YEARS: "/settings/financial-years/",
+    FINANCIAL_YEAR: (id) => `/settings/financial-years/${id}/`,
+    PLATFORM_EMAIL_CONFIGURATION: "/email-config/platform/",
+    PLATFORM_SMTP_TEST: "/email-config/platform/test/",
+    RETAILER_EMAIL_CONFIGURATION: "/email-config/retailer/",
+    RETAILER_SMTP_TEST: "/email-config/retailer/test/",
+
+    NOTIFICATIONS: "/notifications/",
+    NOTIFICATION_UNREAD_COUNT: "/notifications/unread-count/",
+    MARK_NOTIFICATION_READ: (id) => `/notifications/${id}/read/`,
+    MARK_ALL_NOTIFICATIONS_READ: "/notifications/mark-all-read/",
+
+    CREATE_BACKUP: "/backups/create/",
+    BACKUP_HISTORY: "/backups/history/",
+    DOWNLOAD_BACKUP: (id) => `/backups/download/${id}/`,
+    RESTORE_BACKUP: "/backups/restore/",
+    BACKUP_SCHEDULE: "/backups/schedule/",
 };

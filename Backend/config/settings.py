@@ -29,9 +29,14 @@ ALLOWED_HOSTS = config(
 #                         CORS
 # ============================================================
 
+FRONTEND_ORIGINS = config(
+    "FRONTEND_ORIGINS",
+    default="http://localhost:3000,http://localhost:5173",
+)
+
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
-    default="http://localhost:3000,http://localhost:5173",
+    default=FRONTEND_ORIGINS,
     cast=Csv(),
 )
 
@@ -39,7 +44,7 @@ CORS_ALLOW_ALL_ORIGINS = False
 
 CSRF_TRUSTED_ORIGINS = config(
     "CSRF_TRUSTED_ORIGINS",
-    default="http://localhost:3000,http://localhost:5173",
+    default=FRONTEND_ORIGINS,
     cast=Csv(),
 )
 
@@ -73,7 +78,6 @@ INSTALLED_APPS = [
     "notifications",
     "expenses",
 ]
-
 
 
 # ============================================================
@@ -252,10 +256,7 @@ SIMPLE_JWT = {
 #                 DYNAMIC EMAIL CONFIGURATION
 # ============================================================
 
-DEFAULT_FROM_EMAIL = config(
-    "DEFAULT_FROM_EMAIL",
-    default="noreply@example.com",
-)
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@example.com")
 
 PASSWORD_SETUP_URL = config(
     "PASSWORD_SETUP_URL",
@@ -299,9 +300,11 @@ if not DEBUG:
 # CELERY CONFIGURATION
 # =====================================================
 
-CELERY_BROKER_URL = "redis://127.0.0.1:6379/0"
+CELERY_BROKER_URL = config("CELERY_BROKER_URL", default="redis://127.0.0.1:6379/0")
 
-CELERY_RESULT_BACKEND = "redis://127.0.0.1:6379/1"
+CELERY_RESULT_BACKEND = config(
+    "CELERY_RESULT_BACKEND", default="redis://127.0.0.1:6379/1"
+)
 
 CELERY_ACCEPT_CONTENT = ["json"]
 
@@ -312,3 +315,17 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "Asia/Kolkata"
 
 CELERY_ENABLE_UTC = True
+
+# Check the saved backup schedule without restarting Beat when it changes.
+CELERY_BEAT_SCHEDULE = {
+    "check-expiring-subscriptions": {
+        "task": "notifications.tasks.notify_expiring_subscriptions",
+        "schedule": 3600.0,
+        "options": {"expires": 3600},
+    },
+    "check-platform-backup-schedule": {
+        "task": "backups.tasks.execute_scheduled_backup",
+        "schedule": 60.0,
+        "options": {"expires": 60},
+    },
+}

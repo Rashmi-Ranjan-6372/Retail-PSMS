@@ -36,7 +36,7 @@ export const pageContent = {
   width: "100%",
   minW: 0,
   // Keep tablet spacing compact and add room as desktop content expands.
-  p: { base: 4, md: 4, lg: 5, xl: 6 },
+  p: { base: 4, "2xl": 6 },
 };
 
 export default {

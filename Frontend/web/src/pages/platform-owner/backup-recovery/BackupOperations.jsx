@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, AlertIcon, Box, Button, FormControl, FormLabel, SimpleGrid, Switch, Text, VStack, useToast } from "@chakra-ui/react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { PageNavigation } from "../../../components/common";
 import { FaDatabase, FaExclamationTriangle, FaHistory, FaShieldAlt } from "react-icons/fa";
 import PageHeader from "../../../components/common/layout/PageHeader";
@@ -21,10 +21,8 @@ const cardSx = { w: "100%", p: { base: 3, md: 4 } };
 
 const BackupOperations = () => {
   const toast = useToast();
-  const navigate = useNavigate();
   const [backupScope, setBackupScope] = useState("database");
   const [notes, setNotes] = useState("");
-  const [createdBackup, setCreatedBackup] = useState(null);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const [schedule, setSchedule] = useState(defaultSchedule);
@@ -89,11 +87,14 @@ const BackupOperations = () => {
     event.preventDefault();
     setCreating(true);
     setCreateError("");
-    setCreatedBackup(null);
     try {
       const response = await createBackup({ backup_scope: backupScope, notes });
-      setCreatedBackup(response.data?.data);
-      toast({ title: "Backup created", description: response.data?.message, status: "success", duration: 3500, isClosable: true });
+      toast({
+        title: "Backup created",
+        description: response.data?.data?.file_name || response.data?.message,
+        status: "success",
+        duration: 3500,
+      });
     } catch (requestError) {
       setCreateError(getApiErrorMessage(requestError, "Unable to create a backup."));
     } finally {
@@ -135,7 +136,9 @@ const BackupOperations = () => {
   return (
     <Box>
       <PageNavigation fallback="/dashboard" />
-      <PageHeader title="Backup Operations" subtitle="Create a backup now or manage the automatic backup schedule." mb={3} />
+      <PageHeader title="Backup Operations" subtitle="Create a backup now or manage the automatic backup schedule." mb={3}>
+        <Button as={Link} to="/backups/history" size="sm" variant="outline">Backup history</Button>
+      </PageHeader>
       <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3} mb={4}>
         {[
           { title: "Total backups", value: summary.total, icon: FaDatabase, color: colors.primary, tint: colors.mintTint },
@@ -168,13 +171,6 @@ const BackupOperations = () => {
               </SelectInput>
               <TextArea label="Notes (optional)" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} rows={2} />
               <Button type="submit" colorScheme="teal" alignSelf="flex-start" isLoading={creating}>Create backup</Button>
-              {createdBackup && (
-                <Alert status="success" borderRadius="md"><AlertIcon /><Box>
-                  <Text fontWeight="700">{createdBackup.file_name}</Text>
-                  <Text fontSize="sm">Backup completed.</Text>
-                  <Button mt={1} size="sm" variant="link" colorScheme="teal" onClick={() => navigate("/backups/history")}>Open backup history</Button>
-                </Box></Alert>
-              )}
             </VStack>
           </Box>
         </FormCard>

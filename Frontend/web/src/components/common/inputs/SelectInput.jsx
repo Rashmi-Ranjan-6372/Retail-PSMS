@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Select } from "@chakra-ui/react";
 
-import { selectInput } from "../../../styles/components/inputs";
+import { compactInput, selectInput } from "../../../styles/components/inputs";
 import FloatingField from "./FloatingField";
 import useFloatingField from "./useFloatingField";
 
@@ -16,6 +16,7 @@ const SelectInput = ({
   onChange,
   onFocus,
   onBlur,
+  size,
   ...props
 }) => {
   const generatedId = useId();
@@ -39,7 +40,8 @@ const SelectInput = ({
       <Select
         id={inputId}
         isRequired={isRequired}
-        sx={{ ...selectInput, ...sx }}
+        size={size}
+        sx={{ ...selectInput, ...(size === "sm" && compactInput), ...sx }}
         {...fieldProps}
         {...props}
       >

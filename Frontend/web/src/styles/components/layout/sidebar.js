@@ -3,13 +3,16 @@ import { colors, shadows, borders, gradients } from "../../common/colors";
 import transitions from "../../common/transitions";
 import { logoFloat } from "../../common/animations";
 
+const sidebarWidth = { base: "64px", lg: "210px", "2xl": "260px" };
+const sidebarHeaderHeight = { base: "64px", lg: "72px", "2xl": "90px" };
+
 export const sidebarContainer = {
   display: "flex",
   flexDirection: "column",
 
-  width: { base: "64px", md: "64px", lg: "210px", xl: "260px" },
-  minWidth: { base: "64px", md: "64px", lg: "210px", xl: "260px" },
-  maxWidth: { base: "64px", md: "64px", lg: "210px", xl: "260px" },
+  width: sidebarWidth,
+  minWidth: sidebarWidth,
+  maxWidth: sidebarWidth,
 
   height: "100vh",
   minHeight: "100vh",
@@ -62,8 +65,8 @@ export const sidebarHeader = {
   justifyContent: "center",
   alignItems: "center",
 
-  minH: { base: "64px", md: "72px", lg: "82px", xl: "90px" },
-  height: { base: "64px", md: "72px", lg: "82px", xl: "90px" },
+  minH: sidebarHeaderHeight,
+  height: sidebarHeaderHeight,
   flexShrink: 0,
 
   bg: colors.glassHeader,
@@ -72,8 +75,8 @@ export const sidebarHeader = {
 };
 
 export const sidebarLogoWrapper = {
-  width: { base: "38px", md: "46px", lg: "58px", xl: "64px" },
-  height: { base: "38px", md: "46px", lg: "58px", xl: "64px" },
+  width: { base: "38px", md: "46px", lg: "52px", "2xl": "64px" },
+  height: { base: "38px", md: "46px", lg: "52px", "2xl": "64px" },
 
   borderRadius: "20px",
 
@@ -98,8 +101,8 @@ export const sidebarLogoWrapper = {
 };
 
 export const sidebarLogoImage = {
-  width: { base: "30px", md: "36px", lg: "44px", xl: "50px" },
-  height: { base: "30px", md: "36px", lg: "44px", xl: "50px" },
+  width: { base: "30px", md: "36px", lg: "42px", "2xl": "50px" },
+  height: { base: "30px", md: "36px", lg: "42px", "2xl": "50px" },
   objectFit: "contain",
 };
 
@@ -111,8 +114,8 @@ export const sidebarMenuWrapper = {
   overflowY: "auto",
   overflowX: "hidden",
 
-  py: { base: 3, xl: 5 },
-  px: { base: 1, md: 2, xl: 3 },
+  py: { base: 3, "2xl": 5 },
+  px: { base: 1, md: 2, "2xl": 3 },
 
   overscrollBehaviorY: "contain",
   WebkitOverflowScrolling: "touch",
@@ -162,8 +165,8 @@ export const sidebarItem = {
   minHeight: "46px",
   height: "46px",
 
-  pl: { base: "8px", md: "12px", xl: "16px" },
-  pr: { base: "8px", md: "12px", xl: "16px" },
+  pl: { base: "8px", md: "12px", "2xl": "16px" },
+  pr: { base: "8px", md: "12px", "2xl": "16px" },
 
   borderRadius: "14px",
 

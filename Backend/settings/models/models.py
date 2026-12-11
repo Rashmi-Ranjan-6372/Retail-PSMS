@@ -114,13 +114,29 @@ class FinancialYear(models.Model):
                     "branch": "Selected branch does not belong to this retailer."
                 })
 
+        if self.retailer_id and self.start_date and self.end_date:
+            current_dates = (self.retailer_id, self.branch_id, self.start_date, self.end_date)
+            saved_dates = (
+                FinancialYear.objects.filter(pk=self.pk)
+                .values_list("retailer_id", "branch_id", "start_date", "end_date")
+                .first()
+            ) if self.pk else None
+
+            if current_dates != saved_dates and FinancialYear.objects.filter(
+                retailer_id=self.retailer_id,
+                branch_id=self.branch_id,
+                start_date__lte=self.end_date,
+                end_date__gte=self.start_date,
+            ).exclude(pk=self.pk).exists():
+                raise ValidationError({"start_date": "These dates overlap another financial year in this scope."})
+
     def save(self, *args, **kwargs):
-
-        self.full_clean()
-
         with transaction.atomic():
+            if self.retailer_id:
+                Retailer.objects.select_for_update().get(pk=self.retailer_id)
 
-            if self.is_active:
+            update_fields = kwargs.get("update_fields")
+            if self.is_active and (update_fields is None or "is_active" in update_fields):
 
                 queryset = FinancialYear.objects.filter(
                     retailer_id=self.retailer_id,
@@ -133,6 +149,7 @@ class FinancialYear(models.Model):
 
                 queryset.update(is_active=False)
 
+            self.full_clean()
             super().save(*args, **kwargs)
 
     def __str__(self):

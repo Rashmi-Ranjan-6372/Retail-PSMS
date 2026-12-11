@@ -3,7 +3,7 @@ import { radius } from "../../common/spacing";
 
 const selectInput = {
   h: "55px",
-  pt: "14px",
+  pt: "0",
   bg: gradients.glass,
   color: colors.textPrimary,
   border: `1px solid ${colors.glassBorderStrong}`,
