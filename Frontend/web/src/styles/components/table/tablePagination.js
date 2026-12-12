@@ -6,15 +6,15 @@ const tablePagination = {
   flexDirection: "row",
   justifyContent: "center",
   alignItems: "center",
-  flexWrap: "nowrap",
+  flexWrap: "wrap",
   gap: spacing.sm,
   width: "auto",
-  flexShrink: 0,
+  maxW: "100%",
 };
 
 export const tablePaginationButton = {
   width: "auto",
-  minW: "96px",
+  minW: { base: "72px", md: "96px" },
   h: "40px",
   px: spacing.md,
   flexShrink: 0,
@@ -25,7 +25,7 @@ export const tablePaginationButton = {
 };
 
 export const tablePaginationText = {
-  minW: "96px",
+  minW: { base: "72px", md: "96px" },
   h: "40px",
   display: "flex",
   alignItems: "center",

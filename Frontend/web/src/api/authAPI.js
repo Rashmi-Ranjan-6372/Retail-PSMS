@@ -17,10 +17,8 @@ export const forgotPassword = (data) => {
   return api.post(ENDPOINTS.FORGOT_PASSWORD, data);
 };
 
-export const validateResetToken = (uid, token) => {
-  return api.get(ENDPOINTS.VALIDATE_RESET_TOKEN(uid, token));
-};
-
-export const resetPassword = (data) => {
-  return api.post(ENDPOINTS.RESET_PASSWORD, data);
-};
+export async function resetPassword({ token, otp, password, confirm_password }) {
+  const verification = await api.post(ENDPOINTS.VERIFY_PASSWORD_OTP, { token, otp });
+  if (!verification.data.success) return verification;
+  return api.post(ENDPOINTS.SET_PASSWORD, { token, password, confirm_password });
+}

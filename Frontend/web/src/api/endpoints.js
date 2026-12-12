@@ -1,6 +1,5 @@
 const configuredApiUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 export const API_BASE_URL = `${(configuredApiUrl || "http://127.0.0.1:8002").replace(/\/+$/, "")}/`;
-export const RESET_PASSWORD_VALIDATION_PATH = "/auth/reset-password/validate/";
 
 export const ENDPOINTS = {
     LOGIN: "/auth/login/",
@@ -16,9 +15,7 @@ export const ENDPOINTS = {
     PROFILE: "/auth/profile/",
 
     FORGOT_PASSWORD: "/auth/forgot-password/",
-    VALIDATE_RESET_TOKEN: (uid, token) =>
-        `${RESET_PASSWORD_VALIDATION_PATH}${uid}/${token}/`,
-    RESET_PASSWORD: "/auth/reset-password/",
+    VERIFY_PASSWORD_OTP: "/auth/verify-password-setup-otp/",
 
     CREATE_RETAILER: "/auth/create-retailer/",
     ASSIGN_SUBSCRIPTION: "/auth/assign/",
@@ -58,6 +55,11 @@ export const ENDPOINTS = {
     PLATFORM_SMTP_TEST: "/email-config/platform/test/",
     RETAILER_EMAIL_CONFIGURATION: "/email-config/retailer/",
     RETAILER_SMTP_TEST: "/email-config/retailer/test/",
+
+    SUPPORT_TICKETS: "/supports/tickets/",
+    SUPPORT_TICKET: (id) => `/supports/tickets/${id}/`,
+    SUPPORT_REPLY: (id) => `/supports/tickets/${id}/reply/`,
+    SUPPORT_STATUS: (id) => `/supports/tickets/${id}/status/`,
 
     NOTIFICATIONS: "/notifications/",
     NOTIFICATION_UNREAD_COUNT: "/notifications/unread-count/",

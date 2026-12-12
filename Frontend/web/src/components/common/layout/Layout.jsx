@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
-import { Flex, Box } from "@chakra-ui/react";
+import { useState } from "react";
+import {
+  Flex, Box, Drawer, DrawerCloseButton, DrawerContent, DrawerOverlay, useMediaQuery,
+} from "@chakra-ui/react";
+import { breakpoints } from "../../../styles/common/spacing";
 import { Outlet } from "react-router-dom";
 
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
+import usePageActivity from "../../../hooks/usePageActivity";
 import useNotifications from "../../../hooks/useNotifications";
 
 import {
@@ -20,26 +24,38 @@ import {
 } from "../../../styles/common/background";
 
 
-const Layout = () => {
-  const notifications = useNotifications();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
-    window.matchMedia("(min-width: 62em)").matches,
+function CompactNavigation({ notifications }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Navbar notifications={notifications} sidebarOpen={open} onToggleSidebar={() => setOpen(true)} />
+      <Drawer placement="left" isOpen={open} onClose={close} size="xs">
+        <DrawerOverlay />
+        <DrawerContent aria-label="Main navigation" maxW="min(20rem, 90vw)">
+          <DrawerCloseButton zIndex={101} />
+          <Sidebar onNavigate={close} />
+        </DrawerContent>
+      </Drawer>
+    </>
   );
+}
 
-  useEffect(() => {
-    const desktopQuery = window.matchMedia("(min-width: 62em)");
-    const syncSidebarToViewport = (event) => setIsSidebarOpen(event.matches);
-
-    desktopQuery.addEventListener("change", syncSidebarToViewport);
-    return () => desktopQuery.removeEventListener("change", syncSidebarToViewport);
-  }, []);
+const Layout = () => {
+  const activity = usePageActivity();
+  const notifications = useNotifications();
+  const [desktop] = useMediaQuery(`(min-width: ${breakpoints.xl})`, { ssr: false });
+  const [docked, setDocked] = useState(true);
 
   return (
     <Flex sx={layoutWrapper}>
-      <Sidebar isOpen={isSidebarOpen} />
-
+      {desktop && <Sidebar isOpen={docked} />}
       <Flex sx={contentWrapper}>
-        <Navbar notifications={notifications} onToggleSidebar={() => setIsSidebarOpen((isOpen) => !isOpen)} />
+        {desktop ? (
+          <Navbar notifications={notifications} sidebarOpen={docked} onToggleSidebar={() => setDocked(open => !open)} />
+        ) : (
+          <CompactNavigation notifications={notifications} />
+        )}
 
         <Box sx={pageWrapper}>
           <Box sx={pageBackground}>
@@ -48,7 +64,7 @@ const Layout = () => {
           </Box>
 
           <Box sx={pageContent}>
-            <Outlet context={{ notifications }} />
+            <Outlet context={{ notifications, activity }} />
           </Box>
         </Box>
       </Flex>

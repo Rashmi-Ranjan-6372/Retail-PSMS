@@ -18,7 +18,7 @@ const FloatingField = ({
   if (!label && !helperText) return children;
 
   return (
-    <FormControl id={id} width="100%" isRequired={isRequired}>
+    <FormControl id={id} minW={0} width="100%" isRequired={isRequired}>
       <Box position="relative" sx={{
         "&:has(input:autofill) > label": floatingLabelActive,
         "&:has(input:-webkit-autofill) > label": floatingLabelActive,

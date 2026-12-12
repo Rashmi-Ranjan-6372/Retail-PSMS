@@ -1,3 +1,6 @@
+import api from "../api/api";
+import { ENDPOINTS } from "../api/endpoints";
+
 const useAuth = () => {
   const token = localStorage.getItem("accessToken");
   const refreshToken = localStorage.getItem("refreshToken");
@@ -10,10 +13,22 @@ const useAuth = () => {
     localStorage.setItem("user", JSON.stringify(data.user));
   };
 
-  const logout = () => {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
+  const logout = async () => {
+    let confirmed = false;
+    try {
+      if (refreshToken) {
+        const { data } = await api.post(ENDPOINTS.LOGOUT, { refresh: refreshToken }, { timeout: 8000 });
+        confirmed = data.success === true;
+      }
+    } catch {
+      // Always clear this browser even if the server is unreachable.
+    } finally {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
+      localStorage.removeItem("user");
+      delete api.defaults.headers.common.Authorization;
+    }
+    return confirmed;
   };
 
   const hasRole = (...roles) => {

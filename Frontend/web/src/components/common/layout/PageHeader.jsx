@@ -12,7 +12,7 @@ const PageHeader = ({ title, subtitle, children, actions, mb }) => {
       wrap="wrap"
       gap={4}
     >
-      <Box>
+      <Box minW={0} maxW="100%" overflowWrap="anywhere">
         <Heading sx={dashboard.dashboardTitle}>{title}</Heading>
 
         {subtitle && <Text sx={dashboard.dashboardSubtitle}>{subtitle}</Text>}

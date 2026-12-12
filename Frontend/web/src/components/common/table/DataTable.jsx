@@ -17,6 +17,9 @@ import {
 
 const DataTable = ({
   columns = [],
+  page = 1,
+  pageSize,
+  onSortChange,
   data = [],
   emptyMessage = "No records found",
 }) => {
@@ -44,10 +47,14 @@ const DataTable = ({
     });
   }, [columns, data, sort]);
 
-  const toggleSort = (accessor) => setSort((current) => ({
-    accessor,
-    direction: current.accessor === accessor && current.direction === "asc" ? "desc" : "asc",
-  }));
+  const visibleRows = pageSize ? sortedData.slice((page - 1) * pageSize, page * pageSize) : sortedData;
+  const toggleSort = (accessor) => {
+    onSortChange?.();
+    setSort((current) => ({
+      accessor,
+      direction: current.accessor === accessor && current.direction === "asc" ? "desc" : "asc",
+    }));
+  };
 
   return (
     <Box sx={tableContainer}>
@@ -87,7 +94,7 @@ const DataTable = ({
 
         <Tbody>
           {data.length > 0 ? (
-            sortedData.map((row, index) => (
+            visibleRows.map((row, index) => (
               <Tr key={index} sx={tableRow}>
                 {columns.map((column) => (
                   <Td

@@ -1,9 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
 
+import useAuth from "./useAuth";
 import api from "../api/api";
 import { ENDPOINTS } from "../api/endpoints";
 
 export default function useNotifications() {
+  const { user } = useAuth();
+  const storageKey = "psms.notificationPreferences." + (user?.id ?? user?.username);
+  const [storageError, setStorageError] = useState(false);
+  const [preferences, setPreferences] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      return { badge: saved?.badge !== false, limit: [3, 5, 10].includes(saved?.limit) ? saved.limit : 5 };
+    } catch {
+      return { badge: true, limit: 5 };
+    }
+  });
+  const updatePreferences = changes => {
+    const next = { ...preferences, ...changes };
+    setPreferences(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  };
+
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -57,5 +80,5 @@ export default function useNotifications() {
     }
   };
 
-  return { unreadCount, items, loading, updating, error, load, markRead };
+  return { preferences, updatePreferences, storageError, unreadCount, items, loading, updating, error, load, markRead };
 }

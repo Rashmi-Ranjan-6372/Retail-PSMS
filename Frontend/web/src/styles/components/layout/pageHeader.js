@@ -22,6 +22,9 @@ export const pageSubtitle = {
 };
 
 export const pageHeaderActions = {
+  minW: 0,
+  maxW: "100%",
+  "& > *": { maxW: "100%", minW: 0 },
   display: "flex",
   alignItems: "center",
   justifyContent: { base: "flex-start", md: "flex-end" },

@@ -13,9 +13,6 @@ import {
   FaChartBar,
   FaPercentage,
   FaClipboardList,
-  FaUserCircle,
-  FaKey,
-  FaSignOutAlt,
 } from "react-icons/fa";
 
 const storeManagerSidebar = [
@@ -224,33 +221,6 @@ const storeManagerSidebar = [
         label: "Product Ledger",
         icon: FaClipboardList,
         path: "/reports/product-ledger",
-      },
-    ],
-  },
-
-  // Account
-  {
-    id: "account",
-    label: "Account",
-    icon: FaUserCircle,
-    children: [
-      {
-        id: "profile",
-        label: "Profile",
-        icon: FaUserCircle,
-        path: "/account/profile",
-      },
-      {
-        id: "change-password",
-        label: "Change Password",
-        icon: FaKey,
-        path: "/account/change-password",
-      },
-      {
-        id: "logout",
-        label: "Logout",
-        icon: FaSignOutAlt,
-        path: "/logout",
       },
     ],
   },

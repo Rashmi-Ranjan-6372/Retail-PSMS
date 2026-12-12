@@ -3,7 +3,7 @@ import { colors, shadows, borders, gradients } from "../../common/colors";
 import transitions from "../../common/transitions";
 import { logoFloat } from "../../common/animations";
 
-const sidebarWidth = { base: "64px", lg: "210px", "2xl": "260px" };
+const sidebarWidth = { base: "100%", xl: "224px", "2xl": "260px" };
 const sidebarHeaderHeight = { base: "64px", lg: "72px", "2xl": "90px" };
 
 export const sidebarContainer = {
@@ -14,9 +14,9 @@ export const sidebarContainer = {
   minWidth: sidebarWidth,
   maxWidth: sidebarWidth,
 
-  height: "100vh",
-  minHeight: "100vh",
-  maxHeight: "100vh",
+  height: "100%",
+  minHeight: 0,
+  maxHeight: "100%",
 
   flexShrink: 0,
 
@@ -163,7 +163,7 @@ export const sidebarItem = {
 
   width: "100%",
   minHeight: "46px",
-  height: "46px",
+  py: "8px",
 
   pl: { base: "8px", md: "12px", "2xl": "16px" },
   pr: { base: "8px", md: "12px", "2xl": "16px" },
@@ -188,8 +188,8 @@ export const sidebarItem = {
 export const sidebarItemContent = {
   display: "flex",
   alignItems: "center",
-  gap: "13px",
-  justifyContent: { base: "center", lg: "flex-start" },
+  gap: "10px",
+  justifyContent: "flex-start",
 
   flex: 1,
   minWidth: 0,
@@ -200,11 +200,11 @@ export const sidebarItemText = {
   fontWeight: "600",
 
   color: "inherit",
-  display: { base: "none", lg: "block" },
+  display: "block",
 
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
+  whiteSpace: "normal",
+  overflowWrap: "anywhere",
+  lineHeight: 1.35,
 };
 
 export const sidebarIcon = {
@@ -260,8 +260,8 @@ export const sidebarInactive = {
 
 export const sidebarSubMenu = {
   mt: "2px",
-  ml: "14px",
-  pl: "10px",
+  ml: "6px",
+  pl: "4px",
 
   borderLeft: `2px solid ${colors.primaryTransparent}`,
 };
@@ -272,7 +272,7 @@ export const sidebarChevron = {
   color: colors.textMuted,
 
   flexShrink: 0,
-  display: { base: "none", lg: "block" },
+  display: "block",
   transition: transitions.normal,
 };
 

@@ -3,6 +3,8 @@ import { radius } from "../../common/spacing";
 
 const tableContainer = {
   width: "100%",
+  minW: 0,
+  maxW: "100%",
   overflowX: "auto",
   overscrollBehaviorX: "contain",
   WebkitOverflowScrolling: "touch",

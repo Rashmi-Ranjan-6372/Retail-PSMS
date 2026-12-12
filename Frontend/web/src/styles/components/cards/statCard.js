@@ -9,7 +9,8 @@ const createStatCardStyle = ({
   animationDelay = "0ms",
 } = {}) => ({
   position: "relative",
-  minH: "132px",
+  minW: 0,
+  minH: { base: "110px", xl: "124px", "2xl": "132px" },
   overflow: "hidden",
   borderRadius: radius.glass,
   border: borders.glass,
@@ -18,7 +19,7 @@ const createStatCardStyle = ({
   boxShadow: shadows.glassSoft,
   backdropFilter: "blur(18px)",
   WebkitBackdropFilter: "blur(18px)",
-  p: { base: spacing.lg, md: spacing.xl },
+  p: { base: spacing.md, md: spacing.lg, "2xl": spacing.xl },
   transition: transitions.glassHover,
   animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) both`,
   animationDelay,
@@ -75,7 +76,8 @@ export const statTitle = {
 };
 
 export const statValue = {
-  fontSize: { base: "2xl", md: "3xl" },
+  fontSize: { base: "xl", md: "2xl", "2xl": "3xl" },
+  overflowWrap: "anywhere",
   lineHeight: 1,
   fontWeight: "800",
   fontVariantNumeric: "tabular-nums",
@@ -85,7 +87,7 @@ export const statIcon = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  boxSize: "50px",
+  boxSize: { base: "38px", md: "42px", "2xl": "50px" },
   flexShrink: 0,
   borderRadius: radius.glass,
   border: "1px solid",

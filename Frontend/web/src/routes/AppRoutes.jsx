@@ -1,67 +1,96 @@
 import { lazy, Suspense } from "react";
 import { Center, Spinner } from "@chakra-ui/react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import communicationSubmenu from "../pages/platform-owner/communication-center/submenu";
+import { accountMenu } from "../pages/shared/account/menu";
+import supportCenterSubmenu from "../pages/platform-owner/support-center/submenu";
+import auditSecuritySubmenu from "../pages/platform-owner/audit-security/submenu";
+
+import platformReportsSubmenu from "../pages/platform-owner/platform-reports/submenu";
+
+const CommunicationCenter = lazy(() => import("../pages/platform-owner/communication-center/CommunicationCenter"));
+const NotificationTemplates = lazy(() => import("../pages/platform-owner/system-settings/notification-templates/NotificationTemplates"));
+const Account = lazy(() => import("../pages/shared/account/Account"));
+const SupportCenter = lazy(() => import("../pages/platform-owner/support-center/SupportCenter"));
+const PlatformReports = lazy(
+  () => import("../pages/platform-owner/platform-reports/PlatformReports"),
+);
+const AuditSecurity = lazy(
+  () => import("../pages/platform-owner/audit-security/AuditSecurity"),
+);
 
 const Login = lazy(() => import("../pages/Auth/Login"));
 const VerifyOTP = lazy(() => import("../pages/Auth/VerifyOTP"));
 const ForgotPassword = lazy(() => import("../pages/Auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../pages/Auth/ResetPassword"));
 
-const Notifications = lazy(() => import("../pages/Notifications/Notifications"));
-const PlatformSettings = lazy(() => import("../pages/Settings/PlatformSettings"));
-const EmailSettings = lazy(() => import("../pages/Settings/EmailSettings"));
-const FinancialYears = lazy(() => import("../pages/Settings/FinancialYears"));
+const Notifications = lazy(
+  () => import("../pages/Notifications/Notifications"),
+);
+const PlatformSettings = lazy(
+  () => import("../pages/platform-owner/system-settings/PlatformSettings"),
+);
+const EmailSettings = lazy(
+  () => import("../pages/platform-owner/system-settings/EmailSettings"),
+);
+const FinancialYears = lazy(
+  () => import("../pages/retailer/financial-years/FinancialYears"),
+);
 const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
 
 const RetailerList = lazy(
-  () => import("../pages/platform-owner/retailer-management/RetailerList"),
+  () =>
+    import("../pages/platform-owner/retailer-management/all-retailers/RetailerList"),
 );
 const RetailerCreate = lazy(
-  () => import("../pages/platform-owner/retailer-management/RetailerCreate"),
+  () =>
+    import("../pages/platform-owner/retailer-management/all-retailers/RetailerCreate"),
 );
 const RetailerDetails = lazy(
-  () => import("../pages/platform-owner/retailer-management/RetailerDetails"),
+  () =>
+    import("../pages/platform-owner/retailer-management/all-retailers/RetailerDetails"),
 );
 const RetailerAnalytics = lazy(
-  () => import("../pages/platform-owner/retailer-management/RetailerAnalytics"),
+  () =>
+    import("../pages/platform-owner/retailer-management/retailer-analytics/RetailerAnalytics"),
 );
 const SubscriptionPlans = lazy(
   () =>
-    import(
-      "../pages/platform-owner/subscription-management/SubscriptionPlans"
-    ),
+    import("../pages/platform-owner/subscription-management/subscription-plans/SubscriptionPlans"),
 );
 const AllSubscriptions = lazy(
   () =>
-    import(
-      "../pages/platform-owner/subscription-management/AllSubscriptions"
-    ),
+    import("../pages/platform-owner/subscription-management/all-subscriptions/AllSubscriptions"),
 );
 const SubscriptionRequests = lazy(
   () =>
-    import(
-      "../pages/platform-owner/subscription-management/SubscriptionRequests"
-    ),
+    import("../pages/platform-owner/subscription-management/subscription-requests/SubscriptionRequests"),
 );
 const SubscriptionHistory = lazy(
   () =>
-    import(
-      "../pages/platform-owner/subscription-management/SubscriptionHistory"
-    ),
+    import("../pages/platform-owner/subscription-management/subscription-history/SubscriptionHistory"),
 );
 const BackupOperations = lazy(
-  () => import("../pages/platform-owner/backup-recovery/BackupOperations"),
+  () =>
+    import("../pages/platform-owner/backup-recovery/backup-operations/BackupOperations"),
 );
 const BackupHistory = lazy(
-  () => import("../pages/platform-owner/backup-recovery/BackupHistory"),
+  () =>
+    import("../pages/platform-owner/backup-recovery/backup-history/BackupHistory"),
 );
 const RestoreBackup = lazy(
-  () => import("../pages/platform-owner/backup-recovery/RestoreBackup"),
+  () =>
+    import("../pages/platform-owner/backup-recovery/restore-backup/RestoreBackup"),
 );
 
 import ProtectedRoute from "./ProtectedRoute";
 
 import { Layout } from "../components/common/layout";
+
+function SearchDestination({ component: Page, ...props }) {
+  const { state, key } = useLocation();
+  return <Page key={state?.globalSearch ? key : props.section} initialSearch={state?.globalSearch} {...props} />;
+}
 
 const AppRoutes = () => {
   return (
@@ -80,7 +109,10 @@ const AppRoutes = () => {
           <Route path="/login" element={<Login />} />
           <Route path="/verify-otp" element={<VerifyOTP />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
+          <Route
+            path="/reset-password/:uid/:token"
+            element={<ResetPassword />}
+          />
 
           {/* Authenticated Routes */}
           <Route
@@ -90,10 +122,18 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           >
+            {accountMenu.map(item => (
+              <Route key={item.path} path={item.path} element={<Account key={item.path} item={item} />} />
+            ))}
+            <Route path="/account" element={<Navigate to="/account/profile" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route
               path="/settings/financial-years"
-              element={<ProtectedRoute roles={["superadmin", "admin"]}><FinancialYears /></ProtectedRoute>}
+              element={
+                <ProtectedRoute roles={["superadmin", "admin"]}>
+                  <FinancialYears />
+                </ProtectedRoute>
+              }
             />
             <Route path="/notifications" element={<Notifications />} />
 
@@ -138,7 +178,7 @@ const AppRoutes = () => {
               path="/subscriptions/plans"
               element={
                 <ProtectedRoute roles={["platform_owner"]}>
-                  <SubscriptionPlans />
+                  <SearchDestination component={SubscriptionPlans} />
                 </ProtectedRoute>
               }
             />
@@ -166,17 +206,83 @@ const AppRoutes = () => {
                 </ProtectedRoute>
               }
             />
+            {communicationSubmenu.map(item => (
+              <Route key={item.id} path={item.path} element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <CommunicationCenter key={item.id} section={item} />
+                </ProtectedRoute>
+              } />
+            ))}
+            <Route path="/settings/notification-templates" element={
+              <ProtectedRoute roles={["platform_owner"]}><NotificationTemplates /></ProtectedRoute>
+            } />
+            <Route path="/settings/email" element={
+              <ProtectedRoute roles={["platform_owner"]}><EmailSettings key="platform" /></ProtectedRoute>
+            } />
+            {supportCenterSubmenu.map(item => (
+              <Route key={item.id} path={item.path} element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <SupportCenter key={item.id} section={item} />
+                </ProtectedRoute>
+              } />
+            ))}
+            <Route path="/support/open" element={<Navigate to="/support/tickets?status=open" replace />} />
+            <Route path="/support/in-progress" element={<Navigate to="/support/tickets?status=in_progress" replace />} />
+            <Route path="/support/closed" element={<Navigate to="/support/tickets?status=closed" replace />} />
+            <Route path="/support/categories" element={<Navigate to="/support/analytics" replace />} />
+            {platformReportsSubmenu.map(({ id, label, path }) => (
+              <Route
+                key={id}
+                path={path}
+                element={
+                  <ProtectedRoute roles={["platform_owner"]}>
+                    <SearchDestination component={PlatformReports} section={id} title={label} />
+                  </ProtectedRoute>
+                }
+              />
+            ))}
+            <Route
+              path="/reports/payments"
+              element={<Navigate to="/reports/revenue" replace />}
+            />
+            <Route
+              path="/reports/audit"
+              element={<Navigate to="/audit/security-reports" replace />}
+            />
+            <Route
+              path="/reports/backups"
+              element={<Navigate to="/backups/history" replace />}
+            />
+            {auditSecuritySubmenu.map(({ id, label, path }) => (
+              <Route
+                key={id}
+                path={path}
+                element={
+                  <ProtectedRoute roles={["platform_owner"]}>
+                    <AuditSecurity key={id} section={id} title={label} />
+                  </ProtectedRoute>
+                }
+              />
+            ))}
             <Route
               path="/settings/platform"
-              element={<ProtectedRoute roles={["platform_owner"]}><PlatformSettings /></ProtectedRoute>}
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <PlatformSettings />
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/email-config/platform"
-              element={<Navigate to="/settings/platform" replace />}
+              element={<Navigate to="/settings/email" replace />}
             />
             <Route
               path="/email-config/retailers"
-              element={<ProtectedRoute roles={["superadmin"]}><EmailSettings key="retailer" retailer /></ProtectedRoute>}
+              element={
+                <ProtectedRoute roles={["superadmin"]}>
+                  <EmailSettings key="retailer" retailer />
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/backups/operations"
@@ -186,7 +292,10 @@ const AppRoutes = () => {
                 </ProtectedRoute>
               }
             />
-            <Route path="/backups/create" element={<Navigate to="/backups/operations" replace />} />
+            <Route
+              path="/backups/create"
+              element={<Navigate to="/backups/operations" replace />}
+            />
             <Route
               path="/backups/history"
               element={
@@ -203,7 +312,10 @@ const AppRoutes = () => {
                 </ProtectedRoute>
               }
             />
-            <Route path="/backups/schedule" element={<Navigate to="/backups/operations" replace />} />
+            <Route
+              path="/backups/schedule"
+              element={<Navigate to="/backups/operations" replace />}
+            />
           </Route>
 
           {/* Fallback */}

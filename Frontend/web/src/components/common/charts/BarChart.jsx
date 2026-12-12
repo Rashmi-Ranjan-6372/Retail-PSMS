@@ -9,13 +9,13 @@ const BarChart = ({ data = [], color = colors.primary, formatValue = (value) => 
   }
 
   return (
-    <Flex align="end" gap={{ base: 2, sm: 3 }} h="230px" pt={6}>
+    <Flex align="end" gap={{ base: 2, md: 3 }} h="244px" pt={4} overflowX="auto" pb={2}>
       {data.map((item) => {
         const value = Math.max(0, Number(item.value) || 0);
         const height = value ? Math.max(8, (value / maxValue) * 170) : 2;
         return (
-          <Flex key={item.label} direction="column" align="center" justify="end" flex="1" h="100%" minW="0" gap={2}>
-            <Text fontSize="xs" fontWeight="700" color={colors.textPrimary} minH="16px">
+          <Flex key={item.label} direction="column" align="center" justify="end" flex="1" h="100%" minW="3.5rem" gap={2}>
+            <Text fontSize="xs" fontWeight="700" color={colors.textPrimary} minH="16px" whiteSpace="nowrap">
               {formatValue(value)}
             </Text>
             <Box

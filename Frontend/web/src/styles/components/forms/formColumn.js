@@ -1,6 +1,6 @@
 const formColumn = {
   flex: 1,
-  minW: "250px",
+  minW: "min(100%, 250px)",
 };
 
 export default formColumn;

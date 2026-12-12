@@ -1,8 +1,15 @@
+import { lazy } from "react";
+import useAuth from "../../hooks/useAuth";
 import { Box, Text, Heading, Flex } from "@chakra-ui/react";
 
 import { dashboard } from "../../styles/components/layout";
 
+const PlatformDashboard = lazy(() => import("../platform-owner/dashboard/PlatformDashboard"));
+
 const Dashboard = () => {
+  const { role } = useAuth();
+  if (role === "platform_owner") return <PlatformDashboard />;
+
   return (
     <Box sx={dashboard.dashboardWrapper}>
       <Flex sx={dashboard.dashboardHeader}>

@@ -1,6 +1,6 @@
 
 import axios from "axios";
-import { API_BASE_URL, ENDPOINTS, RESET_PASSWORD_VALIDATION_PATH } from "./endpoints";
+import { API_BASE_URL, ENDPOINTS } from "./endpoints";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -13,14 +13,12 @@ const isPublicAuthRequest = (url = "") => {
     ENDPOINTS.VERIFY_OTP,
     ENDPOINTS.RESEND_OTP,
     ENDPOINTS.FORGOT_PASSWORD,
-    ENDPOINTS.RESET_PASSWORD,
+    ENDPOINTS.VERIFY_PASSWORD_OTP,
+    ENDPOINTS.SET_PASSWORD,
     ENDPOINTS.REFRESH_TOKEN,
   ];
 
-  return (
-    publicEndpoints.some((endpoint) => url.includes(endpoint)) ||
-    url.includes(RESET_PASSWORD_VALIDATION_PATH)
-  );
+  return publicEndpoints.some((endpoint) => url.includes(endpoint));
 };
 
 // REQUEST INTERCEPTOR

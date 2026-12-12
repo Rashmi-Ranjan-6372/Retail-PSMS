@@ -1,5 +1,5 @@
 import {
-  FaBell,
+  FaBullhorn,
   FaChartBar,
   FaCog,
   FaCreditCard,
@@ -9,18 +9,17 @@ import {
   FaShieldAlt,
   FaStore,
   FaTachometerAlt,
-  FaUserCircle,
 } from "react-icons/fa";
 
-import retailerManagementSubmenu from "./platform-owner/submenus/retailerManagement";
-import subscriptionsSubmenu from "./platform-owner/submenus/subscriptions";
+import retailerManagementSubmenu from "../../pages/platform-owner/retailer-management/submenu";
+import subscriptionsSubmenu from "../../pages/platform-owner/subscription-management/submenu";
 import paymentsSubmenu from "./platform-owner/submenus/payments";
-import supportCenterSubmenu from "./platform-owner/submenus/supportCenter";
-import backupRecoverySubmenu from "./platform-owner/submenus/backupRecovery";
-import auditSecuritySubmenu from "./platform-owner/submenus/auditSecurity";
-import notificationsSubmenu from "./platform-owner/submenus/notifications";
-import platformReportsSubmenu from "./platform-owner/submenus/platformReports";
-import accountSubmenu from "./platform-owner/submenus/account";
+import supportCenterSubmenu from "../../pages/platform-owner/support-center/submenu";
+import backupRecoverySubmenu from "../../pages/platform-owner/backup-recovery/submenu";
+import auditSecuritySubmenu from "../../pages/platform-owner/audit-security/submenu";
+import communicationSubmenu from "../../pages/platform-owner/communication-center/submenu";
+import settingsSubmenu from "../../pages/platform-owner/system-settings/submenu";
+import platformReportsSubmenu from "../../pages/platform-owner/platform-reports/submenu";
 
 const platformOwnerSidebar = [
   // =====================================================
@@ -41,7 +40,7 @@ const platformOwnerSidebar = [
 
   {
     id: "retailer-management",
-    label: "Retailer Management",
+    label: "Retailers",
     icon: FaStore,
     children: retailerManagementSubmenu,
   },
@@ -52,7 +51,7 @@ const platformOwnerSidebar = [
 
   {
     id: "subscription-management",
-    label: "Subscription Management",
+    label: "Subscriptions",
     icon: FaCreditCard,
     children: subscriptionsSubmenu,
   },
@@ -63,7 +62,7 @@ const platformOwnerSidebar = [
 
   {
     id: "payment-management",
-    label: "Payment Management",
+    label: "Payments",
     icon: FaMoneyBillWave,
     children: paymentsSubmenu,
   },
@@ -74,7 +73,7 @@ const platformOwnerSidebar = [
 
   {
     id: "support-center",
-    label: "Support Center",
+    label: "Support",
     icon: FaHeadset,
     children: supportCenterSubmenu,
   },
@@ -85,7 +84,7 @@ const platformOwnerSidebar = [
 
   {
     id: "backup",
-    label: "Backup & Recovery",
+    label: "Backups",
     icon: FaDatabase,
     children: backupRecoverySubmenu,
   },
@@ -102,14 +101,14 @@ const platformOwnerSidebar = [
   },
 
   // =====================================================
-  // NOTIFICATIONS
+  // COMMUNICATION CENTER
   // =====================================================
 
   {
-    id: "notifications",
-    label: "Notifications",
-    icon: FaBell,
-    children: notificationsSubmenu,
+    id: "communication-center",
+    label: "Communications",
+    icon: FaBullhorn,
+    children: communicationSubmenu,
   },
 
   // =====================================================
@@ -118,7 +117,7 @@ const platformOwnerSidebar = [
 
   {
     id: "reports",
-    label: "Platform Reports",
+    label: "Reports",
     icon: FaChartBar,
     children: platformReportsSubmenu,
   },
@@ -129,20 +128,9 @@ const platformOwnerSidebar = [
 
   {
     id: "system-settings",
-    label: "System Settings",
+    label: "Settings",
     icon: FaCog,
-    path: "/settings/platform",
-  },
-
-  // =====================================================
-  // ACCOUNT
-  // =====================================================
-
-  {
-    id: "account",
-    label: "Account",
-    icon: FaUserCircle,
-    children: accountSubmenu,
+    children: settingsSubmenu,
   },
 ];
 

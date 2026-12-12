@@ -4,6 +4,8 @@ import { slideUp } from "../../common/animations";
 import { radius } from "../../common/spacing";
 
 export const cardBase = {
+  minW: 0,
+  maxW: "100%",
   bg: gradients.glass,
   borderRadius: radius.glass,
   border: `1px solid ${colors.glassBorder}`,

@@ -119,6 +119,8 @@ export const userButton = {
 
 export const userInfo = {
   display: { base: "none", xl: "flex" },
+  maxW: { xl: "9rem", "2xl": "12rem" },
+  "& > p": { maxW: "100%", overflow: "hidden", textOverflow: "ellipsis" },
   flexDirection: "column",
   alignItems: "flex-start",
   lineHeight: 1.2,
@@ -136,7 +138,9 @@ export const userRole = {
 };
 
 export const menuList = {
-  minW: "240px",
+  minW: "min(240px, 90vw)",
+  maxW: "min(22rem, 94vw)",
+  maxH: "calc(100dvh - 5rem)",
 
   bg: gradients.glass,
 
@@ -149,7 +153,8 @@ export const menuList = {
   boxShadow: shadows.dropdown,
 
   py: "8px",
-  overflow: "hidden",
+  overflowY: "auto",
+  overflowX: "hidden",
   animation: `${slideUp} 180ms ease-out both`,
 };
 
@@ -196,6 +201,7 @@ export const divider = {
 };
 
 export const profileCard = {
+  overflowWrap: "anywhere",
   px: 4,
   py: 4,
   textAlign: "center",

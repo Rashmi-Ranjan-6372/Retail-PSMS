@@ -20,8 +20,6 @@ import {
   FaCalendarAlt,
   FaPercentage,
   FaDatabase,
-  FaUserCircle,
-  FaSignOutAlt,
 } from "react-icons/fa";
 
 const superAdminSidebar = [
@@ -354,33 +352,6 @@ const superAdminSidebar = [
     ],
   },
 
-  // ===========================
-  // Account
-  // ===========================
-
-  {
-    id: "account",
-    label: "Account",
-    icon: FaUserCircle,
-    children: [
-      {
-        id: "profile",
-        label: "Profile",
-        path: "/account/profile",
-      },
-      {
-        id: "change-password",
-        label: "Change Password",
-        path: "/account/change-password",
-      },
-      {
-        id: "logout",
-        label: "Logout",
-        icon: FaSignOutAlt,
-        path: "/logout",
-      },
-    ],
-  },
 ];
 
 export default superAdminSidebar;

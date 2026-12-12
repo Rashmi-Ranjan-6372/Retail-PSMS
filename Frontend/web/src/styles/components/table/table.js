@@ -2,7 +2,7 @@ import { colors } from "../../common/colors";
 
 const table = {
   width: "100%",
-  minWidth: { base: "640px", md: "760px", xl: "900px" },
+  minWidth: "100%",
   borderCollapse: "collapse",
   bg: colors.glassLight,
 };

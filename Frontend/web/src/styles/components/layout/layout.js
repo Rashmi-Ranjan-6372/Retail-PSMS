@@ -5,8 +5,9 @@ export const layoutWrapper = {
   width: "100%",
   maxW: "100vw",
   minW: 0,
-  h: { base: "auto", md: "100vh" },
-  minH: "100vh",
+  h: "100vh",
+  "@supports (height: 100dvh)": { height: "100dvh" },
+  minH: 0,
   overflow: "hidden",
   bg: gradients.dashboardGlass,
 };
@@ -36,7 +37,8 @@ export const pageContent = {
   width: "100%",
   minW: 0,
   // Keep tablet spacing compact and add room as desktop content expands.
-  p: { base: 4, "2xl": 6 },
+  p: { base: 3, md: 4, lg: 5, "2xl": 6 },
+  pb: "max(1.5rem, env(safe-area-inset-bottom))",
 };
 
 export default {

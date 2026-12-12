@@ -244,7 +244,7 @@ const SidebarMenuList = ({ menus, defaultOpenState, navigate }) => {
 };
 
 // Main Sidebar Component
-const Sidebar = ({ isOpen = true }) => {
+const Sidebar = ({ isOpen = true, onNavigate }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -291,7 +291,10 @@ const Sidebar = ({ isOpen = true }) => {
           key={`${role}:${location.pathname}`}
           menus={sidebarMenus}
           defaultOpenState={defaultOpenState}
-          navigate={navigate}
+          navigate={path => {
+            navigate(path);
+            onNavigate?.();
+          }}
         />
       </Box>
     </Box>

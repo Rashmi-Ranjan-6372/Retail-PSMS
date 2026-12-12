@@ -4,6 +4,7 @@ export * from "./badges";
 export * from "./buttons";
 export * from "./cards";
 export * from "./charts";
+export * from "./dashboard";
 export * from "./emptyState";
 export * from "./filters";
 export * from "./inputs";

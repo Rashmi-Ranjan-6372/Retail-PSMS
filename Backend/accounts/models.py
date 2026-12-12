@@ -258,13 +258,7 @@ class LoginLog(RetailerBranchAutoFillMixin):
         ("failed", "Failed"),
     )
 
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True
-    )
-
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,null=True,blank=True)
     login_time = models.DateTimeField(auto_now_add=True)
     logout_time = models.DateTimeField(null=True, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
@@ -292,12 +286,7 @@ class LoginLog(RetailerBranchAutoFillMixin):
 
 
 class UserSession(RetailerBranchAutoFillMixin):
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="sessions"
-    )
-
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name="sessions")
     device_id = models.CharField(max_length=255)
     refresh_token = models.TextField()
     ip_address = models.GenericIPAddressField(null=True, blank=True)
@@ -336,13 +325,7 @@ class AuditLog(RetailerBranchAutoFillMixin):
         ("view", "View"),
     )
 
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True
-    )
-
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
     action = models.CharField(max_length=20, choices=ACTION_CHOICES)
     model_name = models.CharField(max_length=255)
     object_id = models.CharField(max_length=50)

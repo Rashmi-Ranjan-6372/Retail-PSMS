@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
   Flex,
@@ -14,15 +14,13 @@ import {
   Text,
   Divider,
   useColorMode,
+  useToast,
 } from "@chakra-ui/react";
 
 import {
-  FaUser,
-  FaCog,
   FaSignOutAlt,
-  FaKey,
+  FaUserEdit,
   FaGlobe,
-  FaStore,
   FaCalendarAlt,
   FaClock,
   FaMoon,
@@ -31,17 +29,20 @@ import {
 } from "react-icons/fa";
 
 import useAuth from "../../../hooks/useAuth";
-import { SearchInput, SelectInput } from "../inputs";
+import { SelectInput } from "../inputs";
+import GlobalSearch from "../search/GlobalSearch";
 
 import navbar from "../../../styles/components/layout/navbar";
 import { notificationButton } from "../../../styles/components/buttons";
 import NotificationBell from "./NotificationBell";
 import { colors } from "../../../styles/common/colors";
 
-const Navbar = ({ onToggleSidebar, notifications }) => {
+const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
   const { user, logout } = useAuth();
   const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
+  const toast = useToast();
+  const [signingOut, setSigningOut] = useState(false);
 
   const [selectedBranch, setSelectedBranch] = useState("main");
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
@@ -80,6 +81,8 @@ const Navbar = ({ onToggleSidebar, notifications }) => {
     user?.name || user?.full_name || user?.username || "Administrator";
 
   const userEmail = user?.email || "";
+  const searchAccount = user?.id ?? user?.username ?? userEmail;
+  const location = useLocation();
   const profileImage = user?.profile_image || "";
 
   const roleLabel = isPlatformOwner
@@ -93,7 +96,11 @@ const Navbar = ({ onToggleSidebar, notifications }) => {
         : "User";
 
   const handleLogout = async () => {
-    await logout();
+    if (signingOut) return;
+    setSigningOut(true);
+    const confirmed = await logout();
+    if (!confirmed) toast({ status: "warning", title: "Signed out locally. Server logout could not be confirmed." });
+    navigate("/login", { replace: true });
   };
 
   return (
@@ -107,7 +114,8 @@ const Navbar = ({ onToggleSidebar, notifications }) => {
       <IconButton
         aria-label="Toggle sidebar"
         title="Toggle sidebar"
-        aria-controls="app-sidebar"
+        aria-expanded={sidebarOpen}
+        aria-controls={sidebarOpen ? "app-sidebar" : undefined}
         icon={<FaBars />}
         variant="ghost"
         sx={notificationButton}
@@ -117,13 +125,7 @@ const Navbar = ({ onToggleSidebar, notifications }) => {
 
       {/* Search */}
       <Box sx={navbar.searchWrapper}>
-        <SearchInput
-          placeholder={
-            isPlatformOwner
-              ? "Retailers, subscriptions, users..."
-              : "Products, invoices, customers..."
-          }
-        />
+        <GlobalSearch key={location.key + ":" + userRole + ":" + searchAccount} role={userRole} account={searchAccount} />
       </Box>
 
       {/* Date and Time */}
@@ -213,7 +215,7 @@ const Navbar = ({ onToggleSidebar, notifications }) => {
 
         {/* User Menu */}
         <Menu>
-          <MenuButton as={Box} cursor="pointer">
+          <MenuButton aria-label="Account menu" cursor="pointer">
             <HStack sx={navbar.userButton} spacing={2}>
               <Avatar size="sm" name={userName} src={profileImage} />
 
@@ -256,40 +258,8 @@ const Navbar = ({ onToggleSidebar, notifications }) => {
 
             <Divider sx={navbar.divider} />
 
-            <MenuItem
-              icon={<FaUser />}
-              sx={navbar.menuItem}
-              onClick={() => navigate("/account/profile")}
-            >
+            <MenuItem as={Link} to="/account/profile" icon={<FaUserEdit />} sx={navbar.menuItem}>
               My Profile
-            </MenuItem>
-
-            {isPlatformOwner && (
-              <MenuItem
-                icon={<FaStore />}
-                sx={navbar.menuItem}
-                onClick={() => navigate("/retailers")}
-              >
-                Manage Retailers
-              </MenuItem>
-            )}
-
-            <MenuItem
-              icon={<FaCog />}
-              sx={navbar.menuItem}
-              onClick={() =>
-                navigate(isPlatformOwner ? "/settings/platform" : "/settings")
-              }
-            >
-              {isPlatformOwner ? "Platform Settings" : "Settings"}
-            </MenuItem>
-
-            <MenuItem
-              icon={<FaKey />}
-              sx={navbar.menuItem}
-              onClick={() => navigate("/account/change-password")}
-            >
-              Change Password
             </MenuItem>
 
             <Divider sx={navbar.divider} />
@@ -297,6 +267,7 @@ const Navbar = ({ onToggleSidebar, notifications }) => {
             <MenuItem
               icon={<FaSignOutAlt />}
               sx={navbar.logoutItem}
+              isDisabled={signingOut}
               onClick={handleLogout}
             >
               Logout

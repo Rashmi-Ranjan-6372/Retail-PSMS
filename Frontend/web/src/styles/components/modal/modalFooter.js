@@ -5,6 +5,7 @@ const modalFooter = {
   px: "24px",
   py: "18px",
   display: "flex",
+  flexWrap: "wrap",
   justifyContent: "flex-end",
   gap: "12px",
 };

@@ -19,7 +19,7 @@ const LineChart = ({ data = [], color = colors.primary, formatValue = (value) =>
 
   return (
     <Box overflowX="auto" overflowY="hidden">
-      <Box minW={`${Math.max(100, (width / Math.max(data.length, 1)) * 100)}%`}>
+      <Box minW={`${width}px`}>
         <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="220" role="img" aria-label="Retailer registrations over time">
           {[0.25, 0.5, 0.75, 1].map((fraction) => {
             const y = height - paddingY - fraction * (height - paddingY * 2);

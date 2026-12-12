@@ -5,12 +5,8 @@ import {
   FaMoneyCheckAlt,
   FaUserFriends,
   FaChartBar,
-  FaUserCircle,
-  FaSignOutAlt,
   FaReceipt,
   FaChartLine,
-  FaUserEdit,
-  FaKey,
 } from "react-icons/fa";
 
 const cashierSidebar = [
@@ -69,33 +65,6 @@ const cashierSidebar = [
         label: "Daily Sales Summary",
         icon: FaChartLine,
         path: "/reports/daily-sales",
-      },
-    ],
-  },
-
-  // Account
-  {
-    id: "account",
-    label: "Account",
-    icon: FaUserCircle,
-    children: [
-      {
-        id: "profile",
-        label: "Profile",
-        icon: FaUserEdit,
-        path: "/account/profile",
-      },
-      {
-        id: "change-password",
-        label: "Change Password",
-        icon: FaKey,
-        path: "/account/change-password",
-      },
-      {
-        id: "logout",
-        label: "Logout",
-        icon: FaSignOutAlt,
-        action: "logout",
       },
     ],
   },

@@ -31,6 +31,7 @@ const AppModal = ({
       isOpen={isOpen}
       onClose={onClose}
       size={size}
+      scrollBehavior="inside"
       isCentered
       closeOnOverlayClick={closeOnOverlayClick}
     >

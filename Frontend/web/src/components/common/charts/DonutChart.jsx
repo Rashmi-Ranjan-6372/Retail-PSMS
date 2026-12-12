@@ -15,10 +15,10 @@ const DonutChart = ({ data = [], centerLabel = "Total", centerValue }) => {
     : `conic-gradient(${colors.borderLight} 0% 100%)`;
 
   return (
-    <Flex direction={{ base: "column", sm: "row" }} align="center" justify="center" gap={7} py={3}>
+    <Flex wrap="wrap" align="center" justify="center" gap={{ base: 4, "2xl": 7 }} py={3}>
       <Flex
         position="relative"
-        boxSize="190px"
+        boxSize={{ base: "166px", "2xl": "190px" }}
         flexShrink={0}
         align="center"
         justify="center"
@@ -33,14 +33,14 @@ const DonutChart = ({ data = [], centerLabel = "Total", centerValue }) => {
           <Text fontSize="2xl" fontWeight="800" color={colors.textPrimary}>{centerValue ?? total}</Text>
         </VStack>
       </Flex>
-      <VStack align="stretch" spacing={3} minW={{ base: "full", sm: "180px" }}>
+      <VStack align="stretch" spacing={3} flex="1 1 185px" minW="min(100%, 185px)" maxW="100%">
         {data.map((item) => (
-          <HStack key={item.label} justify="space-between" spacing={5}>
+          <HStack key={item.label} justify="space-between" spacing={2}>
             <HStack minW="0" spacing={2}>
               <Box boxSize={3} flexShrink={0} borderRadius="full" bg={item.color || colors.primary} />
-              <Text fontSize="sm" color={colors.textSecondary} noOfLines={1}>{item.label}</Text>
+              <Text fontSize="sm" color={colors.textSecondary} overflowWrap="anywhere">{item.label}</Text>
             </HStack>
-            <Text fontSize="sm" fontWeight="700" color={colors.textPrimary}>
+            <Text fontSize="sm" fontWeight="700" color={colors.textPrimary} flexShrink={0}>
               {item.value} <Box as="span" color={colors.textMuted} fontWeight="500">({total ? Math.round((item.value / total) * 100) : 0}%)</Box>
             </Text>
           </HStack>

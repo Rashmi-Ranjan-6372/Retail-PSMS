@@ -4,9 +4,6 @@ import {
   FaBoxes,
   FaChartBar,
   FaClipboardList,
-  FaUserCircle,
-  FaKey,
-  FaSignOutAlt,
 } from "react-icons/fa";
 
 const staffSidebar = [
@@ -62,33 +59,6 @@ const staffSidebar = [
         label: "Expiry Report",
         icon: FaClipboardList,
         path: "/reports/expiry",
-      },
-    ],
-  },
-
-  // Account
-  {
-    id: "account",
-    label: "Account",
-    icon: FaUserCircle,
-    children: [
-      {
-        id: "profile",
-        label: "Profile",
-        icon: FaUserCircle,
-        path: "/account/profile",
-      },
-      {
-        id: "change-password",
-        label: "Change Password",
-        icon: FaKey,
-        path: "/account/change-password",
-      },
-      {
-        id: "logout",
-        label: "Logout",
-        icon: FaSignOutAlt,
-        path: "/logout",
       },
     ],
   },

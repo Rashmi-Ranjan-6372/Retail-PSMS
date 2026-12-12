@@ -6,7 +6,7 @@ import { resetPassword } from "../../api/authAPI";
 
 import Background from "../../components/common/Background";
 
-import { PasswordInput } from "../../components/common/inputs";
+import { PasswordInput, TextInput } from "../../components/common/inputs";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -21,9 +21,10 @@ import { errorAlert } from "../../styles/components/alerts";
 const ResetPassword = () => {
   const navigate = useNavigate();
   const toast = useToast();
-  const { uid, token } = useParams();
+  const { token } = useParams();
 
   const [formData, setFormData] = useState({
+    otp: "",
     password: "",
     confirm_password: "",
   });
@@ -45,6 +46,11 @@ const ResetPassword = () => {
 
     setError("");
 
+    if (!/^\d{6}$/.test(formData.otp.trim())) {
+      setError("Enter the six-digit code from your email.");
+      return;
+    }
+
     if (!formData.password.trim() || !formData.confirm_password.trim()) {
       setError("Please fill all fields.");
       return;
@@ -64,8 +70,9 @@ const ResetPassword = () => {
       setLoading(true);
 
       const { data } = await resetPassword({
-        uid,
         token,
+        otp: formData.otp.trim(),
+        confirm_password: formData.confirm_password,
         password: formData.password,
       });
 
@@ -109,7 +116,7 @@ const ResetPassword = () => {
             mb: "28px",
           }}
         >
-          Enter your new password to continue.
+          Enter the code from your email and choose a new password.
         </Text>
 
         {error && (
@@ -119,6 +126,8 @@ const ResetPassword = () => {
         )}
 
         <Box as="form" sx={form} onSubmit={handleSubmit}>
+          <TextInput label="Email code" name="otp" inputMode="numeric" autoComplete="one-time-code"
+            maxLength={6} value={formData.otp} onChange={handleChange} />
           <PasswordInput
             label="New Password"
             name="password"
