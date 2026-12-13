@@ -48,7 +48,7 @@ const RetailerActions = ({ retailer, onView, onEdit, onDeactivate, onReactivate 
           <MenuItem
             icon={<FaPauseCircle />}
             sx={navbarStyles.menuItem}
-            color={colors.danger}
+            color={colors.textDanger}
             onClick={() => onDeactivate(retailer)}
           >
             Deactivate
@@ -58,7 +58,7 @@ const RetailerActions = ({ retailer, onView, onEdit, onDeactivate, onReactivate 
           <MenuItem
             icon={<FaCheckCircle />}
             sx={navbarStyles.menuItem}
-            color={colors.success}
+            color={colors.textSuccess}
             onClick={() => onReactivate(retailer)}
           >
             Reactivate

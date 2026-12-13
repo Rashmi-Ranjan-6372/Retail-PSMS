@@ -180,7 +180,7 @@ export const sidebarItem = {
 
   _hover: {
     bg: colors.glassHover,
-    color: colors.primary,
+    color: colors.textAccent,
     transform: "translateX(3px)",
   },
 };
@@ -219,12 +219,12 @@ export const sidebarIcon = {
 
 export const sidebarHover = {
   bg: colors.glassHover,
-  color: colors.primary,
+  color: colors.textAccent,
 };
 
 export const sidebarActive = {
   bg: gradients.sidebarActive,
-  color: colors.primaryDark,
+  color: colors.textAccentStrong,
 
   border: `1px solid ${colors.glassBorderStrong}`,
   borderRadius: "14px",
@@ -241,7 +241,7 @@ export const sidebarActive = {
 
   _hover: {
     bg: gradients.sidebarActive,
-    color: colors.primaryDark,
+    color: colors.textAccentStrong,
     transform: "translateX(2px)",
     boxShadow: "0 12px 28px rgba(219,39,119,.14), 0 6px 18px rgba(124,58,237,.11), inset 0 1px 0 rgba(255,255,255,.98)",
   },
@@ -253,7 +253,7 @@ export const sidebarInactive = {
 
   _hover: {
     bg: colors.glassHover,
-    color: colors.primary,
+    color: colors.textAccent,
   },
 };
 

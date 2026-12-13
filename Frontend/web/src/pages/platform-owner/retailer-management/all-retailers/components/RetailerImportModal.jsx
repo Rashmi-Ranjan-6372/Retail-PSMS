@@ -80,7 +80,6 @@ const RetailerImportModal = ({
 
   const handleImportClick = async () => {
     await onImport(validRows);
-    reset();
   };
 
   return (

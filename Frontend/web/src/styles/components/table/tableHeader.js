@@ -27,7 +27,7 @@ export const sortableTableHeaderButton = {
   fontSize: "inherit",
   fontWeight: "inherit",
   color: "inherit",
-  _hover: { color: colors.primary },
+  _hover: { color: colors.textAccent },
 };
 
 export const sortableTableHeaderIcon = {
@@ -35,7 +35,7 @@ export const sortableTableHeaderIcon = {
   boxSize: 3,
 };
 
-export const sortableTableHeaderIconActive = { color: colors.primary };
+export const sortableTableHeaderIconActive = { color: colors.textAccent };
 export const sortableTableHeaderIconInactive = { color: colors.textMuted };
 
 export default tableHeader;

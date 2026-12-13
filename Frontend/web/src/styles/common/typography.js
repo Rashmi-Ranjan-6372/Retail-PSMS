@@ -108,35 +108,35 @@ export const helperText = {
 export const errorText = {
   fontSize: "12px",
   fontWeight: "500",
-  color: colors.danger,
+  color: colors.textDanger,
 };
 
 export const successText = {
   fontSize: "12px",
   fontWeight: "500",
-  color: colors.success,
+  color: colors.textSuccess,
 };
 
 export const warningText = {
   fontSize: "12px",
   fontWeight: "500",
-  color: colors.warning,
+  color: colors.textWarning,
 };
 
 export const infoText = {
   fontSize: "12px",
   fontWeight: "500",
-  color: colors.info,
+  color: colors.textInfo,
 };
 
 export const link = {
-  color: colors.primary,
+  color: colors.textAccent,
   cursor: "pointer",
   fontWeight: "500",
   transition: ".25s ease",
 
   _hover: {
-    color: colors.primaryDark,
+    color: colors.textAccentStrong,
     textDecoration: "underline",
   },
 };
@@ -174,7 +174,7 @@ export const tableCell = {
 export const statValue = {
   fontSize: "28px",
   fontWeight: "700",
-  color: colors.primary,
+  color: colors.textAccent,
 };
 
 export const statLabel = {

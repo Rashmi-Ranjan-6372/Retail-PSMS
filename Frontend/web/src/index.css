@@ -48,10 +48,16 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --app-modal-overlay: rgba(10, 12, 10, 0.54);
-  --app-text-primary: #e7e2d8;
-  --app-text-secondary: #c9c3b7;
-  --app-text-light: #aaa496;
-  --app-text-muted: #938d81;
+  --app-text-primary: #fafaf9;
+  --app-text-secondary: #e3e2de;
+  --app-text-light: #d2d1cb;
+  --app-text-muted: #bdbdb6;
+  --app-text-accent: #5eead4;
+  --app-text-accent-strong: #99f6e4;
+  --app-text-success: #86efac;
+  --app-text-danger: #fda4af;
+  --app-text-warning: #fcd34d;
+  --app-text-info: #93c5fd;
   --app-background: #1a1b17;
   --app-background-secondary: #22231e;
   --app-background-light: #292a24;

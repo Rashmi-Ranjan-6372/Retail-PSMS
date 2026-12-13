@@ -1,19 +1,13 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Box, useToast } from "@chakra-ui/react";
+import { useToast } from "@chakra-ui/react";
 
-import { PageHeader, PageNavigation } from "../../../../components/common";
 import RetailerForm from "./components/RetailerForm";
 import { createRetailer } from "../shared/retailerAPI";
 
-const RetailerCreate = () => {
-  const navigate = useNavigate();
+const RetailerCreate = ({ modal, onClose, onCreated }) => {
   const toast = useToast();
 
-  const [submitting, setSubmitting] = useState(false);
-
   const handleCreate = async (formData) => {
-    setSubmitting(true);
+    if (!modal.submit()) return;
 
     try {
       const response = await createRetailer(formData);
@@ -28,8 +22,10 @@ const RetailerCreate = () => {
         isClosable: true,
       });
 
-      navigate("/retailers");
+      modal.success();
+      onCreated();
     } catch (error) {
+      modal.failure();
       const responseData = error?.response?.data;
       const emailErrors = responseData?.errors?.email ?? responseData?.email;
       const emailErrorText = Array.isArray(emailErrors)
@@ -77,22 +73,11 @@ const RetailerCreate = () => {
         duration: 6000,
         isClosable: true,
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 
   return (
-    <Box>
-      <PageNavigation />
-      <PageHeader
-        title="Create Retailer"
-        subtitle="Register a new pharmacy retailer and assign an initial subscription."
-        mb={4}
-      />
-
-      <RetailerForm onSubmit={handleCreate} submitting={submitting} />
-    </Box>
+    <RetailerForm onSubmit={handleCreate} submitting={modal.saving} onClose={onClose} />
   );
 };
 

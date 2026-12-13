@@ -14,7 +14,8 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
-from django.db.models import Q
+from django.db.models import Count, OuterRef, Q
+from django.db.models.functions import Coalesce
 from django.db.models.deletion import ProtectedError, RestrictedError
 from django.utils import timezone
 from django.db import transaction
@@ -640,19 +641,28 @@ class RetailerSubscriptionListView(ListAPIView):
         if not self.request.user.is_superuser:
             return Retailer.objects.none()
 
-        return Retailer.objects.select_related(
-            "subscription", "subscription__plan"
+        # =====================================================
+        # COUNT USERS AND BRANCHES WITHOUT EXTRA QUERIES PER ROW
+        # =====================================================
+        # Separate counts avoid multiplying users by branches in a join.
+        users = User.objects.filter(retailer_id=OuterRef("pk"), is_deleted=False)
+        branches = Branch.objects.filter(retailer_id=OuterRef("pk"), deleted_at__isnull=True)
+
+        def count_per_retailer(rows):
+            totals = rows.order_by().values("retailer_id").annotate(total=Count("pk"))
+            return Coalesce(totals.values("total"), 0)
+
+        return Retailer.objects.select_related("subscription__plan").annotate(
+            current_users=count_per_retailer(users),
+            current_branches=count_per_retailer(branches),
         ).order_by("-created_at")
 
     def list(self, request, *args, **kwargs):
 
         queryset = self.get_queryset()
 
-        serializer = self.get_serializer(queryset, many=True)
-
-        return Response(
-            {"success": True, "count": queryset.count(), "data": serializer.data}
-        )
+        data = self.get_serializer(queryset, many=True).data
+        return Response({"success": True, "count": len(data), "data": data})
 
 
 # =====================================================
@@ -717,26 +727,36 @@ class HardDeleteRetailerView(APIView):
 
                 if retailer.is_active:
                     return Response(
-                        {"error": "Deactivate this retailer before permanently deleting it."},
+                        {
+                            "error": "Deactivate this retailer before permanently deleting it."
+                        },
                         status=status.HTTP_409_CONFLICT,
                     )
 
                 confirmation_name = (
-                    request.data.get("confirmation_name") if isinstance(request.data, Mapping) else None
+                    request.data.get("confirmation_name")
+                    if isinstance(request.data, Mapping)
+                    else None
                 )
                 if (
                     not isinstance(confirmation_name, str)
                     or confirmation_name.strip() != retailer.name.strip()
                 ):
                     return Response(
-                        {"error": "Enter the retailer name exactly as shown to confirm deletion."},
+                        {
+                            "error": "Enter the retailer name exactly as shown to confirm deletion."
+                        },
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
                 retailer_name = retailer.name
                 if request.data.get("purge_linked_records") is True:
-                    if retailer.users.filter(Q(is_superuser=True) | Q(role="platform_owner")).exists():
-                        raise RetailerPurgeConflict("A Platform Owner account is linked to this retailer.")
+                    if retailer.users.filter(
+                        Q(is_superuser=True) | Q(role="platform_owner")
+                    ).exists():
+                        raise RetailerPurgeConflict(
+                            "A Platform Owner account is linked to this retailer."
+                        )
                     purge_retailer(retailer)
                 else:
                     retailer.delete()
@@ -750,12 +770,22 @@ class HardDeleteRetailerView(APIView):
             )
         except (ProtectedError, RestrictedError) as error:
             records = (
-                error.protected_objects if isinstance(error, ProtectedError) else error.restricted_objects
+                error.protected_objects
+                if isinstance(error, ProtectedError)
+                else error.restricted_objects
             )
-            record_types = sorted({str(record._meta.verbose_name_plural) for record in records})
-            details = f" Linked records include {', '.join(record_types)}." if record_types else ""
+            record_types = sorted(
+                {str(record._meta.verbose_name_plural) for record in records}
+            )
+            details = (
+                f" Linked records include {', '.join(record_types)}."
+                if record_types
+                else ""
+            )
             return Response(
-                {"error": f"This retailer has protected records and remains deactivated.{details}"},
+                {
+                    "error": f"This retailer has protected records and remains deactivated.{details}"
+                },
                 status=status.HTTP_409_CONFLICT,
             )
 
@@ -904,11 +934,8 @@ class RetailerFilterView(ListAPIView):
 
         queryset = self.get_queryset()
 
-        serializer = self.get_serializer(queryset, many=True)
-
-        return Response(
-            {"success": True, "count": queryset.count(), "data": serializer.data}
-        )
+        data = self.get_serializer(queryset, many=True).data
+        return Response({"success": True, "count": len(data), "data": data})
 
 
 # =====================================================
@@ -982,12 +1009,6 @@ class LoginView(APIView):
                 {"success": False, "message": "Account has been deleted"},
                 status=status.HTTP_403_FORBIDDEN,
             )
-
-        # Reset failed login attempts after successful authentication
-        user.failed_login_attempts = 0
-        user.account_locked_until = None
-
-        user.save(update_fields=["failed_login_attempts", "account_locked_until"])
 
         # =====================================================
         # EMAIL OTP FOR SUPERADMIN & ADMIN

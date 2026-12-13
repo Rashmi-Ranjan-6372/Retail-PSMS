@@ -41,7 +41,7 @@ const Login = () => {
     e.preventDefault();
     setError("");
 
-    if (!formData.username.trim() || !formData.password.trim()) {
+    if (!formData.username.trim() || !formData.password) {
       setError("Please enter username and password.");
       return;
     }
@@ -49,7 +49,10 @@ const Login = () => {
     try {
       setLoading(true);
 
-      const { data } = await loginUser(formData);
+      const { data } = await loginUser({
+        username: formData.username.trim(),
+        password: formData.password,
+      });
 
       if (data.otp_required) {
         navigate("/verify-otp", {
@@ -69,9 +72,14 @@ const Login = () => {
 
       setError(data.message || "Invalid username or password.");
     } catch (err) {
+      const data = err.response?.data;
+      const errors = data?.errors;
       setError(
-        err.response?.data?.message ||
-          err.response?.data?.detail ||
+        data?.message ||
+          data?.detail ||
+          errors?.non_field_errors?.[0] ||
+          errors?.username?.[0] ||
+          errors?.password?.[0] ||
           "Login failed. Please try again.",
       );
     } finally {

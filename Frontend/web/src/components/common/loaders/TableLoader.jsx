@@ -10,7 +10,7 @@ const TableLoader = ({ rows = 6 }) => {
     <Box sx={tableLoader}>
       <Box sx={tableSkeleton}>
         {[...Array(rows)].map((_, index) => (
-          <Skeleton key={index} height="45px" sx={skeleton} />
+          <Skeleton key={index} height="45px" {...skeleton} />
         ))}
       </Box>
     </Box>

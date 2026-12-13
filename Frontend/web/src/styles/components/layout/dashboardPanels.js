@@ -39,7 +39,7 @@ export const panels = {
   },
   shortcutLabel: { fontSize: "sm", fontWeight: 700, zIndex: 1, overflowWrap: "anywhere" },
   row: { justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, borderTopWidth: "1px", pt: spacing.sm },
-  value: { fontWeight: "semibold", color: colors.primaryDark },
+  value: { fontWeight: "semibold", color: colors.textAccentStrong },
   compactButton: { width: "auto", h: "38px", fontSize: "sm" },
   headerButton: { width: "auto", h: "40px" },
 };

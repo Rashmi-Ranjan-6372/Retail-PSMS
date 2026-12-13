@@ -50,7 +50,9 @@ const getErrorMessage = (error) => {
 // =====================================================
 
 const useRetailers = () => {
-    const requestSequence = useRef(0);
+    const activeRequest = useRef(null);
+    const searchTimer = useRef(null);
+    const previousSearch = useRef("");
     const [retailers, setRetailers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -69,7 +71,11 @@ const useRetailers = () => {
 
     const fetchRetailers = useCallback(
         async (customFilters = filters, showLoader = true) => {
-            const requestId = ++requestSequence.current;
+            window.clearTimeout(searchTimer.current);
+            activeRequest.current?.abort();
+            const controller = new AbortController();
+            activeRequest.current = controller;
+            const { signal } = controller;
             try {
                 setError("");
 
@@ -101,10 +107,10 @@ const useRetailers = () => {
                 const hasFilters = Object.keys(params).length > 0;
 
                 const response = hasFilters
-                    ? await filterRetailers(params)
-                    : await getRetailers();
+                    ? await filterRetailers(params, signal)
+                    : await getRetailers(signal);
 
-                if (requestId !== requestSequence.current) return;
+                if (signal.aborted) return;
 
                 const responseData = response?.data?.data;
 
@@ -114,11 +120,11 @@ const useRetailers = () => {
 
                 setRetailers(responseData.map(normalizeRetailer));
             } catch (err) {
-                if (requestId !== requestSequence.current) return;
+                if (signal.aborted) return;
                 setError(getErrorMessage(err));
                 setRetailers([]);
             } finally {
-                if (requestId === requestSequence.current) {
+                if (!signal.aborted) {
                     setLoading(false);
                     setRefreshing(false);
                 }
@@ -156,8 +162,15 @@ const useRetailers = () => {
     // ===================================================
 
     useEffect(() => {
-        const timer = window.setTimeout(() => fetchRetailers(filters), 350);
-        return () => window.clearTimeout(timer);
+        // Only pause for typing. Initial load, reset and status changes run immediately.
+        const search = filters.search.trim();
+        const delay = search && search !== previousSearch.current ? 200 : 0;
+        previousSearch.current = search;
+        searchTimer.current = window.setTimeout(() => fetchRetailers(filters), delay);
+        return () => {
+            window.clearTimeout(searchTimer.current);
+            activeRequest.current?.abort();
+        };
     }, [filters, fetchRetailers]);
 
     // ===================================================

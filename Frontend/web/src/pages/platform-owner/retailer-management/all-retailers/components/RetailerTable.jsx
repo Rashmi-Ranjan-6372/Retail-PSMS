@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Flex, useToast } from "@chakra-ui/react";
-import { DataTable, Pagination, Text } from "../../../../../components/common";
+import { DataTable, Pagination, TableLoader, Text } from "../../../../../components/common";
 import { colors } from "../../../../../styles/common/colors";
 import createRetailerColumns from "./retailerTableColumns";
 
@@ -10,9 +10,7 @@ const RetailerTable = ({
   retailers = [],
   loading = false,
   onView,
-  onEdit,
-  onDeactivate,
-  onReactivate,
+  onOpenModal,
 }) => {
   const toast = useToast();
   const [pagination, setPagination] = useState({ retailers, page: 1 });
@@ -87,12 +85,12 @@ const RetailerTable = ({
     onSort: handleSort,
     onCopyEmail: copyEmail,
     onView,
-    onEdit,
-    onDeactivate,
-    onReactivate,
+    onEdit: (row) => onOpenModal("edit", row),
+    onDeactivate: (row) => onOpenModal("deactivate", row),
+    onReactivate: (row) => onOpenModal("reactivate", row),
   });
 
-  if (loading) return <Text variant="muted">Loading retailers...</Text>;
+  if (loading) return <TableLoader rows={6} />;
 
   return (
     <>
@@ -127,4 +125,4 @@ const RetailerTable = ({
   );
 };
 
-export default RetailerTable;
+export default memo(RetailerTable);

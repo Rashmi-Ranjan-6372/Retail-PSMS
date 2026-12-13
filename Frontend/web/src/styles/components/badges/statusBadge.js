@@ -4,25 +4,25 @@ import { badge } from "./badges";
 export const successBadge = {
   ...badge,
   bg: colors.successBg,
-  color: colors.success,
+  color: colors.textSuccess,
 };
 
 export const dangerBadge = {
   ...badge,
   bg: colors.dangerBg,
-  color: colors.danger,
+  color: colors.textDanger,
 };
 
 export const warningBadge = {
   ...badge,
   bg: colors.warningBg,
-  color: colors.warning,
+  color: colors.textWarning,
 };
 
 export const infoBadge = {
   ...badge,
   bg: colors.infoBg,
-  color: colors.info,
+  color: colors.textInfo,
 };
 
 export const activeBadge = {
@@ -32,7 +32,7 @@ export const activeBadge = {
 export const inactiveBadge = {
   ...badge,
   bg: colors.warningBg,
-  color: colors.warningDark,
+  color: colors.textWarningDark,
   border: `1px solid ${colors.warning}35`,
   fontWeight: "700",
 };

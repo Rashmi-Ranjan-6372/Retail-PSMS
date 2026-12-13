@@ -7,7 +7,7 @@ const floatingLabelActive = {
   bg: colors.surface,
   fontSize: "12px",
   fontWeight: "700",
-  color: colors.primaryDark,
+  color: colors.textAccentStrong,
 };
 
 export default floatingLabelActive;

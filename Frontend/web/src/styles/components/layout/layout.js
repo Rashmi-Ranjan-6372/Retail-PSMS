@@ -1,12 +1,21 @@
 import { gradients } from "../../common/colors";
+import { breakpoints } from "../../common/spacing";
 
 export const layoutWrapper = {
   display: "flex",
   width: "100%",
-  maxW: "100vw",
+  // Keep the desktop grid usable while scaling both pixel and rem dimensions.
+  [`@media screen and (min-width: ${breakpoints.xl}) and (width < ${breakpoints["2xl"]})`]: {
+    "--layout-scale": "0.8",
+    "@media (min-width: 80em)": { "--layout-scale": "0.9" },
+    "@supports (zoom: calc(100vw / 1px))": {
+      "--layout-scale": "clamp(0.8, 100vw / 1536px, 1)",
+    },
+    zoom: "var(--layout-scale)",
+  },
   minW: 0,
-  h: "100vh",
-  "@supports (height: 100dvh)": { height: "100dvh" },
+  h: "calc(100vh / var(--layout-scale, 1))",
+  "@supports (height: 100dvh)": { height: "calc(100dvh / var(--layout-scale, 1))" },
   minH: 0,
   overflow: "hidden",
   bg: gradients.dashboardGlass,

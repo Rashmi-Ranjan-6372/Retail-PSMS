@@ -20,11 +20,11 @@ export const linkButton = {
   bg: "none",
   p: 0,
   h: "auto",
-  color: colors.primary,
+  color: colors.textAccent,
 
   _hover: {
     textDecoration: "underline",
-    color: colors.primaryDark,
+    color: colors.textAccentStrong,
   },
 };
 

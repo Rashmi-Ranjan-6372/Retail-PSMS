@@ -8,7 +8,7 @@ export const iconButton = {
   minW: "42px",
   p: 0,
   bg: gradients.glass,
-  color: colors.primary,
+  color: colors.textAccent,
   border: `1px solid ${colors.glassBorderStrong}`,
   boxShadow: shadows.glassSoft,
   backdropFilter: "blur(12px)",
@@ -29,7 +29,7 @@ export const tableActionButton = {
   minW: "34px",
   p: 0,
   bg: colors.glassLight,
-  color: colors.primary,
+  color: colors.textAccent,
   border: `1px solid ${colors.glassBorderStrong}`,
   boxShadow: shadows.glassSoft,
 

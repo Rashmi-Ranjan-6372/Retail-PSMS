@@ -19,5 +19,5 @@ export const option = {
 };
 
 export const action = {
-  fontSize: "xs", fontWeight: 600, color: colors.primary, p: 2,
+  fontSize: "xs", fontWeight: 600, color: colors.textAccent, p: 2,
 };

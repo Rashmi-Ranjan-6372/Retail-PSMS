@@ -29,7 +29,7 @@ const selectInput = {
 
   "& option:hover, & option:focus": {
     backgroundColor: colors.primaryBg,
-    color: colors.primaryDark,
+    color: colors.textAccentStrong,
   },
 
   _hover: {

@@ -1,5 +1,6 @@
-import { Box, Button, Alert, AlertIcon, Flex } from "@chakra-ui/react";
-import { useState } from "react";
+import { useCallback } from "react";
+import { Box, Button, Alert, AlertIcon, Flex, Spinner } from "@chakra-ui/react";
+import useRetailerModal from "./hooks/useRetailerModal";
 import { FaFileExport, FaFileImport, FaRedo } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { ConfirmModal, PageHeader, PageNavigation } from "../../../../components/common";
@@ -11,10 +12,17 @@ import RetailerStats from "./components/RetailerStats";
 import RetailerTable from "./components/RetailerTable";
 import useRetailerListActions from "./hooks/useRetailerListActions";
 import useRetailers from "./hooks/useRetailers";
+import RetailerCreate from "./RetailerCreate";
 
-const RetailerList = () => {
-  const [editingRetailer, setEditingRetailer] = useState(null);
+const RetailerList = ({ showCreate = false }) => {
+  const modal = useRetailerModal(showCreate);
+  const isStatusChange = ["deactivate", "reactivate"].includes(modal.action);
+  const reactivating = modal.action === "reactivate";
   const navigate = useNavigate();
+  const viewRetailer = useCallback(
+    (retailer) => navigate(`/retailers/${retailer.id}`),
+    [navigate],
+  );
   const {
     retailers,
     loading,
@@ -26,7 +34,11 @@ const RetailerList = () => {
     resetFilters,
     refreshRetailers,
   } = useRetailers();
-  const actions = useRetailerListActions({ retailers, refreshRetailers });
+  const actions = useRetailerListActions({ retailers, refreshRetailers, modal });
+
+  const closeCreate = () => {
+    if (showCreate) navigate("/retailers", { replace: true });
+  };
 
   return (
     <Box>
@@ -40,7 +52,7 @@ const RetailerList = () => {
             leftIcon={<FaFileImport />}
             variant="outline"
             colorScheme="teal"
-            onClick={() => actions.setIsImportOpen(true)}
+            onClick={() => modal.open("import")}
           >
             Import CSV
           </Button>
@@ -58,6 +70,7 @@ const RetailerList = () => {
             variant="outline"
             colorScheme="teal"
             onClick={refreshRetailers}
+            isDisabled={loading}
             isLoading={refreshing}
           >
             Refresh
@@ -72,68 +85,64 @@ const RetailerList = () => {
         </Alert>
       )}
 
-      <RetailerStats stats={stats} />
+      <RetailerStats stats={stats} loading={loading} />
       <RetailerFilters
         filters={filters}
         onFilterChange={setFilters}
         onReset={resetFilters}
-        onCreate={() => navigate("/retailers/create")}
+        onCreate={() => modal.open("create")}
       />
 
-      <Flex justify="space-between" align="center" mb={3} wrap="wrap" gap={2}>
-        <Box fontSize="sm" color={colors.textSecondary}>
-          {retailers.length} retailer(s) found
-        </Box>
+      <Flex role="status" align="center" gap={2} mb={3} fontSize="sm" color={colors.textSecondary}>
+        {(loading || refreshing) && <Spinner size="sm" color={colors.textAccent} aria-hidden="true" />}
+        {loading ? "Loading retailers…" : refreshing ? "Refreshing retailers…" : `${retailers.length} retailer(s) found`}
       </Flex>
 
       <RetailerTable
         retailers={retailers}
         loading={loading}
-        onView={(retailer) => navigate(`/retailers/${retailer.id}`)}
-        onEdit={setEditingRetailer}
-        onDeactivate={actions.handleDeactivate}
-        onReactivate={actions.handleReactivate}
+        onView={viewRetailer}
+        onOpenModal={modal.open}
       />
 
-      <RetailerImportModal
-        isOpen={actions.isImportOpen}
-        onClose={() => actions.setIsImportOpen(false)}
-        onImport={actions.handleImport}
-        importing={actions.importing}
-      />
-
-      {editingRetailer && (
-        <RetailerEditModal
-          key={editingRetailer.id}
-          retailer={editingRetailer}
-          onClose={() => setEditingRetailer(null)}
-          onSaved={refreshRetailers}
+      {/* Keep the current filters and table mounted while creating a retailer. */}
+      {modal.action === "create" && (
+        <RetailerCreate
+          modal={modal}
+          onClose={() => {
+            if (modal.cancel()) closeCreate();
+          }}
+          onCreated={() => {
+            closeCreate();
+            refreshRetailers();
+          }}
         />
       )}
 
+      {modal.action === "import" && (
+        <RetailerImportModal
+          isOpen
+          onClose={modal.cancel}
+          onImport={actions.handleImport}
+          importing={modal.saving}
+        />
+      )}
+
+      {modal.action === "edit" && (
+        <RetailerEditModal modal={modal} onSaved={refreshRetailers} />
+      )}
+
       <ConfirmModal
-        isOpen={Boolean(actions.pendingStatusChange)}
-        onClose={() => {
-          if (!actions.statusChangeLoading) actions.setPendingStatusChange(null);
-        }}
+        isOpen={isStatusChange}
+        onClose={modal.cancel}
         onConfirm={actions.handleConfirmStatusChange}
-        isLoading={actions.statusChangeLoading}
-        isDestructive={actions.pendingStatusChange?.action === "deactivate"}
-        title={
-          actions.pendingStatusChange?.action === "reactivate"
-            ? "Reactivate Retailer?"
-            : "Deactivate Retailer?"
-        }
-        message={
-          actions.pendingStatusChange
-            ? `Are you sure you want to ${actions.pendingStatusChange.action} ${actions.pendingStatusChange.retailer.name}?`
-            : ""
-        }
-        confirmText={
-          actions.pendingStatusChange?.action === "reactivate"
-            ? "Reactivate"
-            : "Deactivate"
-        }
+        isLoading={isStatusChange && modal.saving}
+        isDestructive={!reactivating}
+        title={reactivating ? "Reactivate Retailer?" : "Deactivate Retailer?"}
+        message={isStatusChange
+          ? `Are you sure you want to ${modal.action} ${modal.retailer.name}?`
+          : ""}
+        confirmText={reactivating ? "Reactivate" : "Deactivate"}
       />
     </Box>
   );

@@ -11,7 +11,7 @@ const inputAction = {
   transition: ".25s",
 
   _hover: {
-    color: colors.primary,
+    color: colors.textAccent,
   },
 };
 

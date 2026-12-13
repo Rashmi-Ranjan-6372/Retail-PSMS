@@ -44,6 +44,15 @@ export const colors = {
   textMuted: "var(--app-text-muted, #94A3B8)",
   textWhite: "#FFFFFF",
 
+  // Foregrounds follow the theme independently of solid fills and gradients.
+  textAccent: "var(--app-text-accent, #0F766E)",
+  textAccentStrong: "var(--app-text-accent-strong, #115E59)",
+  textSuccess: "var(--app-text-success, #16A34A)",
+  textDanger: "var(--app-text-danger, #DC2626)",
+  textWarning: "var(--app-text-warning, #D97706)",
+  textWarningDark: "var(--app-text-warning, #B45309)",
+  textInfo: "var(--app-text-info, #2563EB)",
+
   // Background
   background: "var(--app-background, #F4FBF9)",
   backgroundSecondary: "var(--app-background-secondary, #E8F7F4)",

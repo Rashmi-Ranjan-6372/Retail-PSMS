@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useToast } from "@chakra-ui/react";
 import {
   createRetailer,
@@ -42,12 +41,8 @@ const getImportErrorMessage = (error) => {
   );
 };
 
-const useRetailerListActions = ({ retailers, refreshRetailers }) => {
+const useRetailerListActions = ({ retailers, refreshRetailers, modal }) => {
   const toast = useToast();
-  const [isImportOpen, setIsImportOpen] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [pendingStatusChange, setPendingStatusChange] = useState(null);
-  const [statusChangeLoading, setStatusChangeLoading] = useState(false);
 
   const handleExport = () => {
     const csvRows = [
@@ -76,7 +71,7 @@ const useRetailerListActions = ({ retailers, refreshRetailers }) => {
   };
 
   const handleImport = async (rows) => {
-    setImporting(true);
+    if (modal.action !== "import" || !modal.submit()) return;
     const failures = [];
     let importedCount = 0;
 
@@ -91,8 +86,11 @@ const useRetailerListActions = ({ retailers, refreshRetailers }) => {
       }
 
       await refreshRetailers();
-      setIsImportOpen(false);
+      // Keep the file available for retry only when no row was created.
+      // Replaying a partial import could duplicate successful rows.
       const hasFailures = failures.length > 0;
+      if (hasFailures && !importedCount) modal.failure();
+      else modal.success();
       toast({
         position: "top-right",
         title: hasFailures
@@ -111,21 +109,16 @@ const useRetailerListActions = ({ retailers, refreshRetailers }) => {
         duration: 6000,
         isClosable: true,
       });
-    } finally {
-      setImporting(false);
+    } catch {
+      modal.failure();
+      toast({ title: "Unable to complete import", status: "error" });
     }
   };
 
-  const handleDeactivate = (retailer) =>
-    setPendingStatusChange({ retailer, action: "deactivate" });
-  const handleReactivate = (retailer) =>
-    setPendingStatusChange({ retailer, action: "reactivate" });
-
   const handleConfirmStatusChange = async () => {
-    if (!pendingStatusChange) return;
-    const { retailer, action } = pendingStatusChange;
+    const { retailer, action } = modal;
+    if (!["reactivate", "deactivate"].includes(action) || !modal.submit()) return;
     const isReactivation = action === "reactivate";
-    setStatusChangeLoading(true);
     try {
       if (isReactivation) await reactivateRetailer(retailer.id);
       else await deactivateRetailer(retailer.id);
@@ -139,8 +132,9 @@ const useRetailerListActions = ({ retailers, refreshRetailers }) => {
         isClosable: true,
       });
       await refreshRetailers();
-      setPendingStatusChange(null);
+      modal.success();
     } catch (error) {
+      modal.failure();
       toast({
         position: "top-right",
         title: isReactivation ? "Reactivation failed" : "Deactivation failed",
@@ -152,24 +146,10 @@ const useRetailerListActions = ({ retailers, refreshRetailers }) => {
         duration: 4000,
         isClosable: true,
       });
-    } finally {
-      setStatusChangeLoading(false);
     }
   };
 
-  return {
-    isImportOpen,
-    setIsImportOpen,
-    importing,
-    handleExport,
-    handleImport,
-    pendingStatusChange,
-    setPendingStatusChange,
-    statusChangeLoading,
-    handleDeactivate,
-    handleReactivate,
-    handleConfirmStatusChange,
-  };
+  return { handleExport, handleImport, handleConfirmStatusChange };
 };
 
 export default useRetailerListActions;

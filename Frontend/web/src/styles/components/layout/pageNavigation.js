@@ -14,7 +14,7 @@ export const pageNavigationButton = {
   fontSize: "sm",
   color: colors.textSecondary,
   _hover: {
-    color: colors.primary,
+    color: colors.textAccent,
     bg: colors.mintTint,
   },
 };

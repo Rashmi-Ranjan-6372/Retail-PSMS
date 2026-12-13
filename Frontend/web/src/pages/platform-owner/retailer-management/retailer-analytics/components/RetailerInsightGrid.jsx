@@ -22,7 +22,7 @@ const RetailerInsightGrid = ({
     templateColumns={{
       base: "1fr",
       md: "repeat(2, minmax(0, 1fr))",
-      "2xl": "repeat(3, minmax(0, 1fr))",
+      xl: "repeat(3, minmax(0, 1fr))",
     }}
     gap={4}
   >

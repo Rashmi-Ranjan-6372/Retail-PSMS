@@ -112,8 +112,7 @@ const RetailerAnalytics = () => {
             templateColumns={{
               base: "1fr",
               sm: "repeat(2, 1fr)",
-              xl: "repeat(2, 1fr)",
-              "2xl": "repeat(4, 1fr)",
+              xl: "repeat(4, minmax(0, 1fr))",
             }}
             gap={4}
           >

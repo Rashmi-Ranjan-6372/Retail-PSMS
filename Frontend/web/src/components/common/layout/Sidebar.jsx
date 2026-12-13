@@ -166,7 +166,7 @@ const MenuItem = ({
               as={item.icon}
               sx={{
                 ...sidebar.sidebarIcon,
-                color: isActive ? colors.primaryDark : colors.primary,
+                color: isActive ? colors.textAccentStrong : colors.textAccent,
               }}
             />
           )}
@@ -174,7 +174,7 @@ const MenuItem = ({
           <Text
             sx={{
               ...sidebar.sidebarItemText,
-              color: isActive ? colors.primaryDark : colors.textPrimary,
+              color: isActive ? colors.textAccentStrong : colors.textPrimary,
             }}
           >
             {item.label}
@@ -186,7 +186,7 @@ const MenuItem = ({
             as={isOpen ? FaChevronUp : FaChevronDown}
             sx={{
               ...sidebar.sidebarChevron,
-              color: isActive ? colors.primaryDark : colors.textSecondary,
+              color: isActive ? colors.textAccentStrong : colors.textSecondary,
             }}
           />
         )}

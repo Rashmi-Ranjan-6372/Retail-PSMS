@@ -89,13 +89,40 @@ const createRetailerColumns = ({
     mobile: (row) => (
       <VStack align="stretch" spacing={1} minW="0">
         <HStack spacing={2} minW="0" align="center">
-          <Icon as={FaPhoneAlt} boxSize="12px" color={colors.primary} aria-hidden="true" flexShrink={0} />
+          <Icon as={FaPhoneAlt} boxSize="12px" color={colors.primary} _dark={{ color: "teal.200" }} aria-hidden="true" flexShrink={0} />
           <Text fontSize="md" fontWeight="700" color={colors.textPrimary}>{row.mobile || "—"}</Text>
         </HStack>
-        {row.email ? (
+        {row.email?.trim() ? (
           <HStack spacing={2} minW="0" align="center">
-            <Icon as={FaEnvelope} boxSize="12px" color={colors.primary} aria-hidden="true" flexShrink={0} />
-            <Text variant="small" fontWeight="600" color={colors.primaryDark} wordBreak="break-word">{row.email}</Text>
+            <Tooltip label="Compose email" hasArrow>
+              <HStack
+                as="a"
+                href={`mailto:${encodeURIComponent(row.email.trim()).replace("%40", "@")}`}
+                aria-label={`Email ${row.email.trim()}`}
+                spacing={2}
+                minW="0"
+                minH="24px"
+                color={colors.primaryDark}
+                borderRadius="sm"
+                _hover={{ textDecoration: "underline" }}
+                _focusVisible={{ outline: "2px solid currentColor", outlineOffset: "2px" }}
+                _dark={{
+                  color: "teal.200",
+                  _hover: { color: "teal.100" },
+                  _focusVisible: { color: "teal.100" },
+                }}
+              >
+                <Icon as={FaEnvelope} boxSize="14px" color={colors.primary} _dark={{ color: "inherit" }} aria-hidden="true" flexShrink={0} />
+                <Text
+                  variant="small"
+                  fontWeight="600"
+                  wordBreak="break-word"
+                  sx={{ color: "inherit", _dark: { fontSize: "sm" } }}
+                >
+                  {row.email.trim()}
+                </Text>
+              </HStack>
+            </Tooltip>
             <Tooltip label="Copy email" hasArrow>
               <IconButton
                 icon={<CopyIcon />}
@@ -104,6 +131,12 @@ const createRetailerColumns = ({
                 size="xs"
                 color={colors.primary}
                 flexShrink={0}
+                _dark={{
+                  color: "teal.100",
+                  bg: "whiteAlpha.100",
+                  _hover: { bg: "whiteAlpha.300" },
+                  _focusVisible: { outline: "2px solid currentColor" },
+                }}
                 onClick={() => onCopyEmail(row.email)}
               />
             </Tooltip>
@@ -112,7 +145,7 @@ const createRetailerColumns = ({
       </VStack>
     ),
     plan_name: (row) => (
-      <Text fontWeight="600" color={colors.primaryDark}>{row.plan_name || "No Plan"}</Text>
+      <Text fontWeight="600" color={colors.primaryDark} sx={{ _dark: { color: "teal.200" } }}>{row.plan_name || "No Plan"}</Text>
     ),
     subscription_status: (row) => (
       <StatusBadge status={getSubscriptionBadge(row.subscription_status)}>

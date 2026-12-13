@@ -37,15 +37,23 @@ import { notificationButton } from "../../../styles/components/buttons";
 import NotificationBell from "./NotificationBell";
 import { colors } from "../../../styles/common/colors";
 
-const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
-  const { user, logout } = useAuth();
-  const { colorMode, toggleColorMode } = useColorMode();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [signingOut, setSigningOut] = useState(false);
+const dateFormatter = new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
 
-  const [selectedBranch, setSelectedBranch] = useState("main");
-  const [currentDateTime, setCurrentDateTime] = useState(new Date());
+const timeFormatter = new Intl.DateTimeFormat("en-IN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: true,
+});
+
+// Keep the one-second timer local so search and menus do not re-render on each tick.
+function NavbarClock() {
+  const [currentDateTime, setCurrentDateTime] = useState(() => new Date());
 
   // Live Date and Time
   useEffect(() => {
@@ -56,20 +64,52 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
     return () => clearInterval(timer);
   }, []);
 
-  const formattedDate = new Intl.DateTimeFormat("en-IN", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(currentDateTime);
+  return (
+    <HStack
+      spacing={3}
+      sx={navbar.dateTimePill}
+      display={{ base: "none", "2xl": "flex" }}
+    >
+      <HStack spacing={2}>
+        <FaCalendarAlt color={colors.textAccent} />
 
-  const formattedTime = new Intl.DateTimeFormat("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  }).format(currentDateTime);
+        <Text
+          fontSize="sm"
+          fontWeight="600"
+          color={colors.textSecondary}
+          whiteSpace="nowrap"
+        >
+          {dateFormatter.format(currentDateTime)}
+        </Text>
+      </HStack>
 
+      <Divider orientation="vertical" height="22px" />
+
+      <HStack spacing={2}>
+        <FaClock color={colors.textAccent} />
+
+        <Text
+          fontSize="sm"
+          fontWeight="700"
+          color={colors.textAccent}
+          whiteSpace="nowrap"
+          style={{ fontVariantNumeric: "tabular-nums" }}
+        >
+          {timeFormatter.format(currentDateTime)}
+        </Text>
+      </HStack>
+    </HStack>
+  );
+}
+
+const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
+  const { user, logout } = useAuth();
+  const { colorMode, toggleColorMode } = useColorMode();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const [selectedBranch, setSelectedBranch] = useState("main");
   const userRole = user?.role?.toLowerCase() || "";
 
   const isPlatformOwner =
@@ -128,41 +168,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
         <GlobalSearch key={location.key + ":" + userRole + ":" + searchAccount} role={userRole} account={searchAccount} />
       </Box>
 
-      {/* Date and Time */}
-      <HStack
-        spacing={3}
-        sx={navbar.dateTimePill}
-        display={{ base: "none", "2xl": "flex" }}
-      >
-        <HStack spacing={2}>
-          <FaCalendarAlt color={colors.primary} />
-
-          <Text
-            fontSize="sm"
-            fontWeight="600"
-            color={colors.textSecondary}
-            whiteSpace="nowrap"
-          >
-            {formattedDate}
-          </Text>
-        </HStack>
-
-        <Divider orientation="vertical" height="22px" />
-
-        <HStack spacing={2}>
-          <FaClock color={colors.primary} />
-
-          <Text
-            fontSize="sm"
-            fontWeight="700"
-            color={colors.primary}
-            whiteSpace="nowrap"
-            style={{ fontVariantNumeric: "tabular-nums" }}
-          >
-            {formattedTime}
-          </Text>
-        </HStack>
-      </HStack>
+      <NavbarClock />
 
       {/* Right Section */}
       <HStack spacing={{ base: 2, md: 3, xl: 4 }} flexShrink={0}>

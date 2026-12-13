@@ -28,7 +28,7 @@ export default function NotificationList({ notifications, limit }) {
             )}
           </Flex>
           <Text fontSize="sm" overflowWrap="anywhere">{item.message}</Text>
-          <Text fontSize="xs" mt={1} color="gray.500">
+          <Text fontSize="xs" mt={1} color="gray.500" _dark={{ color: "var(--app-text-muted)" }}>
             {new Date(item.created_at).toLocaleString()}
           </Text>
         </Box>

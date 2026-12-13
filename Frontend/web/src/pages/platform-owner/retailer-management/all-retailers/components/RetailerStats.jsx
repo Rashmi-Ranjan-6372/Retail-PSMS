@@ -1,4 +1,4 @@
-import { Grid, Flex, Box, Text } from "@chakra-ui/react";
+import { Grid, Flex, Box, Skeleton, Text } from "@chakra-ui/react";
 import {
   FaStore,
   FaCheckCircle,
@@ -49,7 +49,7 @@ const statItems = [
   },
 ];
 
-const RetailerStats = ({ stats = {} }) => {
+const RetailerStats = ({ stats = {}, loading = false }) => {
   return (
     <Grid
       templateColumns={{
@@ -76,9 +76,13 @@ const RetailerStats = ({ stats = {} }) => {
               <Box minW="0">
                 <Text sx={statTitle}>{item.label}</Text>
 
-                <Text sx={{ ...statValue, color: item.color }}>
-                  {stats[item.key] ?? 0}
-                </Text>
+                {loading ? (
+                  <Skeleton width="3rem" height="1.5rem" borderRadius="md" />
+                ) : (
+                  <Text sx={{ ...statValue, color: item.color }}>
+                    {stats[item.key] ?? 0}
+                  </Text>
+                )}
               </Box>
 
               <Flex

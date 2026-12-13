@@ -1,4 +1,5 @@
 from datetime import timedelta
+from enum import IntEnum
 from django.utils import timezone
 from django.db import transaction
 from rest_framework import serializers
@@ -288,8 +289,8 @@ class RetailerSubscriptionListSerializer(serializers.ModelSerializer):
     subscription_status = serializers.CharField(source="subscription.status", read_only=True)
     start_date = serializers.DateField(source="subscription.start_date", read_only=True)
     expiry_date = serializers.DateField(source="subscription.expiry_date", read_only=True)
-    current_users = serializers.SerializerMethodField()
-    current_branches = serializers.SerializerMethodField()
+    current_users = serializers.IntegerField(read_only=True)
+    current_branches = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Retailer
@@ -315,17 +316,6 @@ class RetailerSubscriptionListSerializer(serializers.ModelSerializer):
             "current_branches",
         ]
 
-    def get_current_users(self, obj):
-        return User.objects.filter(
-            retailer=obj,
-            is_deleted=False
-        ).count()
-
-    def get_current_branches(self, obj):
-        return Branch.objects.filter(
-            retailer=obj,
-            deleted_at__isnull=True
-        ).count()
 
 # =================================================================
 #             RETAILER SERIALIZER FOR SEARCH * FILTER
@@ -593,95 +583,144 @@ class CreateStaffSerializer(
         return user
 
 
-# ================= LOGIN ================= #
+# =====================================================
+# LOGIN
+# =====================================================
 
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField()
-    password = serializers.CharField()
+    # =====================================================
+    # PRESERVE PASSWORD WHITESPACE
+    # =====================================================
+    password = serializers.CharField(trim_whitespace=False, write_only=True)
+
+    LOCK_MINUTES = 30
+
+    # =====================================================
+    # LOGIN STATES MATCH THE NUMBER OF FAILED PASSWORDS
+    # =====================================================
+    class State(IntEnum):
+        READY = 0
+        FIRST_FAILURE = 1
+        TWO_ATTEMPTS_LEFT = 2
+        ONE_ATTEMPT_LEFT = 3
+        LOCKED = 4
+
+    # =====================================================
+    # EACH WRONG PASSWORD MOVES ONE STEP TOWARD LOCKOUT
+    # =====================================================
+    # A locked account can only leave LOCKED when its timer expires.
+    ON_FAILURE = {
+        State.READY: State.FIRST_FAILURE,
+        State.FIRST_FAILURE: State.TWO_ATTEMPTS_LEFT,
+        State.TWO_ATTEMPTS_LEFT: State.ONE_ATTEMPT_LEFT,
+        State.ONE_ATTEMPT_LEFT: State.LOCKED,
+    }
+
+    @classmethod
+    def current_state(cls, account, now):
+        # =====================================================
+        # IGNORE OLD PASSWORD LOCKS FOR PLATFORM OWNERS
+        # =====================================================
+        if account.is_platform_owner:
+            return cls.State.READY
+
+        # =====================================================
+        # START FRESH WHEN THE LOCK HAS EXPIRED
+        # =====================================================
+        if account.account_locked_until:
+            if account.account_locked_until > now:
+                return cls.State.LOCKED
+            return cls.State.READY
+
+        # A missing timer cannot keep an account locked forever.
+        return cls.State(min(account.failed_login_attempts, cls.State.ONE_ATTEMPT_LEFT))
+
+    @staticmethod
+    def lock_message(account):
+        until = timezone.localtime(account.account_locked_until)
+        return f"Account is locked until {until:%d-%m-%Y %H:%M %Z}"
+
+    def apply_result(self, account, *, password_correct):
+        # =====================================================
+        # A CORRECT PASSWORD RESETS THE COUNT UNLESS LOCKED
+        # =====================================================
+        while True:
+            now = timezone.now()
+            state = self.current_state(account, now)
+            if state == self.State.LOCKED:
+                raise serializers.ValidationError(self.lock_message(account))
+
+            # =====================================================
+            # PLATFORM OWNERS STAY UNLOCKED EVEN AFTER A WRONG PASSWORD
+            # =====================================================
+            # READY only controls lockout. A wrong password still fails validation.
+            if account.is_platform_owner or password_correct:
+                next_state = self.State.READY
+            else:
+                next_state = self.ON_FAILURE[state]
+            until = None
+            if next_state == self.State.LOCKED:
+                until = now + timedelta(minutes=self.LOCK_MINUTES)
+
+            # =====================================================
+            # SAVE ONLY IF ANOTHER REQUEST HAS NOT CHANGED THE COUNT
+            # =====================================================
+            # SQLite does not lock individual rows. If another request
+            # won the race, read its result before choosing the next state.
+            updated = User.objects.filter(
+                pk=account.pk,
+                role=account.role,
+                is_active=account.is_active,
+                failed_login_attempts=account.failed_login_attempts,
+                account_locked_until=account.account_locked_until,
+            ).update(
+                failed_login_attempts=next_state.value,
+                account_locked_until=until,
+            )
+            if updated:
+                account.failed_login_attempts = next_state.value
+                account.account_locked_until = until
+                return next_state
+            account.refresh_from_db()
 
     def validate(self, data):
-        username = data.get("username")
-        password = data.get("password")
-
+        # =====================================================
+        # CHECK THE LOCK BEFORE VERIFYING THE PASSWORD
+        # =====================================================
         try:
-            user = User.objects.get(
-                username=username
-            )
-
+            account = User.objects.get(username=data["username"])
         except User.DoesNotExist:
+            raise serializers.ValidationError("Invalid credentials")
 
+        if self.current_state(account, timezone.now()) == self.State.LOCKED:
+            raise serializers.ValidationError(self.lock_message(account))
+
+        user = authenticate(username=data["username"], password=data["password"])
+        if user is not None:
+            if not user.is_active:
+                raise serializers.ValidationError("Account is inactive")
+            if getattr(user, "is_deleted", False):
+                raise serializers.ValidationError("Account has been deleted")
+
+            self.apply_result(user, password_correct=True)
+            return user
+
+        # =====================================================
+        # SHOW A WARNING OR THE UNLOCK TIME AFTER A FAILURE
+        # =====================================================
+        state = self.apply_result(account, password_correct=False)
+        if state == self.State.LOCKED:
+            raise serializers.ValidationError(self.lock_message(account))
+        if state in (self.State.TWO_ATTEMPTS_LEFT, self.State.ONE_ATTEMPT_LEFT):
+            remaining = self.State.LOCKED - state
+            attempts = "attempt" if remaining == 1 else "attempts"
             raise serializers.ValidationError(
-                "Invalid credentials"
+                f"Invalid credentials. {remaining} {attempts} left before "
+                f"your account is locked for {self.LOCK_MINUTES} minutes."
             )
+        raise serializers.ValidationError("Invalid credentials")
 
-        # Check account lock
-        if user.account_locked_until:
-
-            if user.account_locked_until > timezone.now():
-
-                raise serializers.ValidationError(
-                    f"Account is locked until "
-                    f"{user.account_locked_until.strftime('%d-%m-%Y %H:%M')}"
-                )
-
-        # Authenticate user
-        user = authenticate(
-            username=username,
-            password=password
-        )
-
-        if not user:
-
-            db_user = User.objects.filter(
-                username=username
-            ).first()
-
-            if db_user:
-
-                db_user.failed_login_attempts += 1
-
-                if db_user.failed_login_attempts >= 4:
-
-                    db_user.account_locked_until = (
-                        timezone.now() +
-                        timedelta(minutes=30)
-                    )
-
-                db_user.save(
-                    update_fields=[
-                        "failed_login_attempts",
-                        "account_locked_until"
-                    ]
-                )
-
-            raise serializers.ValidationError(
-                "Invalid credentials"
-            )
-
-        if not user.is_active:
-
-            raise serializers.ValidationError(
-                "Account is inactive"
-            )
-
-        if getattr(user, "is_deleted", False):
-
-            raise serializers.ValidationError(
-                "Account has been deleted"
-            )
-
-        # Reset failed attempts after successful login
-        user.failed_login_attempts = 0
-        user.account_locked_until = None
-
-        user.save(
-            update_fields=[
-                "failed_login_attempts",
-                "account_locked_until"
-            ]
-        )
-
-        return user 
 
 # ================= VERIFY OTP ================= #
 

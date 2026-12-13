@@ -12,8 +12,8 @@ export const getRetailerUsers = (retailerId) =>
 // GET ALL RETAILERS
 // =====================================================
 
-export const getRetailers = () => {
-    return api.get(ENDPOINTS.RETAILERS_LIST);
+export const getRetailers = (signal) => {
+    return api.get(ENDPOINTS.RETAILERS_LIST, { signal });
 };
 
 export const getRetailerRegistration = () => api.get(ENDPOINTS.RETAILERS_FILTER);
@@ -22,9 +22,10 @@ export const getRetailerRegistration = () => api.get(ENDPOINTS.RETAILERS_FILTER)
 // FILTER RETAILERS
 // =====================================================
 
-export const filterRetailers = (params = {}) => {
+export const filterRetailers = (params = {}, signal) => {
     return api.get(ENDPOINTS.RETAILERS_FILTER, {
         params,
+        signal,
     });
 };
 

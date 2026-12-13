@@ -6,7 +6,7 @@ export const secondaryButton = {
   width: "100%",
   h: "50px",
   bg: gradients.glass,
-  color: colors.primary,
+  color: colors.textAccent,
   border: `1px solid ${colors.glassBorderStrong}`,
   boxShadow: shadows.glassSoft,
 
@@ -21,7 +21,7 @@ export const outlineButton = {
   width: "100%",
   h: "50px",
   bg: colors.glassLight,
-  color: colors.primary,
+  color: colors.textAccent,
   border: `1px solid ${colors.primary}`,
 
   _hover: {
@@ -33,7 +33,7 @@ export const outlineButton = {
 export const ghostButton = {
   ...buttonBase,
   bg: colors.transparent,
-  color: colors.primary,
+  color: colors.textAccent,
 
   _hover: {
     bg: colors.glassHover,

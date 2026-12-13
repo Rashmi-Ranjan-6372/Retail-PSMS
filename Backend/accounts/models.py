@@ -149,6 +149,8 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
     def is_account_locked(self):
+        if self.is_platform_owner:
+            return False
         return (
             self.account_locked_until
             and self.account_locked_until > timezone.now()

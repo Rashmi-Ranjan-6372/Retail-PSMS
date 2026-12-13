@@ -6,13 +6,13 @@ export const breadcrumb = {
 };
 
 export const breadcrumbHome = {
-  color: colors.primary,
+  color: colors.textAccent,
   fontWeight: 600,
 };
 
 export const breadcrumbLink = {
   color: colors.textSecondary,
-  _hover: { color: colors.primary, textDecoration: "underline" },
+  _hover: { color: colors.textAccent, textDecoration: "underline" },
 };
 
 export const breadcrumbCurrent = {

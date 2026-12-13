@@ -25,6 +25,20 @@ const createStatCardStyle = ({
   animationDelay,
   _dark: {
     bg: `linear-gradient(145deg, ${accentColor}24 0%, rgba(37,38,32,.92) 88%)`,
+    "--stat-highlight": `color-mix(in srgb, ${accentColor} 35%, white)`,
+    // Keep the highlight near the icon so the label stays on a dark surface.
+    _after: {
+      top: 0,
+      right: 0,
+      w: "min(65%, 180px)",
+      h: "100%",
+      borderRadius: 0,
+      filter: "none",
+      bg: `radial-gradient(ellipse at top right,
+        color-mix(in srgb, ${accentColor} 18%, white) 0%,
+        color-mix(in srgb, ${accentColor} 32%, rgba(255,255,255,.52)) 34%,
+        transparent 92%)`,
+    },
     borderColor: `${accentColor}35`,
     boxShadow: "0 16px 38px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.08)",
   },
@@ -70,6 +84,7 @@ export const statContent = {
 export const statTitle = {
   fontSize: "xs",
   color: colors.textLight,
+  _dark: { color: colors.textPrimary },
   fontWeight: "700",
   letterSpacing: "0.04em",
   mb: spacing.sm,
@@ -81,6 +96,7 @@ export const statValue = {
   lineHeight: 1,
   fontWeight: "800",
   fontVariantNumeric: "tabular-nums",
+  _dark: { color: "var(--stat-highlight, white)" },
 };
 
 export const statIcon = {
@@ -102,7 +118,8 @@ export const getStatIconStyle = (accentColor, accentBackground) => ({
   borderColor: `${accentColor}24`,
   boxShadow: `0 8px 18px ${accentColor}18, inset 0 1px 0 rgba(255,255,255,.9)`,
   _dark: {
-    background: `linear-gradient(145deg, ${accentColor}28, rgba(37,38,32,.92))`,
+    color: "var(--stat-highlight, white)",
+    background: "rgba(24, 27, 30, .88)",
     borderColor: `${accentColor}35`,
     boxShadow: `0 8px 18px ${accentColor}18, inset 0 1px 0 rgba(255,255,255,.10)`,
   },

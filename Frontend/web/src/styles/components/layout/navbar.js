@@ -79,7 +79,7 @@ export const platformPill = {
   py: 2,
   borderRadius: "12px",
   bg: "rgba(204,251,241,.62)",
-  color: colors.primaryDark,
+  color: colors.textAccentStrong,
   border: `1px solid ${colors.glassBorderStrong}`,
   boxShadow: "0 6px 18px rgba(20,184,166,.08), inset 0 1px 0 rgba(255,255,255,.95)",
   whiteSpace: "nowrap",
@@ -112,7 +112,7 @@ export const userButton = {
 
   _hover: {
     bg: colors.glassHover,
-    color: colors.primary,
+    color: colors.textAccent,
     boxShadow: shadows.card,
   },
 };
@@ -171,24 +171,24 @@ export const menuItem = {
 
   _hover: {
     bg: colors.glassHover,
-    color: colors.primary,
+    color: colors.textAccent,
   },
 
   _focus: {
     bg: colors.glassHover,
-    color: colors.primary,
+    color: colors.textAccent,
   },
 
   _active: {
     bg: colors.glassActive,
-    color: colors.primaryDark,
+    color: colors.textAccentStrong,
   },
 };
 
 export const logoutItem = {
   ...menuItem,
 
-  color: colors.danger,
+  color: colors.textDanger,
 
   _hover: {
     bg: colors.dangerBg,

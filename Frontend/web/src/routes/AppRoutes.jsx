@@ -42,10 +42,6 @@ const RetailerList = lazy(
   () =>
     import("../pages/platform-owner/retailer-management/all-retailers/RetailerList"),
 );
-const RetailerCreate = lazy(
-  () =>
-    import("../pages/platform-owner/retailer-management/all-retailers/RetailerCreate"),
-);
 const RetailerDetails = lazy(
   () =>
     import("../pages/platform-owner/retailer-management/all-retailers/RetailerDetails"),
@@ -151,7 +147,7 @@ const AppRoutes = () => {
               path="/retailers/create"
               element={
                 <ProtectedRoute roles={["platform_owner"]}>
-                  <RetailerCreate />
+                  <RetailerList key="create" showCreate />
                 </ProtectedRoute>
               }
             />
