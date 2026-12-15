@@ -99,7 +99,7 @@ class GeneralSettingService:
 
         with transaction.atomic():
 
-            settings_obj, created = GeneralSetting.objects.get_or_create(
+            settings_obj, created = GeneralSetting.objects.select_for_update().get_or_create(
                 retailer=retailer, defaults={**validated_data, "created_by": user}
             )
 

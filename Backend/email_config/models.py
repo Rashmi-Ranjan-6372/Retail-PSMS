@@ -57,3 +57,11 @@ class RetailerEmailConfiguration(BaseEmailConfiguration):
 
     def __str__(self):
         return f"{self.retailer.name} - {self.email_host_user}"
+
+
+class SMTPRecoveryCode(models.Model):
+    owner = models.ForeignKey("accounts.User", on_delete=models.CASCADE)
+    digest = models.CharField(max_length=64, unique=True)
+    # Once exchanged, the original code is gone. Only the short-lived grant remains.
+    expires_at = models.DateTimeField(null=True)
+    password_stamp = models.CharField(max_length=64)

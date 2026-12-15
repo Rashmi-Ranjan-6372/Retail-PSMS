@@ -42,6 +42,20 @@ class FinancialYearSerializer(serializers.ModelSerializer):
 
 
 class GeneralSettingSerializer(serializers.ModelSerializer):
+    currency = serializers.RegexField(r"^[A-Za-z]{3}$")
+    low_stock_limit = serializers.IntegerField(min_value=0, max_value=2147483647)
+
+    def validate_currency(self, value):
+        return value.upper()
+
+    def validate_timezone(self, value):
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise serializers.ValidationError("Choose a valid time zone.")
+        return value
+
 
     class Meta:
         model = GeneralSetting

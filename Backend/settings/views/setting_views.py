@@ -15,7 +15,7 @@ from settings.serializers.serializers import FinancialYearSerializer, GeneralSet
 
 from settings.services.services import FinancialYearService, GeneralSettingService
 
-from accounts.permissions import IsAdmin, IsPlatformOwner, IsSameRetailerAndBranch, IsSameRetailer
+from accounts.permissions import IsAdmin, IsPlatformOwner, IsSameRetailerAndBranch, IsRetailerOwner
 from accounts.models import AuditLog
 from accounts.views import create_audit_log
 from email_config.audit import PLATFORM_EMAIL_AUDIT_MODEL, PLATFORM_EMAIL_EVENTS
@@ -290,149 +290,27 @@ class FinancialYearView(APIView):
 
 
 class GeneralSettingView(APIView):
+    permission_classes = [IsAuthenticated, IsRetailerOwner]
 
-    permission_classes = [IsAuthenticated, IsAdmin, IsSameRetailer]
-
-    # =========================
-    # GET SETTINGS
-    # =========================
     def get(self, request):
-
         retailer = request.user.retailer
+        current = GeneralSettingService.get_settings(retailer) or GeneralSetting(retailer=retailer)
+        return Response({"success": True, "data": GeneralSettingSerializer(current).data,
+                         "gst_number": retailer.gst_number})
 
-        if not retailer:
-            return Response(
-                {"success": False, "message": "Retailer not found"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        settings_obj = GeneralSettingService.get_settings(retailer=retailer)
-
-        if not settings_obj:
-            return Response(
-                {"success": False, "message": "Settings not found"},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        serializer = GeneralSettingSerializer(settings_obj)
-
-        create_audit_log(
-            user=request.user,
-            action="view",
-            model_name="GeneralSetting",
-            object_id=settings_obj.id,
-            description=(f"Viewed General Settings " f"(Retailer: {retailer.id})"),
-            request=request,
-        )
-
-        return Response(
-            {
-                "success": True,
-                "message": "Settings fetched successfully",
-                "data": serializer.data,
-            },
-            status=status.HTTP_200_OK,
-        )
-
-    # =========================
-    # CREATE SETTINGS
-    # =========================
     def post(self, request):
+        from subscriptions.utils import check_subscription_write_access
 
         retailer = request.user.retailer
-
-        if not retailer:
-            return Response(
-                {"success": False, "message": "Retailer not found"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        serializer = GeneralSettingSerializer(data=request.data)
-
+        check_subscription_write_access(retailer)
+        serializer = GeneralSettingSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-
-        settings_obj, created = GeneralSettingService.create_or_update_settings(
-            retailer=retailer,
-            validated_data=serializer.validated_data,
-            user=request.user,
+        current, created = GeneralSettingService.create_or_update_settings(
+            retailer, serializer.validated_data, request.user,
         )
+        create_audit_log(request.user, "create" if created else "update", "GeneralSetting",
+                         current.pk, "Saved retailer settings", request)
+        return Response({"success": True, "data": GeneralSettingSerializer(current).data,
+                         "gst_number": retailer.gst_number}, status=201 if created else 200)
 
-        response_serializer = GeneralSettingSerializer(settings_obj)
-
-        create_audit_log(
-            user=request.user,
-            action="create" if created else "update",
-            model_name="GeneralSetting",
-            object_id=settings_obj.id,
-            description=(
-                f"{'Created' if created else 'Updated'} "
-                f"General Settings (Retailer: {retailer.id})"
-            ),
-            request=request,
-        )
-
-        return Response(
-            {
-                "success": True,
-                "message": (
-                    "Settings created successfully"
-                    if created
-                    else "Settings updated successfully"
-                ),
-                "data": response_serializer.data,
-            },
-            status=(status.HTTP_201_CREATED if created else status.HTTP_200_OK),
-        )
-
-    # =========================
-    # UPDATE SETTINGS
-    # =========================
-    def put(self, request):
-
-        retailer = request.user.retailer
-
-        if not retailer:
-            return Response(
-                {"success": False, "message": "Retailer not found"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        settings_obj = GeneralSettingService.get_settings(retailer=retailer)
-
-        if not settings_obj:
-            return Response(
-                {"success": False, "message": "Settings not found"},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        serializer = GeneralSettingSerializer(
-            settings_obj, data=request.data, partial=True
-        )
-
-        serializer.is_valid(raise_exception=True)
-
-        updated_settings, created = GeneralSettingService.create_or_update_settings(
-            retailer=retailer,
-            validated_data=serializer.validated_data,
-            user=request.user,
-        )
-
-        response_serializer = GeneralSettingSerializer(updated_settings)
-
-        create_audit_log(
-            user=request.user,
-            action="update",
-            model_name="GeneralSetting",
-            object_id=updated_settings.id,
-            description=(f"Updated General Settings " f"(Retailer: {retailer.id})"),
-            request=request,
-        )
-
-        return Response(
-            {
-                "success": True,
-                "message": "Settings updated successfully",
-                "data": response_serializer.data,
-            },
-            status=status.HTTP_200_OK,
-        )
+    put = post

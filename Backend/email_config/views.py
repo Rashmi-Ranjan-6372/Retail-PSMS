@@ -1,4 +1,9 @@
 import logging
+from copy import copy
+
+from cryptography.fernet import InvalidToken
+from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 
 from django.core.mail import EmailMessage, get_connection
 from django.utils import timezone
@@ -18,7 +23,7 @@ from .serializers import (
     RetailerEmailConfigurationSerializer,
 )
 
-from .encryption import decrypt_password
+from .encryption import decrypt_password, encrypt_password
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +44,7 @@ def is_retailer_superadmin(user):
     )
 
 
-def test_smtp(configuration, recipient_email):
+def send_smtp_test(configuration, recipient_email):
 
     password = decrypt_password(configuration.encrypted_email_host_password)
 
@@ -67,18 +72,79 @@ def test_smtp(configuration, recipient_email):
         sent = email.send(fail_silently=False)
 
         if sent != 1:
-            raise Exception("Test email was not sent.")
-
-        configuration.is_verified = True
-        configuration.last_tested_at = timezone.now()
-        configuration.save(
-            update_fields=["is_verified", "last_tested_at", "updated_at"]
-        )
-
-        return True
-
+            raise OSError("Test email was not sent.")
     finally:
         connection.close()
+
+
+def test_smtp(configuration, recipient_email):
+    send_smtp_test(configuration, recipient_email)
+    configuration.is_verified = True
+    configuration.last_tested_at = timezone.now()
+    configuration.save(update_fields=["is_verified", "last_tested_at", "updated_at"])
+    return True
+
+
+class PlatformSMTPSetupAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if not is_platform_owner(request.user):
+            return Response({"message": "Permission denied."}, status=403)
+
+        return setup_platform_email(request, request.user)
+
+
+def setup_platform_email(request, actor, consume_grant=None):
+    current = PlatformEmailConfiguration.objects.filter(pk=1).first()
+    serializer = PlatformEmailConfigurationSerializer(current, data=request.data)
+    if not serializer.is_valid():
+        return Response({"errors": serializer.errors}, status=400)
+
+    fields = dict(serializer.validated_data)
+    password = fields.pop("smtp_password", None)
+    candidate = copy(current) if current else PlatformEmailConfiguration(pk=1)
+    for field, value in fields.items():
+        setattr(candidate, field, value)
+    if not (candidate.use_tls or candidate.use_ssl):
+        return Response({"message": "Choose STARTTLS or SSL/TLS."}, status=400)
+    if not password and (consume_grant or not current or any(
+        getattr(current, key) != getattr(candidate, key)
+        for key in ("smtp_host", "smtp_port", "email_host_user", "use_tls", "use_ssl")
+    )):
+        return Response({"message": "Enter the SMTP password for this connection."}, status=400)
+
+    try:
+        if password:
+            if candidate.smtp_host.lower() == "smtp.gmail.com":
+                password = password.replace(" ", "")
+            candidate.encrypted_email_host_password = encrypt_password(password)
+        else:
+            candidate.encrypted_email_host_password = current.encrypted_email_host_password
+        # Keep network I/O outside the database transaction.
+        send_smtp_test(candidate, candidate.email_host_user)
+    except (InvalidToken, ImproperlyConfigured, ValueError):
+        return Response({"message": "Check the SMTP encryption key and re-enter the password."}, status=400)
+    except OSError:
+        return Response({"message": "SMTP test failed. Check the server, port and credentials."}, status=400)
+
+    with transaction.atomic():
+        latest = PlatformEmailConfiguration.objects.select_for_update().filter(pk=1).first()
+        if (latest and latest.updated_at) != (current and current.updated_at):
+            return Response({"message": "Settings changed during testing. Reload and try again."}, status=409)
+        if consume_grant and not consume_grant():
+            return Response({"message": "Recovery access expired. Start again."}, status=403)
+        candidate.is_verified = candidate.is_active = True
+        candidate.last_tested_at = timezone.now()
+        candidate.save(force_insert=latest is None, force_update=latest is not None)
+        record_platform_email_activity(
+            request, candidate.pk, "recovered" if consume_grant else "tested_and_activated",
+            actor=actor,
+        )
+
+    if consume_grant:
+        return Response({"success": True})
+    return Response({"success": True, "data": PlatformEmailConfigurationSerializer(candidate).data})
 
 
 class PlatformEmailConfigurationAPIView(APIView):

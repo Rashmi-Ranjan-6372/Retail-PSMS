@@ -4,6 +4,7 @@ from django.utils import timezone
 from django.db import transaction
 from rest_framework import serializers
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
 from accounts.models import Retailer, User
 from branches.models import Branch
 from subscriptions.models import (
@@ -390,14 +391,26 @@ class UserSerializer(serializers.ModelSerializer):
 
 # ================= CREATE STAFF ================= #
 
+STAFF_ROLES = ("admin", "store_manager", "pharmacist", "cashier", "staff")
+
+
+class UserListSerializer(UserSerializer):
+    branch_name = serializers.CharField(source="branch.name", default=None)
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ["branch_name", "is_active", "created_at"]
+
+
 class CreateStaffSerializer(
     serializers.ModelSerializer
 ):
 
     password = serializers.CharField(
-        write_only=True
+        write_only=True, trim_whitespace=False, min_length=8
     )
 
+    email = serializers.EmailField(max_length=254)
+    branch = serializers.IntegerField(required=False, min_value=1, write_only=True)
     role = serializers.CharField(
         required=False,
         default="staff"
@@ -413,6 +426,7 @@ class CreateStaffSerializer(
             "password",
             "phone",
             "role",
+            "branch",
         ]
 
     # =====================================================
@@ -444,7 +458,7 @@ class CreateStaffSerializer(
     ):
 
         if User.objects.filter(
-            email=value
+            email__iexact=value
         ).exists():
 
             raise serializers.ValidationError(
@@ -503,11 +517,7 @@ class CreateStaffSerializer(
         # RETAILER SUPERADMIN
         elif request.user.role == "superadmin":
 
-            allowed_roles = [
-                "admin",
-                "manager",
-                "staff",
-            ]
+            allowed_roles = STAFF_ROLES
 
         # ADMIN
         elif request.user.role == "admin":
@@ -572,7 +582,7 @@ class CreateStaffSerializer(
         # PASSWORD CHANGE TIME
         # =====================================================
 
-        user.password_changed_at = now()
+        user.password_changed_at = timezone.now()
 
         user.save(
             update_fields=[
@@ -690,6 +700,7 @@ class LoginSerializer(serializers.Serializer):
         # =====================================================
         try:
             account = User.objects.get(username=data["username"])
+            self.login_account = account
         except User.DoesNotExist:
             raise serializers.ValidationError("Invalid credentials")
 
@@ -835,7 +846,7 @@ class AdminResetPasswordSerializer(serializers.Serializer):
             self.validated_data['new_password']
         )
 
-        user.password_changed_at = now()
+        user.password_changed_at = timezone.now()
 
         user.save()
 

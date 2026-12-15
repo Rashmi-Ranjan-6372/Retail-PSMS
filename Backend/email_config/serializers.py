@@ -1,10 +1,12 @@
+from cryptography.fernet import InvalidToken
+from django.core.exceptions import ImproperlyConfigured
 from rest_framework import serializers
 
 from .models import (
     PlatformEmailConfiguration,
     RetailerEmailConfiguration,
 )
-from .encryption import encrypt_password
+from .encryption import decrypt_password, encrypt_password
 
 
 class BaseEmailConfigurationSerializer(serializers.ModelSerializer):
@@ -46,7 +48,10 @@ class BaseEmailConfigurationSerializer(serializers.ModelSerializer):
         ]
 
     def get_password_configured(self, obj):
-        return bool(obj.encrypted_email_host_password)
+        try:
+            return bool(decrypt_password(obj.encrypted_email_host_password))
+        except (InvalidToken, ImproperlyConfigured, ValueError):
+            return False
 
     def validate(self, attrs):
 
@@ -119,6 +124,11 @@ class BaseEmailConfigurationSerializer(serializers.ModelSerializer):
                             "Test the updated configuration before activation."
                         )
                     }
+                )
+
+            if not self.get_password_configured(self.instance):
+                raise serializers.ValidationError(
+                    {"smtp_password": "Re-enter the SMTP password and test the connection."}
                 )
 
             if not self.instance.is_verified:

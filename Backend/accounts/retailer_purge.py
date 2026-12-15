@@ -1,34 +1,28 @@
+from collections import defaultdict
+
+from django.db import transaction
 from django.db.models import CASCADE
-from django.db.models.deletion import Collector
+from django.db.models.deletion import Collector, ProtectedError
 
 from accounts.models import LoginLog, UserSession
 from expenses.models import (
-    Expense,
-    ExpenseApproval,
-    ExpenseAttachment,
-    ExpenseAuditLog,
-    ExpenseBudget,
-    ExpensePayment,
+    ExpenseApproval, ExpenseAttachment, ExpenseAuditLog, ExpensePayment,
     ExpenseReimbursement,
-    RecurringExpense,
 )
-from inventory.models import (
-    ExpiryDamage,
-    Payment,
-    PaymentTransaction,
-    Receipt,
-    SalesItem,
-    SalesReturn,
-    SalesReturnItem,
-    StockAdjustment,
-    StockBatch,
-    StockTransaction,
-    StockTransactionItem,
-    StockTransfer,
-)
-from masters.models import Product, ProductVariant
-from subscriptions.models import PaymentHistory, RetailerSubscription
-from support.models import SupportTicket
+from inventory.models import PaymentTransaction
+from masters.models import ProductVariant
+
+
+# A protected reference alone does not establish ownership.
+INDIRECT_OWNERS = {
+    ExpenseApproval: "expense",
+    ExpenseAttachment: "expense",
+    ExpenseAuditLog: "expense",
+    ExpensePayment: "expense",
+    ExpenseReimbursement: "expense",
+    PaymentTransaction: "payment",
+    ProductVariant: "product",
+}
 
 
 class RetailerPurgeConflict(Exception):
@@ -36,6 +30,10 @@ class RetailerPurgeConflict(Exception):
 
 
 class RetailerPurgeCollector(Collector):
+    def can_fast_delete(self, objs, from_field=None):
+        # Always inspect cascades before Django issues bulk deletes.
+        return False
+
     def related_objects(self, related_model, related_fields, objs):
         records = super().related_objects(related_model, related_fields, objs)
         if (
@@ -52,36 +50,49 @@ class RetailerPurgeCollector(Collector):
 
 
 def purge_retailer(retailer):
-    """Remove tenant-owned dependencies inside the locked retailer transaction."""
-    retailer_id = retailer.pk
+    """Resolve protected dependencies within the locked retailer transaction."""
     using = retailer._state.db
+    retailer_id = retailer.pk
 
-    def delete_records(records):
-        collector = RetailerPurgeCollector(using=using, origin=retailer)
-        collector.collect(records)
-        collector.delete()
+    def remove(records, ancestors):
+        while True:
+            collector = RetailerPurgeCollector(using=using, origin=retailer)
+            try:
+                collector.collect(records)
+            except ProtectedError as error:
+                blockers = defaultdict(set)
+                for obj in error.protected_objects:
+                    blockers[type(obj)].add(obj.pk)
+                if not blockers:
+                    raise
+            else:
+                collector.delete()
+                return
 
-    # Delete payment reversals before their original transactions.
-    transactions = PaymentTransaction.objects.using(using).filter(payment__retailer_id=retailer_id)
-    delete_records(transactions.filter(reversal_of__isnull=False, reversal__isnull=True))
-    delete_records(transactions)
+            for model, ids in blockers.items():
+                if model in ancestors:
+                    raise RetailerPurgeConflict("Circular protected dependencies.")
+                if hasattr(model, "retailer_id"):
+                    scope = "retailer_id"
+                elif model in INDIRECT_OWNERS:
+                    scope = INDIRECT_OWNERS[model] + "__retailer_id"
+                else:
+                    raise RetailerPurgeConflict("Cannot establish linked record ownership.")
 
-    for model in (ExpenseAttachment, ExpenseApproval, ExpensePayment, ExpenseAuditLog, ExpenseReimbursement):
-        delete_records(model.objects.using(using).filter(expense__retailer_id=retailer_id))
+                # A previous group may already have removed some of these rows.
+                rows = model._base_manager.using(using).filter(pk__in=ids)
+                if rows.exclude(**{scope: retailer_id}).exists():
+                    raise RetailerPurgeConflict("Some linked records belong to another scope.")
+                rows = rows.filter(**{scope: retailer_id})
+                if model is PaymentTransaction:
+                    # Delete leaf reversals first, including chains of reversals.
+                    while rows.exists():
+                        leaves = rows.filter(reversal__isnull=True)
+                        if not leaves.exists():
+                            raise RetailerPurgeConflict("Unresolved payment reversals.")
+                        remove(leaves, ancestors | {model})
+                else:
+                    remove(rows, ancestors | {model})
 
-    delete_records(ProductVariant.objects.using(using).filter(product__retailer_id=retailer_id))
-
-    # Children precede the records they protect. Shared catalogs are left to
-    # the normal Django deletion rules after the tenant's dependents are gone.
-    for model in (
-        PaymentHistory, RetailerSubscription, SupportTicket,
-        Expense, RecurringExpense, ExpenseBudget,
-        SalesReturnItem, SalesReturn, Receipt, SalesItem, Payment,
-        StockTransactionItem, StockAdjustment, StockTransfer, ExpiryDamage,
-        StockTransaction, StockBatch, Product,
-    ):
-        delete_records(model.objects.using(using).filter(retailer_id=retailer_id))
-
-    collector = RetailerPurgeCollector(using=using, origin=retailer)
-    collector.collect([retailer])
-    collector.delete()
+    with transaction.atomic(using=using):
+        remove([retailer], {type(retailer)})

@@ -1,3 +1,4 @@
+from .overview import BranchOverview
 from django.urls import path
 from django.conf import settings
 from django.conf.urls.static import static
@@ -13,6 +14,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("<int:pk>/overview/", BranchOverview.as_view(), name="branch-overview"),
     path("create/", BranchCreateView.as_view(), name="branch-create"),
     path("", BranchListView.as_view(), name="branch-list"),
     path("filter/", BranchStatusFilterView.as_view(), name="branch-filter"),

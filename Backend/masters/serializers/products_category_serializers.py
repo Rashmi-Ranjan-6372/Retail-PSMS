@@ -65,7 +65,7 @@ class ProductCategorySerializer(serializers.ModelSerializer):
     def validate_code(self, value):
 
         if not value:
-            return value
+            return None
 
         value = value.strip().upper()
 

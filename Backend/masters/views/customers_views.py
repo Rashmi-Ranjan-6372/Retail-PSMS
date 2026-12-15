@@ -34,7 +34,7 @@ def get_customer_queryset(user):
     if not user.retailer_id:
         return queryset.none()
 
-    queryset = queryset.filter(retailer=user.retailer)
+    queryset = queryset.filter(retailer=user.retailer, customer__retailer=user.retailer)
 
     if user.role == "superadmin":
         return queryset
@@ -120,11 +120,6 @@ class CustomerListCreateAPIView(APIView):
         try:
             with transaction.atomic():
 
-                customer = Customer.objects.filter(mobile=mobile).first()
-
-                if customer is None:
-                    customer = serializer.save()
-
                 if request.user.is_superuser:
                     retailer_id = request.data.get("retailer")
 
@@ -167,6 +162,10 @@ class CustomerListCreateAPIView(APIView):
                 else:
                     retailer = request.user.retailer
                     branch = request.user.branch
+
+                customer = Customer.objects.filter(retailer=retailer, mobile=mobile).first()
+                if customer is None:
+                    customer = serializer.save(retailer=retailer, branch=branch)
 
                 retailer_customer = RetailerCustomer.objects.filter(
                     retailer=retailer, customer=customer

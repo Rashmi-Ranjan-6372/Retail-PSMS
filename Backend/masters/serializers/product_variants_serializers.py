@@ -36,11 +36,7 @@ class ProductVariantSerializer(serializers.ModelSerializer):
 
         user = request.user
 
-        is_platform_admin = (
-            user.is_superuser or getattr(user, "role", None) == "superadmin"
-        )
-
-        if is_platform_admin:
+        if user.is_superuser:
             return product
 
         retailer = getattr(user, "retailer", None)

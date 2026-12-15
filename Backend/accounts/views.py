@@ -1,4 +1,8 @@
+import logging
 import uuid
+
+from cryptography.fernet import InvalidToken
+from django.core.exceptions import ImproperlyConfigured
 from collections.abc import Mapping
 
 from config import settings
@@ -28,6 +32,7 @@ import random
 from datetime import timedelta
 from accounts.models import PasswordSetupToken
 from .serializers import (
+    UserListSerializer, STAFF_ROLES,
     AdminResetPasswordSerializer,
     LoginSerializer,
     RetailerSubscriptionListSerializer,
@@ -95,6 +100,10 @@ def can_manage_user(request_user, target_user):
 
     if request_user.is_superuser:
         return True
+
+    if (not request_user.retailer_id or target_user.is_superuser
+            or target_user.is_deleted or target_user.role not in STAFF_ROLES):
+        return False
 
     if (
         getattr(request_user, "role", None) == "superadmin"
@@ -181,12 +190,6 @@ class CreateRetailerView(APIView):
                     purpose="initial_setup",
                 )
 
-                otp = str(random.randint(100000, 999999))
-
-                token_obj.otp = otp
-                token_obj.otp_expires_at = timezone.now() + timedelta(minutes=10)
-                token_obj.save(update_fields=["otp", "otp_expires_at"])
-
                 setup_link = (
                     f"{settings.PASSWORD_SETUP_URL.rstrip('/')}/" f"{token_obj.token}"
                 )
@@ -231,11 +234,13 @@ class CreateRetailerView(APIView):
                         f"Expiry Date : {data['subscription'].expiry_date}\n"
                         f"Status : {data['subscription'].status}\n"
                         f"Billing Cycle : {data['subscription'].billing_cycle.title()}\n\n"
-                        f"Your password setup OTP is: {otp}\n\n"
-                        f"This OTP is valid for 10 minutes.\n\n"
                         f"Set your password using the link below:\n\n"
                         f"{setup_link}\n\n"
-                        f"This link will expire in 24 hours.\n\n"
+                        f"This link will expire in 24 hours.\n"
+                        "Choose and confirm a password of at least 8 characters. "
+                        "If the link expires, use Forgot Password on the login page with this email address.\n"
+                        "Then sign in with the username above and your new password. "
+                        "We will send a verification code when you sign in.\n\n"
                         f"AVAILABLE UPGRADE PLANS\n"
                         f"=======================\n"
                         f"{upgrade_plans}\n"
@@ -470,7 +475,11 @@ class SetPasswordView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if not token_obj.is_otp_valid():
+        initial_setup = token_obj.purpose == "initial_setup"
+        if initial_setup and token_obj.user.has_usable_password():
+            return Response({"success": False, "message": "Password already set."}, status=400)
+
+        if not initial_setup and not token_obj.is_otp_valid():
             return Response(
                 {
                     "success": False,
@@ -481,20 +490,21 @@ class SetPasswordView(APIView):
 
         user = token_obj.user
 
-        user.set_password(serializer.validated_data["password"])
-        user.save()
-
-        token_obj.is_used = True
-        token_obj.otp = None
-        token_obj.otp_expires_at = None
-        token_obj.save(update_fields=["is_used", "otp", "otp_expires_at"])
+        with transaction.atomic():
+            claimed = PasswordSetupToken.objects.filter(
+                pk=token_obj.pk, is_used=False, expires_at__gt=timezone.now()
+            ).update(is_used=True, otp=None, otp_expires_at=None)
+            if not claimed:
+                return Response({"success": False, "message": "Token expired or already used."}, status=400)
+            user.set_password(serializer.validated_data["password"])
+            user.save()
 
         create_audit_log(
             user=user,
             action="update",
             model_name="User",
             object_id=user.id,
-            description="Initial password setup completed after OTP verification",
+            description="Initial password set via invitation" if initial_setup else "Password reset after OTP verification",
         )
 
         return Response(
@@ -943,6 +953,25 @@ class RetailerFilterView(ListAPIView):
 # =====================================================
 
 
+def deliver_login_otp(record, message):
+    try:
+        if send_user_auth_email(
+            user=record.user,
+            subject="Retail PSMS Login OTP",
+            message=message,
+            recipient_list=[record.user.email],
+        ):
+            return None
+    except (InvalidToken, ImproperlyConfigured, ValueError, OSError) as exc:
+        logging.getLogger(__name__).error("Login OTP delivery failed (%s)", type(exc).__name__)
+
+    record.delete()
+    return Response(
+        {"success": False, "message": "Unable to send the login code. Please contact your administrator to check email settings."},
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -958,7 +987,10 @@ class LoginView(APIView):
 
         if not serializer.is_valid():
 
+            account = getattr(serializer, "login_account", None)
             LoginLog.objects.create(
+                user=account, retailer=getattr(account, "retailer", None),
+                branch=getattr(account, "branch", None),
                 ip_address=ip, user_agent=user_agent, status="failed"
             )
 
@@ -1020,16 +1052,17 @@ class LoginView(APIView):
 
             EmailOTP.objects.filter(user=user).delete()
 
-            EmailOTP.objects.create(
+            record = EmailOTP.objects.create(
                 user=user, otp=otp, expires_at=timezone.now() + timedelta(minutes=5)
             )
 
-            send_user_auth_email(
-                user=user,
-                subject="Retail PSMS Login OTP",
-                message=f"Your OTP is {otp}. Valid for 5 minutes.",
-                recipient_list=[user.email],
-            )
+            failure = deliver_login_otp(record, f"Your OTP is {otp}. Valid for 5 minutes.")
+            if failure is not None:
+                # Only the password-verified login flow may offer SMTP recovery.
+                if user.is_platform_owner and user.retailer_id is None:
+                    failure.data["smtp_recovery_available"] = True
+                    failure["Cache-Control"] = "no-store"
+                return failure
 
             create_audit_log(
                 user=user,
@@ -1260,7 +1293,7 @@ class ResendOTPView(APIView):
 
         otp = str(random.randint(100000, 999999))
 
-        EmailOTP.objects.create(
+        record = EmailOTP.objects.create(
             user=user, otp=otp, expires_at=timezone.now() + timedelta(minutes=5)
         )
 
@@ -1270,12 +1303,9 @@ class ResendOTPView(APIView):
             f"This OTP is valid for 5 minutes."
         )
 
-        send_user_auth_email(
-            user=user,
-            subject="Retail PSMS Login OTP",
-            message=otp_message,
-            recipient_list=[user.email],
-        )
+        failure = deliver_login_otp(record, otp_message)
+        if failure is not None:
+            return failure
 
         create_audit_log(
             user=user,
@@ -1348,6 +1378,7 @@ class CreateStaffView(APIView):
 
     permission_classes = [IsAuthenticated, IsAdmin]
 
+    @transaction.atomic
     def post(self, request):
 
         serializer = CreateStaffSerializer(
@@ -1367,7 +1398,7 @@ class CreateStaffView(APIView):
         if request.user.is_superuser:
 
             retailer_id = request.data.get("retailer")
-            branch_id = request.data.get("branch")
+            branch_id = serializer.validated_data.get("branch")
 
             if not retailer_id or not branch_id:
                 return Response(
@@ -1404,10 +1435,10 @@ class CreateStaffView(APIView):
         # ==========================================
         elif request.user.role == "superadmin":
 
-            check_subscription_write_access(request.user.retailer)
-            validate_user_subscription(request.user.retailer)
+            retailer = Retailer.objects.select_for_update().get(pk=request.user.retailer_id)
+            validate_user_subscription(retailer)
 
-            branch_id = request.data.get("branch")
+            branch_id = serializer.validated_data.get("branch")
 
             if not branch_id:
                 return Response(
@@ -1416,7 +1447,7 @@ class CreateStaffView(APIView):
                 )
 
             branch = Branch.objects.filter(
-                id=branch_id, retailer=request.user.retailer
+                id=branch_id, retailer=retailer, is_active=True, deleted_at__isnull=True
             ).first()
 
             if not branch:
@@ -1994,7 +2025,7 @@ class BulkUserActionView(APIView):
 # ================= USER FILTER ================= #
 class UserFilterView(ListAPIView):
     permission_classes = [IsAuthenticated, IsAdmin]
-    serializer_class = UserSerializer
+    serializer_class = UserListSerializer
 
     def get_queryset(self):
         user = self.request.user
@@ -2003,7 +2034,9 @@ class UserFilterView(ListAPIView):
             queryset = User.objects.select_related("retailer", "branch")
 
         elif user.role == "superadmin":
-            queryset = User.objects.filter(retailer=user.retailer)
+            queryset = User.objects.select_related("branch").filter(
+                retailer=user.retailer, is_deleted=False, is_superuser=False
+            ).exclude(role="platform_owner")
 
         else:
             queryset = User.objects.filter(retailer=user.retailer, branch=user.branch)

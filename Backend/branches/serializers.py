@@ -32,6 +32,8 @@ class BranchSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+        extra_kwargs = {"code": {"required": False}}
+
         read_only_fields = [
             "id",
             "retailer",

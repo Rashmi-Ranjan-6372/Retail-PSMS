@@ -260,7 +260,7 @@ DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@example.com")
 
 PASSWORD_SETUP_URL = config(
     "PASSWORD_SETUP_URL",
-    default="http://localhost:3000/set-password",
+    default="http://localhost:5173/set-password",
 )
 
 PASSWORD_RESET_URL = config(
@@ -318,6 +318,10 @@ CELERY_ENABLE_UTC = True
 
 # Check the saved backup schedule without restarting Beat when it changes.
 CELERY_BEAT_SCHEDULE = {
+    "retailer-settings-backups": {
+        "task": "settings.tasks.run_settings_backups",
+        "schedule": 60.0,
+    },
     "check-expiring-subscriptions": {
         "task": "notifications.tasks.notify_expiring_subscriptions",
         "schedule": 3600.0,

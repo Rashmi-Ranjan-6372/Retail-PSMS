@@ -155,3 +155,19 @@ class FinancialYear(models.Model):
     def __str__(self):
         scope = self.branch.name if self.branch_id else "All Branches"
         return f"{self.name} | {scope}"
+
+
+class SettingsSnapshot(models.Model):
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE)
+    values = models.JSONField()
+    source = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class SettingsSchedule(models.Model):
+    retailer = models.OneToOneField(Retailer, on_delete=models.CASCADE)
+    frequency = models.CharField(max_length=10, default="off")
+    next_run = models.DateTimeField(null=True, blank=True)

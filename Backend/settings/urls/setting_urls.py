@@ -1,3 +1,4 @@
+from settings.snapshots import SettingsBackups, RestoreSettings, SettingsBackupSchedule
 
 from django.urls import path
 
@@ -10,6 +11,9 @@ from settings.views.setting_views import (
 
 
 urlpatterns = [
+    path("backups/", SettingsBackups.as_view()),
+    path("backups/<int:pk>/restore/", RestoreSettings.as_view()),
+    path("backups/schedule/", SettingsBackupSchedule.as_view()),
     path("platform/", PlatformSettingView.as_view(), name="platform-settings"),
     path("platform/activity/", PlatformSettingsActivityView.as_view(), name="platform-settings-activity"),
     path(

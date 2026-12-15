@@ -12,10 +12,11 @@ from .models import Branch
 from .serializers import BranchSerializer
 
 from accounts.models import Retailer
-from accounts.permissions import IsRetailerOwnerOrPlatformOwner
+from accounts.permissions import IsRetailerOwnerOrPlatformOwner, is_retailer_owner
 from accounts.views import create_audit_log
 
 from subscriptions.utils import (
+    get_subscription,
     validate_branch_subscription,
     check_subscription_write_access,
 )
@@ -32,10 +33,10 @@ def get_branch_for_user(user, pk=None):
     if user.is_platform_owner:
         pass
 
-    elif user.is_retailer_owner():
+    elif is_retailer_owner(user):
         queryset = queryset.filter(retailer=user.retailer)
 
-    elif user.is_admin():
+    elif user.is_admin_user:
         queryset = queryset.filter(retailer=user.retailer, id=user.branch_id)
 
     else:
@@ -48,12 +49,6 @@ def get_branch_for_user(user, pk=None):
             return None
 
     return queryset
-
-
-def check_branch_write_access(retailer):
-
-    validate_branch_subscription(retailer)
-    check_subscription_write_access(retailer)
 
 
 # =========================================================
@@ -92,14 +87,12 @@ class BranchCreateView(APIView):
                 )
 
         # RETAILER OWNER
-        elif user.is_retailer_owner():
+        elif is_retailer_owner(user):
 
             retailer = user.retailer
 
         else:
             raise PermissionDenied("You do not have permission to create a branch.")
-
-        check_branch_write_access(retailer)
 
         serializer = BranchSerializer(data=request.data, context={"request": request})
 
@@ -117,6 +110,8 @@ class BranchCreateView(APIView):
         try:
             with transaction.atomic():
 
+                retailer = Retailer.objects.select_for_update().get(pk=retailer.pk)
+                validate_branch_subscription(retailer)
                 branch = serializer.save(retailer=retailer, created_by=user)
 
         except IntegrityError:
@@ -230,7 +225,7 @@ class BranchUpdateView(APIView):
         user = request.user
 
         if not user.is_platform_owner:
-            check_branch_write_access(branch.retailer)
+            check_subscription_write_access(branch.retailer)
 
         serializer = BranchSerializer(
             branch, data=request.data, partial=partial, context={"request": request}
@@ -304,7 +299,7 @@ class BranchSoftDeleteView(APIView):
         user = request.user
 
         if not user.is_platform_owner:
-            check_branch_write_access(branch.retailer)
+            check_subscription_write_access(branch.retailer)
 
         if not branch.is_active:
             return Response(
@@ -350,17 +345,20 @@ class BranchRestoreView(APIView):
 
         user = request.user
 
-        if branch.deleted_at is None:
+        if branch.is_active and branch.deleted_at is None:
             return Response(
-                {"success": False, "message": "Branch is not deleted."},
+                {"success": False, "message": "Branch is already active."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if not user.is_platform_owner:
-            check_branch_write_access(branch.retailer)
-
         try:
             with transaction.atomic():
+                if not user.is_platform_owner:
+                    retailer = Retailer.objects.select_for_update().get(pk=branch.retailer_id)
+                    if branch.deleted_at is not None:
+                        validate_branch_subscription(retailer)
+                    else:
+                        check_subscription_write_access(retailer)
                 branch.restore()
 
         except IntegrityError:
@@ -413,7 +411,7 @@ class BranchHardDeleteView(APIView):
         user = request.user
 
         if not user.is_platform_owner:
-            check_branch_write_access(branch.retailer)
+            check_subscription_write_access(branch.retailer)
 
         branch_name = branch.name
         branch_id = branch.id
@@ -490,12 +488,15 @@ class BranchStatusFilterView(APIView):
 
         serializer = BranchSerializer(queryset, many=True, context={"request": request})
 
-        return Response(
-            {
-                "success": True,
-                "status": status_param,
-                "count": queryset.count(),
-                "data": serializer.data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        payload = {
+            "success": True,
+            "status": status_param,
+            "count": queryset.count(),
+            "data": serializer.data,
+        }
+        if status_param == "all" and is_retailer_owner(request.user):
+            subscription = get_subscription(request.user.retailer)
+            if subscription:
+                payload["max_branches"] = subscription.plan.max_branches
+
+        return Response(payload)

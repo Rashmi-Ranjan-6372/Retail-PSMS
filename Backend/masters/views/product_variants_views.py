@@ -19,7 +19,7 @@ class ProductVariantBaseView:
     def is_platform_admin(self):
         user = self.request.user
 
-        return user.is_superuser or getattr(user, "role", None) == "superadmin"
+        return user.is_superuser
 
     def check_write_access(self):
         if self.is_platform_admin():

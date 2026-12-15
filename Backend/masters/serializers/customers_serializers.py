@@ -29,7 +29,7 @@ class CustomerSerializer(serializers.ModelSerializer):
         value = value.strip()
 
         if self.instance:
-            queryset = Customer.objects.filter(mobile=value).exclude(
+            queryset = Customer.objects.filter(retailer=self.instance.retailer, mobile=value).exclude(
                 id=self.instance.id
             )
 
