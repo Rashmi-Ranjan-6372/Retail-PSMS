@@ -1,3 +1,8 @@
+import { salesRoutes } from "../pages/retailer/routes/salesRoutes";
+import { purchaseRoutes } from "../pages/retailer/routes/purchaseRoutes";
+import { inventoryRoutes } from "../pages/retailer/routes/inventoryRoutes";
+import { retailerRoutes } from "../pages/retailer/routes/retailerRoutes";
+import { retailerPages } from "../pages/retailer/navigation/retailerPages";
 import { lazy, Suspense } from "react";
 import { Center, Spinner } from "@chakra-ui/react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
@@ -25,31 +30,16 @@ const ForgotPassword = lazy(() => import("../pages/Auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../pages/Auth/ResetPassword"));
 
 const Notifications = lazy(
-  () => import("../pages/Notifications/Notifications"),
+  () => import("../pages/shared/notifications/Notifications"),
 );
 const PlatformSettings = lazy(
   () => import("../pages/platform-owner/system-settings/PlatformSettings"),
 );
 const EmailSettings = lazy(
-  () => import("../pages/platform-owner/system-settings/EmailSettings"),
+  () => import("../pages/shared/email/EmailSettings"),
 );
-const FinancialYears = lazy(
-  () => import("../pages/retailer/financial-years/FinancialYears"),
-);
-const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
+const Dashboard = lazy(() => import("../pages/shared/dashboard/Dashboard"));
 
-const RetailerList = lazy(
-  () =>
-    import("../pages/platform-owner/retailer-management/all-retailers/RetailerList"),
-);
-const RetailerDetails = lazy(
-  () =>
-    import("../pages/platform-owner/retailer-management/all-retailers/RetailerDetails"),
-);
-const RetailerAnalytics = lazy(
-  () =>
-    import("../pages/platform-owner/retailer-management/retailer-analytics/RetailerAnalytics"),
-);
 const SubscriptionPlans = lazy(
   () =>
     import("../pages/platform-owner/subscription-management/subscription-plans/SubscriptionPlans"),
@@ -104,6 +94,7 @@ const AppRoutes = () => {
 
           <Route path="/login" element={<Login />} />
           <Route path="/verify-otp" element={<VerifyOTP />} />
+          <Route path="/set-password/:token" element={<ResetPassword initialSetup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route
             path="/reset-password/:uid/:token"
@@ -122,54 +113,15 @@ const AppRoutes = () => {
               <Route key={item.path} path={item.path} element={<Account key={item.path} item={item} />} />
             ))}
             <Route path="/account" element={<Navigate to="/account/profile" replace />} />
+            {[...retailerRoutes, ...inventoryRoutes, ...purchaseRoutes, ...salesRoutes].map(({ path, component: Page, props, roles }) => (
+              <Route key={path} path={path} element={
+                <ProtectedRoute roles={roles}><Page key={path} {...props} /></ProtectedRoute>
+              } />
+            ))}
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route
-              path="/settings/financial-years"
-              element={
-                <ProtectedRoute roles={["superadmin", "admin"]}>
-                  <FinancialYears />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/notifications" element={<Notifications />} />
+            <Route path={retailerPages.notifications.path} element={<Notifications />} />
 
             {/* Platform Owner Routes */}
-            <Route
-              path="/retailers"
-              element={
-                <ProtectedRoute roles={["platform_owner"]}>
-                  <RetailerList />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/retailers/create"
-              element={
-                <ProtectedRoute roles={["platform_owner"]}>
-                  <RetailerList key="create" showCreate />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/retailers/statistics"
-              element={
-                <ProtectedRoute roles={["platform_owner"]}>
-                  <RetailerAnalytics />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/retailers/:retailerId"
-              element={
-                <ProtectedRoute roles={["platform_owner"]}>
-                  <RetailerDetails />
-                </ProtectedRoute>
-              }
-            />
-
             <Route
               path="/subscriptions/plans"
               element={
@@ -271,14 +223,6 @@ const AppRoutes = () => {
             <Route
               path="/email-config/platform"
               element={<Navigate to="/settings/email" replace />}
-            />
-            <Route
-              path="/email-config/retailers"
-              element={
-                <ProtectedRoute roles={["superadmin"]}>
-                  <EmailSettings key="retailer" retailer />
-                </ProtectedRoute>
-              }
             />
             <Route
               path="/backups/operations"

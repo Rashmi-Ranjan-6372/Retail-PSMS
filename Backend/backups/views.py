@@ -6,6 +6,8 @@ import tempfile
 import zipfile
 
 from pathlib import Path, PurePosixPath
+from config.fsm import next_state
+from .fsm import BACKUP
 from uuid import uuid4
 
 from django.conf import settings
@@ -444,7 +446,7 @@ class BackupHelperMixin:
             retailer=None,
             backup_type=backup_type,
             backup_scope=backup_scope,
-            status=BackupLog.Status.IN_PROGRESS,
+            status=next_state(BACKUP, "pending", "start"),
             file_name=file_name,
             notes=notes,
             created_by=created_by,
@@ -483,7 +485,7 @@ class BackupHelperMixin:
             backup.file_path = str(backup_path)
             backup.file_size = file_size
             backup.checksum = checksum
-            backup.status = BackupLog.Status.SUCCESS
+            backup.status = next_state(BACKUP, backup.status, "finish")
 
             backup.save(
                 update_fields=[
@@ -502,7 +504,9 @@ class BackupHelperMixin:
             if backup_path.exists():
                 backup_path.unlink()
 
-            backup.status = BackupLog.Status.FAILED
+            # The success update may itself have failed before reaching the database.
+            backup.refresh_from_db(fields=["status"])
+            backup.status = next_state(BACKUP, backup.status, "fail")
 
             backup.notes = (f"{notes}\nError: {str(error)}").strip()
 
@@ -1175,7 +1179,7 @@ class RestoreBackupView(
             try:
 
                 BackupLog.objects.filter(id=backup_id).update(
-                    status=BackupLog.Status.RESTORED,
+                    status=next_state(BACKUP, backup.status, "restore"),
                     restored_at=timezone.now(),
                     restored_by=request.user,
                 )

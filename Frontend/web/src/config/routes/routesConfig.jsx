@@ -1,9 +1,9 @@
 import { authRoutes } from "./authRoutes";
 import { dashboardRoutes } from "./dashboardRoutes";
-import { masterRoutes } from "./masterRoutes";
-import { inventoryRoutes } from "./inventoryRoutes";
-import { purchaseRoutes } from "./purchaseRoutes";
-import { salesRoutes } from "./salesRoutes";
+import { retailerRoutes } from "../../pages/retailer/routes/retailerRoutes";
+import { inventoryRoutes } from "../../pages/retailer/routes/inventoryRoutes";
+import { purchaseRoutes } from "../../pages/retailer/routes/purchaseRoutes";
+import { salesRoutes } from "../../pages/retailer/routes/salesRoutes";
 import { reportRoutes } from "./reportRoutes";
 import { accountRoutes } from "./accountRoutes";
 import { settingsRoutes } from "./settingsRoutes";
@@ -12,7 +12,7 @@ import { platformRoutes } from "./platformRoutes";
 export const routesConfig = [
   ...authRoutes,
   ...dashboardRoutes,
-  ...masterRoutes,
+  ...retailerRoutes,
   ...inventoryRoutes,
   ...purchaseRoutes,
   ...salesRoutes,

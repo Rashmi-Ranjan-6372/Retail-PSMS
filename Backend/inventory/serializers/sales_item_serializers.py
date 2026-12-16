@@ -13,6 +13,9 @@ from inventory.models.sales_models import Sales
 
 class SalesItemSerializer(serializers.ModelSerializer):
 
+    product_name = serializers.CharField(source="product", read_only=True)
+    batch_no = serializers.CharField(source="batch.batch_no", read_only=True)
+
     class Meta:
         model = SalesItem
         fields = "__all__"
@@ -27,6 +30,10 @@ class SalesItemSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
+
+        parent = attrs.get("sales") or getattr(self.instance, "sales", None)
+        if parent and parent.status != "DRAFT":
+            raise serializers.ValidationError("Only draft records can be edited.")
 
         request = self.context.get("request")
         instance = self.instance

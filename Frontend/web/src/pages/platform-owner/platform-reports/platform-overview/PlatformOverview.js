@@ -1,4 +1,4 @@
-import { count, day, statusOf } from "../shared/metrics.js";
+import { count, day, statusOf } from "../../../shared/reports/metrics.js";
 
 function totalsByRetailer(records) {
   const counts = new Map();

@@ -1,6 +1,6 @@
 export const ROLES = {
   PLATFORM_OWNER: "platform_owner",
-  SUPER_ADMIN: "super_admin",
+  SUPER_ADMIN: "superadmin",
   ADMIN: "admin",
   STORE_MANAGER: "store_manager",
   PHARMACIST: "pharmacist",

@@ -11,15 +11,12 @@ from inventory.models.stock_adjustment_models import StockAdjustment
 from inventory.serializers.stock_adjustment_serializers import (
     StockAdjustmentSerializer,
 )
-from inventory.services.stock_adjustment_service import (
-    process_stock_adjustment,
-)
 
 from accounts.permissions import (
     IsAdminOrStaff,
     is_platform_owner,
 )
-from subscriptions.utils import check_subscription_write_access
+from inventory.access import check_inventory_write
 
 # =====================================================
 # STOCK ADJUSTMENT BASE VIEW
@@ -45,16 +42,8 @@ class StockAdjustmentBaseView:
         )
 
     def check_write_access(self):
-
-        if self.is_platform_owner():
-            return
-
-        retailer = getattr(self.request.user, "retailer", None)
-
-        if not retailer:
-            raise PermissionDenied("Retailer account is not associated with this user.")
-
-        check_subscription_write_access(retailer)
+        if not self.is_platform_owner():
+            check_inventory_write(self.request.user)
 
     def get_queryset(self):
 
@@ -199,10 +188,8 @@ class StockAdjustmentListCreateView(
             created_by=user,
         )
 
-        process_stock_adjustment(
-            adjustment,
-            request=self.request,
-        )
+        # The creation signal processes the adjustment under a row lock.
+        adjustment.refresh_from_db()
 
 
 # =====================================================

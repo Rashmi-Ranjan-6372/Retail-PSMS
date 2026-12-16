@@ -1,3 +1,4 @@
+from inventory.fsm import PURCHASE, next_state
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
@@ -197,7 +198,7 @@ def validate_purchase_creator(created_by, retailer, branch, platform_owner):
     # Retailer-level users with branch=None can manage retailer branches.
     creator_branch_id = getattr(created_by, "branch_id", None)
 
-    if creator_branch_id and creator_branch_id != branch.id:
+    if created_by.role != "superadmin" and creator_branch_id != branch.id:
         raise ValueError(
             "You do not have permission to create purchases for this branch."
         )
@@ -458,6 +459,7 @@ def create_purchase(
         branch=branch,
         supplier=supplier,
         transaction_type="PURCHASE",
+        status=next_state(PURCHASE, "DRAFT", "post"),
         remarks=remarks,
         created_by=created_by,
     )

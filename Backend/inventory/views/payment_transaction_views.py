@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError as ModelError
 from django.db.models import Q
 
 from rest_framework import generics, status
@@ -11,7 +12,7 @@ from rest_framework.exceptions import (
 
 from accounts.permissions import is_platform_owner
 
-from subscriptions.utils import check_subscription_write_access
+from inventory.access import check_inventory_write
 
 from inventory.models.payment_transaction_models import PaymentTransaction
 
@@ -71,7 +72,7 @@ class PaymentTransactionBaseView:
         # RETAILER ADMIN
         # ---------------------------------------------
 
-        if user.role in ["superadmin", "admin"]:
+        if user.role == "superadmin":
             return queryset
 
         # ---------------------------------------------
@@ -94,7 +95,7 @@ class PaymentTransactionBaseView:
         if self.request.user.retailer_id != retailer.id:
             raise PermissionDenied("You cannot access another retailer's payment.")
 
-        check_subscription_write_access(retailer)
+        check_inventory_write(self.request.user)
 
 
 # =====================================================
@@ -130,7 +131,7 @@ class PaymentTransactionListCreateView(
             # Branch-level users can only transact
             # against payments belonging to their branch.
 
-            if self.request.user.role not in ["superadmin", "admin"]:
+            if self.request.user.role != "superadmin":
 
                 if not self.request.user.branch_id:
                     raise PermissionDenied("You are not assigned to a branch.")
@@ -144,7 +145,7 @@ class PaymentTransactionListCreateView(
 
         try:
 
-            create_payment_transaction(
+            serializer.instance = create_payment_transaction(
                 payment=payment,
                 amount=serializer.validated_data["amount"],
                 payment_method=serializer.validated_data["payment_method"],
@@ -154,7 +155,7 @@ class PaymentTransactionListCreateView(
                 transaction_date=serializer.validated_data.get("transaction_date"),
             )
 
-        except (ValueError, ValidationError) as exc:
+        except (ValueError, ValidationError, ModelError) as exc:
 
             raise ValidationError(str(exc))
 
@@ -218,7 +219,7 @@ class PaymentTransactionReverseView(
                 remarks=serializer.validated_data.get("remarks", ""),
             )
 
-        except (ValueError, ValidationError) as exc:
+        except (ValueError, ValidationError, ModelError) as exc:
 
             raise ValidationError(str(exc))
 

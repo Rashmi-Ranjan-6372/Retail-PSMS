@@ -32,7 +32,7 @@ class PurchaseReturnItemBaseView:
 
         user = self.request.user
 
-        return user.is_superuser or getattr(user, "role", None) == "superadmin"
+        return user.is_superuser
 
     def check_write_access(self):
 
@@ -69,12 +69,9 @@ class PurchaseReturnItemBaseView:
 
         queryset = queryset.filter(retailer=retailer)
 
-        branch = getattr(user, "branch", None)
-
-        if branch:
-            queryset = queryset.filter(branch=branch)
-
-        return queryset
+        if user.role == "superadmin":
+            return queryset
+        return queryset.filter(branch_id=user.branch_id) if user.branch_id else queryset.none()
 
 
 # =====================================================
@@ -113,7 +110,10 @@ class PurchaseReturnItemListCreateView(
             created_by=user,
         )
 
-        process_purchase_return_item(purchase_return_item)
+        try:
+            process_purchase_return_item(purchase_return_item)
+        except ValueError as error:
+            raise ValidationError(str(error)) from error
 
 
 # =====================================================
@@ -140,16 +140,8 @@ class PurchaseReturnItemDetailView(
 
         self.check_write_access()
 
-        instance = self.get_object()
-
-        purchase_return_item = serializer.save(
-            retailer=instance.retailer,
-            branch=instance.branch,
-            purchase_return=instance.purchase_return,
-            created_by=instance.created_by,
-        )
-
-        process_purchase_return_item(purchase_return_item)
+        # Creating the item already deducted stock. Editing must not deduct it again.
+        raise ValidationError("Processed purchase return items cannot be edited.")
 
     def perform_destroy(self, instance):
 

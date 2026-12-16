@@ -1,4 +1,4 @@
-import { label, names, unique } from "../shared/metrics.js";
+import { label, names, unique } from "../../../shared/reports/metrics.js";
 
 export default {
   filename: "users",

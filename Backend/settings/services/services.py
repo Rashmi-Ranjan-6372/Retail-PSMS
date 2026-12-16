@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from datetime import date
 
 from django.db import transaction
@@ -38,7 +39,10 @@ class FinancialYearService:
             Retailer.objects.select_for_update().get(pk=instance.retailer_id)
             instance = FinancialYear.objects.get(pk=instance.pk)
             for key, value in validated_data.items():
-                setattr(instance, key, value)
+                if key == "is_active":
+                    set_active(instance, value)
+                else:
+                    setattr(instance, key, value)
 
             if validated_data:
                 instance.save(update_fields=[*validated_data, "updated_at"])

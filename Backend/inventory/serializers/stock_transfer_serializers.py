@@ -6,11 +6,18 @@ from inventory.models.stock_transfer_models import StockTransfer
 
 class StockTransferSerializer(serializers.ModelSerializer):
 
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
+    product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
+    batch_no = serializers.CharField(source="batch.batch_no", read_only=True, allow_null=True)
+    from_name = serializers.CharField(source="from_branch.name", read_only=True, allow_null=True)
+    to_name = serializers.CharField(source="to_branch.name", read_only=True, allow_null=True)
+
     class Meta:
         model = StockTransfer
         fields = "__all__"
 
         read_only_fields = [
+            "status",
             "retailer",
             "transfer_no",
             "total_cost",

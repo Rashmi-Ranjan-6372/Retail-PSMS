@@ -24,6 +24,8 @@ class Sales(models.Model):
     due_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS, default="UNPAID")
     status = models.CharField(max_length=20, choices=SALE_STATUS, default="DRAFT")
+    combined_paid_at_checkout = models.DecimalField(max_digits=12, decimal_places=2, null=True, editable=False)
+    previous_dues = models.JSONField(default=list, editable=False, blank=True)
     remarks = models.TextField(null=True, blank=True)
 
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
@@ -84,6 +86,18 @@ class Sales(models.Model):
                 name="sales_due_matches_net_paid",
             ),
         ]
+
+    @property
+    def outstanding(self):
+        credits = sum(r.total_amount - r.refund_amount for r in self.sales_returns.all()
+                      if r.status == "COMPLETED")
+        return max(self.due_amount - credits, 0)
+
+    @property
+    def balance_status(self):
+        if not self.outstanding:
+            return "PAID"
+        return "PARTIAL" if self.outstanding < self.net_amount else "UNPAID"
 
     def clean(self):
         super().clean()

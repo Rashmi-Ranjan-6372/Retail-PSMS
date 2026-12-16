@@ -1,3 +1,4 @@
+import PageNavigation from "../../../components/common/layout/PageNavigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert, AlertIcon, Badge, Box, Button, Checkbox, FormControl, FormHelperText,
@@ -174,6 +175,7 @@ export default function FinancialYears() {
 
   return (
     <Box>
+      <PageNavigation />
       <PageHeader title="Financial Years" mb={3} subtitle={scope ? `Managing ${scopeLabel}` : undefined}
         actions={
           <HStack spacing={2} flexWrap="wrap">

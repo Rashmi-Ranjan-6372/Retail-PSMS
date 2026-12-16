@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.conf import settings
@@ -299,7 +300,7 @@ class UserSession(RetailerBranchAutoFillMixin):
     revoked_at = models.DateTimeField(null=True, blank=True)
 
     def revoke(self):
-        self.is_active = False
+        set_active(self, False)
         self.revoked_at = timezone.now()
         self.save(update_fields=["is_active", "revoked_at"])
 

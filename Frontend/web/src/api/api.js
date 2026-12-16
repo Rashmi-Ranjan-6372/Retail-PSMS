@@ -1,6 +1,6 @@
 
 import axios from "axios";
-import { API_BASE_URL, ENDPOINTS } from "./endpoints";
+import { API_BASE_URL, ENDPOINTS } from "./endpoints.js";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -10,6 +10,8 @@ const api = axios.create({
 const isPublicAuthRequest = (url = "") => {
   const publicEndpoints = [
     ENDPOINTS.LOGIN,
+    ENDPOINTS.SMTP_RECOVERY_VERIFY,
+    ENDPOINTS.SMTP_RECOVERY_SETUP,
     ENDPOINTS.VERIFY_OTP,
     ENDPOINTS.RESEND_OTP,
     ENDPOINTS.FORGOT_PASSWORD,
@@ -21,105 +23,100 @@ const isPublicAuthRequest = (url = "") => {
   return publicEndpoints.some((endpoint) => url.includes(endpoint));
 };
 
-// REQUEST INTERCEPTOR
-// REQUEST INTERCEPTOR
-api.interceptors.request.use(
-  (config) => {
-    config.headers = config.headers || {};
+// Expiry is a scheduling hint only. The server still validates each token.
+function expiresSoon(token) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(payload));
+    return Number.isFinite(exp) && exp * 1000 <= Date.now() + 30000;
+  } catch {
+    return false;
+  }
+}
 
-    if (isPublicAuthRequest(config.url)) {
-      delete config.headers.Authorization;
-      return config;
-    }
+function endSession() {
+  for (const key of ["accessToken", "refreshToken", "user"]) {
+    localStorage.removeItem(key);
+  }
+  if (window.location.pathname !== "/login") window.location.replace("/login");
+}
 
-    const token = localStorage.getItem("accessToken");
+const pending = new Map();
+let lastRotation;
 
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    } else {
-      delete config.headers.Authorization;
-    }
+function refreshAccess(refresh) {
+  if (pending.has(refresh)) return pending.get(refresh);
 
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+  const previous = localStorage.getItem("accessToken");
+  const request = axios
+    .post(API_BASE_URL + ENDPOINTS.REFRESH_TOKEN.slice(1),
+      { refresh }, { timeout: 15000 })
+    .then(({ data }) => {
+      if (localStorage.getItem("refreshToken") !== refresh) {
+        throw new Error("Session changed during refresh");
+      }
+      if (!data.access) throw new Error("Missing access token");
+      if (data.refresh) localStorage.setItem("refreshToken", data.refresh);
+      localStorage.setItem("accessToken", data.access);
+      lastRotation = { previous, current: data.access };
+      return data.access;
+    })
+    .catch((error) => {
+      if ([400, 401, 403].includes(error.response?.status) &&
+          localStorage.getItem("refreshToken") === refresh) {
+        endSession();
+      }
+      throw error;
+    })
+    .finally(() => pending.delete(refresh));
 
-let refreshPromise = null;
+  pending.set(refresh, request);
+  return request;
+}
 
-// RESPONSE INTERCEPTOR
+api.interceptors.request.use(async (config) => {
+  delete config.headers.Authorization;
+  if (isPublicAuthRequest(config.url)) return config;
+
+  let token = localStorage.getItem("accessToken");
+  const refresh = localStorage.getItem("refreshToken");
+  if (config._retry && config._retry !== token) {
+    throw new Error("Session changed before retry");
+  }
+  if (!config._retry && refresh && (pending.has(refresh) || expiresSoon(token))) {
+    token = await refreshAccess(refresh);
+  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (config.url === ENDPOINTS.LOGOUT) {
+    config.data = { refresh: localStorage.getItem("refreshToken") };
+  }
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
-
   async (error) => {
-    const originalRequest = error.config;
-
-    if (!originalRequest || error.response?.status !== 401) {
-      return Promise.reject(error);
+    const config = error.config;
+    if (!config || error.response?.status !== 401 || isPublicAuthRequest(config.url)) {
+      throw error;
     }
 
-    if (
-      isPublicAuthRequest(originalRequest.url) ||
-      originalRequest._retry
-    ) {
-      return Promise.reject(error);
-    }
-
-    const refreshToken = localStorage.getItem("refreshToken");
-
-    if (!refreshToken) {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      window.location.href = "/login";
-      return Promise.reject(error);
-    }
-
-    originalRequest._retry = true;
-
-    try {
-      if (!refreshPromise) {
-        refreshPromise = axios
-          .post(
-            `${API_BASE_URL}${ENDPOINTS.REFRESH_TOKEN.replace(/^\//, "")}`,
-            { refresh: refreshToken }
-          )
-          .then((response) => {
-            const newAccess = response.data.access;
-            const newRefresh = response.data.refresh;
-
-            if (!newAccess) {
-              throw new Error("Access token missing from refresh response");
-            }
-
-            localStorage.setItem("accessToken", newAccess);
-
-            if (newRefresh) {
-              localStorage.setItem("refreshToken", newRefresh);
-            }
-
-            api.defaults.headers.common.Authorization =
-              `Bearer ${newAccess}`;
-
-            return newAccess;
-          })
-          .finally(() => {
-            refreshPromise = null;
-          });
+    const current = localStorage.getItem("accessToken");
+    const sent = config.headers.Authorization?.slice(7);
+    if (sent !== current) {
+      // A late 401 can arrive after another request has rotated the tokens.
+      if (config._retry || !current || lastRotation?.previous !== sent ||
+          lastRotation?.current !== current) throw error;
+      config._retry = current;
+    } else {
+      const refresh = localStorage.getItem("refreshToken");
+      if (!refresh || config._retry) {
+        endSession();
+        throw error;
       }
-
-      const newAccessToken = await refreshPromise;
-
-      originalRequest.headers.Authorization =
-        `Bearer ${newAccessToken}`;
-
-      return api(originalRequest);
-    } catch (refreshError) {
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      window.location.href = "/login";
-
-      return Promise.reject(refreshError);
+      config._retry = await refreshAccess(refresh);
     }
+    return api(config);
   }
 );
 

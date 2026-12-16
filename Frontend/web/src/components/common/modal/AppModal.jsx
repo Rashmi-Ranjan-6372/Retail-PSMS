@@ -24,6 +24,7 @@ const AppModal = ({
   children,
   footer,
   size = "lg",
+  gutter = modalContent["--modal-gutter"],
   closeOnOverlayClick = false,
 }) => {
   return (
@@ -37,7 +38,7 @@ const AppModal = ({
     >
       <ModalOverlay sx={modalOverlay} />
 
-      <ModalContent sx={modalContent}>
+      <ModalContent sx={{ ...modalContent, "--modal-gutter": gutter }}>
         <ModalHeader sx={modalHeader}>{title}</ModalHeader>
 
         <ModalCloseButton sx={modalCloseButton} />

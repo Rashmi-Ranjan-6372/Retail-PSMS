@@ -8,6 +8,9 @@ from inventory.models.sales_return_item_models import SalesReturnItem
 
 class SalesReturnItemSerializer(serializers.ModelSerializer):
 
+    product_name = serializers.CharField(source="product", read_only=True)
+    batch_no = serializers.CharField(source="batch.batch_no", read_only=True)
+
     class Meta:
         model = SalesReturnItem
         fields = "__all__"
@@ -21,6 +24,12 @@ class SalesReturnItemSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
+
+        parent = attrs.get("sales_return") or getattr(self.instance, "sales_return", None)
+        if self.instance and self.instance.sales_return.status != "DRAFT":
+            raise serializers.ValidationError("Only draft sales returns can be edited.")
+        if parent and parent.status != "DRAFT":
+            raise serializers.ValidationError("Only draft records can be edited.")
 
         request = self.context.get("request")
         instance = self.instance

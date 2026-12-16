@@ -13,10 +13,12 @@ export default function QuickActions({ actions, title = "Quick Actions", area })
     <FormCard as="nav" aria-label={title} sx={{ ...panels.navigation, gridArea: area }}>
       <Heading as="h2" variant="card" mb={spacing.md}>{title}</Heading>
       <SimpleGrid columns={{ base: 2, md: 3, lg: 2 }} gap={spacing.md} flex="1">
-        {actions.map(({ label, path, icon, tone = "teal" }, index) => {
+        {actions.map(({ label, path, icon, tone = "teal", onClick, disabled }, index) => {
           const [accent, tint] = tones[tone];
           return (
-            <InsightCard key={path} as={Link} to={path} accentColor={accent} accentTint={tint}
+            <InsightCard key={path || label}
+              {...(onClick ? { as: "button", type: "button", onClick, disabled } : { as: Link, to: path })}
+              _disabled={{ opacity: 0.55, cursor: "not-allowed" }} accentColor={accent} accentTint={tint}
               animationDelay={index * 50 + "ms"} sx={panels.shortcut}
               _focusVisible={{ outline: "3px solid", outlineColor: accent, outlineOffset: "2px" }}>
               <PanelIcon icon={icon} color={accent} />

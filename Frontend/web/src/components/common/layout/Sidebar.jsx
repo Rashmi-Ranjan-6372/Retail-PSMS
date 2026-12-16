@@ -16,8 +16,9 @@ import { useNavigate, useLocation } from "react-router-dom";
 import useAuth from "../../../hooks/useAuth";
 import { getSidebarByRole } from "../../../config/navigation";
 
-import DefaultLogo from "../../../assets/pharmacy-icons/pharmacy-logo.svg";
 
+
+import { navbarWrapper } from "../../../styles/components/layout/navbar";
 import sidebar from "../../../styles/components/layout/sidebar";
 import { colors } from "../../../styles/common/colors";
 
@@ -109,6 +110,7 @@ const MenuItem = ({
   const isActive = activeMenuIds.includes(menuId);
 
   const handleClick = () => {
+    if (item.disabled) return;
     if (hasChildren) {
       if (level === 0) {
         // Only ONE main menu can be open at a time
@@ -146,12 +148,14 @@ const MenuItem = ({
             lg: `${level === 0 ? 12 : level * 14 + 12}px`,
             "2xl": `${level === 0 ? 16 : level * 16 + 16}px`,
           },
-          cursor: "pointer",
+          cursor: item.disabled ? "not-allowed" : "pointer",
+          opacity: item.disabled ? 0.6 : 1,
         }}
         onClick={handleClick}
         role="button"
-        title={item.label}
-        tabIndex={0}
+        title={item.disabled ? `${item.label} (unavailable)` : item.label}
+        aria-disabled={item.disabled || undefined}
+        tabIndex={item.disabled ? -1 : 0}
         aria-expanded={hasChildren ? isOpen : undefined}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -244,11 +248,11 @@ const SidebarMenuList = ({ menus, defaultOpenState, navigate }) => {
 };
 
 // Main Sidebar Component
-const Sidebar = ({ isOpen = true, onNavigate }) => {
+const Sidebar = ({ isOpen = true, onNavigate, branding }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const { role, user } = useAuth();
+  const { role } = useAuth();
 
   // Get role-based sidebar menus
   const sidebarMenus = useMemo(() => {
@@ -263,10 +267,6 @@ const Sidebar = ({ isOpen = true, onNavigate }) => {
     [sidebarMenus, location.pathname],
   );
 
-  // Company logo fallback
-  const logo =
-    user?.company_logo || user?.logo || user?.organization?.logo || DefaultLogo;
-
   return (
     <Box
       id="app-sidebar"
@@ -274,19 +274,33 @@ const Sidebar = ({ isOpen = true, onNavigate }) => {
       sx={isOpen ? sidebar.sidebarWrapper : sidebar.sidebarCollapsed}
     >
       {/* Sidebar Header */}
-      <Flex sx={sidebar.sidebarHeader}>
-        <Box sx={sidebar.sidebarLogoWrapper}>
+      <Flex sx={{
+        ...sidebar.sidebarHeader,
+        ...(!branding.showName && { height: navbarWrapper.h, minH: navbarWrapper.minH }),
+      }}>
+        <Box sx={{
+          ...sidebar.sidebarLogoWrapper,
+          ...(!branding.showName && { maxW: "52px", maxH: "52px", animation: "none" }),
+        }}>
           <Image
-            src={logo}
-            alt="Company Logo"
-            fallbackSrc={DefaultLogo}
+            src={branding.logo}
+            alt={branding.showName ? "" : branding.name}
             sx={sidebar.sidebarLogoImage}
           />
         </Box>
+        {branding.showName && (
+          <Text fontSize="sm" fontWeight="700" color={colors.textPrimary}
+            maxW="90%" isTruncated title={branding.name}>
+            {branding.name}
+          </Text>
+        )}
       </Flex>
 
       {/* Sidebar Menu */}
-      <Box sx={sidebar.sidebarMenuWrapper}>
+      <Box sx={{
+        ...sidebar.sidebarMenuWrapper,
+        ...(!branding.showName && { pt: "6px" }),
+      }}>
         <SidebarMenuList
           key={`${role}:${location.pathname}`}
           menus={sidebarMenus}

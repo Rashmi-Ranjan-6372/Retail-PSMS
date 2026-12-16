@@ -284,6 +284,7 @@ class ExpenseAdmin(admin.ModelAdmin):
     )
 
     readonly_fields = (
+        "status",
         "total_amount_display",
         "net_payable_amount_display",
         "paid_amount_display",

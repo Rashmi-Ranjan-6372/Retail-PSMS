@@ -1,12 +1,18 @@
+from datetime import timedelta
+from django.utils.timezone import localdate
+from django.db.models.functions import TruncDate
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Max, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.utils.timezone import now
 
+from expenses.models import Expense
 from inventory.models.sales_models import Sales
 from inventory.models.sales_item_models import SalesItem
 from inventory.models.sales_return_models import SalesReturn
+from inventory.models.sales_return_item_models import SalesReturnItem
 
 from inventory.models.stock_transaction_models import StockTransaction
 from inventory.models.stock_transaction_item_models import StockTransactionItem
@@ -158,7 +164,7 @@ class CustomerLedgerService:
             raise ValidationError("Customer ID is required.")
 
         queryset = apply_report_scope(
-            Sales.objects.select_related(
+            Sales.objects.prefetch_related("sales_returns").select_related(
                 "customer",
                 "branch",
             ),
@@ -179,7 +185,120 @@ class CustomerLedgerService:
 class DashboardService:
 
     @staticmethod
-    def get_dashboard(retailer=None, branch=None):
+    def operating_expenses(retailer, branch, day=None):
+        rows = apply_report_scope(Expense.objects.filter(
+            scope="retailer", status__in=["approved", "partially_paid", "paid"],
+        ), retailer, branch)
+        if day:
+            rows = rows.filter(expense_date=day)
+        amounts = rows.aggregate(base=Sum("amount"), tax=Sum("tax_amount"))
+        return (amounts["base"] or Decimal("0")) + (amounts["tax"] or Decimal("0"))
+
+    @staticmethod
+    def gross_profit(completed, retailer, branch, today=None):
+        period = {"created_at__date": today} if today else {}
+        invoices = completed.filter(**period)
+        returns = apply_report_scope(SalesReturn.objects.filter(
+            sales__in=completed, status="COMPLETED", **period,
+        ), retailer, branch)
+        movements = apply_report_scope(
+            StockTransactionItem.objects.filter(transaction__status="POSTED"), retailer, branch,
+        )
+        sold = movements.filter(
+            transaction__transaction_type="SALE", movement_type="OUT",
+            transaction__reference_no__in=invoices.values("invoice_no"),
+        )
+        costs = {
+            (ref, batch): (qty + free, price)
+            for ref, batch, qty, free, price in sold.values_list(
+                "transaction__reference_no", "batch_id", "qty", "free_qty", "purchase_price"
+            )
+        }
+        profit = Decimal("0.00")
+        penny = Decimal("0.01")
+        for invoice in invoices.prefetch_related("items"):
+            lines = list(invoice.items.all())
+            if not lines:
+                return None
+            tax = sum(line.tax_amount for line in lines)
+            if invoice.total_amount:
+                tax = (tax * invoice.net_amount / invoice.total_amount).quantize(penny)
+            profit += invoice.net_amount - tax
+            for line in lines:
+                cost = costs.get((invoice.invoice_no, line.batch_id))
+                if not cost or cost[0] != line.qty + line.free_qty:
+                    return None
+                profit -= cost[0] * cost[1]
+
+        # Returns reduce revenue on the return date. Only stock put back has recoverable cost.
+        for record in returns.prefetch_related("items", "sales__items"):
+            original = {line.batch_id: line for line in record.sales.items.all()}
+            profit -= record.total_amount
+            for item in record.items.all():
+                line = original.get(item.batch_id)
+                if line and line.amount:
+                    profit += (item.amount * line.tax_amount / line.amount).quantize(penny)
+        restocked = movements.filter(
+            transaction__transaction_type="SALES_RETURN", movement_type="IN",
+            transaction__reference_no__in=returns.values("return_no"),
+        )
+        for qty, free, price in restocked.values_list("qty", "free_qty", "purchase_price"):
+            profit += (qty + free) * price
+        return profit
+
+
+    @staticmethod
+    def frequent_customers(invoices, today):
+        visits = invoices.filter(
+            customer__isnull=False,
+            created_at__date__range=(today - timedelta(days=29), today),
+        ).values("customer_id", "customer__name").annotate(
+            visit_days=Count(TruncDate("created_at"), distinct=True),
+            last_visit=Max(TruncDate("created_at")),
+        ).filter(visit_days__gte=2).order_by("-visit_days", "-last_visit", "customer_id")
+        return list(visits[:5])
+
+    @staticmethod
+    def top_products(invoices):
+        returned = SalesReturnItem.objects.filter(
+            sales_return__sales__in=invoices, sales_return__status="COMPLETED",
+            product_id=OuterRef("product_id"),
+        ).order_by().values("product_id").annotate(units=Sum("qty")).values("units")
+        ranked = SalesItem.objects.filter(sales__in=invoices).values(
+            "product_id", "product__name",
+        ).annotate(
+            units=Sum("qty") - Coalesce(Subquery(returned), 0),
+        ).filter(units__gt=0).order_by("-units", "product__name", "product_id")
+        return list(ranked[:5])
+
+
+    @staticmethod
+    def admin_sections(retailer, branch=None):
+        from backups.models import BackupLog
+
+        customers = retailer.retailer_customers.filter(is_active=True)
+        users = retailer.users.filter(is_active=True, is_deleted=False)
+        years = retailer.financial_years.filter(is_active=True)
+        if branch:
+            customers = customers.filter(branch=branch)
+            users = users.filter(branch=branch)
+        year = years.filter(branch=branch).first()
+        if branch and not year:
+            year = years.filter(branch__isnull=True).first()
+
+        return {
+            "branch_name": branch.name if branch else None,
+            "customers": customers.count(),
+            "active_users": users.count(),
+            "financial_year": year.name if year else None,
+            "last_backup": retailer.backups.filter(
+                status=BackupLog.Status.SUCCESS
+            ).order_by("-created_at").values_list("created_at", flat=True).first(),
+        }
+
+
+    @staticmethod
+    def get_dashboard(retailer=None, branch=None, *, include_profit=False):
 
         sales_queryset = apply_report_scope(
             Sales.objects.all(),
@@ -193,7 +312,46 @@ class DashboardService:
             branch=branch,
         )
 
+        today = localdate()
+        start = today - timedelta(days=6)
+        completed = sales_queryset.filter(status="COMPLETED", is_deleted=False)
+        weekly = completed.filter(created_at__date__range=(start, today))
+        daily = {
+            row["day"]: row for row in weekly
+            .annotate(day=TruncDate("created_at")).values("day")
+            .annotate(amount=Sum("net_amount"), invoices=Count("id")).order_by()
+        }
+        purchases = apply_report_scope(StockTransaction.objects.all(), retailer, branch).filter(
+            transaction_type="PURCHASE", status="POSTED", created_at__date=today,
+        )
+        available = stock_queryset.filter(
+            product__is_active=True, branch__is_active=True, available_qty__gt=0,
+            is_expired=False, expiry_date__gte=today,
+        )
+        expiring = available.filter(expiry_date__lte=today + timedelta(days=30))
+
+        gross = DashboardService.gross_profit(completed, retailer, branch, today) if include_profit else None
+        expenses = DashboardService.operating_expenses(retailer, branch, today) if include_profit else None
         return {
+            "frequent_customers": DashboardService.frequent_customers(completed, today),
+            "top_products": DashboardService.top_products(weekly),
+            "billing": [
+                daily.get(day, {"day": day, "amount": 0, "invoices": 0})
+                for day in (start + timedelta(days=i) for i in range(7))
+            ],
+            "purchases_today": get_decimal_sum(purchases, "total_amount"),
+            "gross_profit_today": gross,
+            "expenses_today": expenses,
+            "net_profit_today": gross - expenses if gross is not None else None,
+            "available_units": available.aggregate(units=Sum("available_qty"))["units"] or 0,
+            "available_batches": available.count(),
+            "recent_invoices": list(completed.order_by("-created_at", "-pk").values(
+                "id", "invoice_no", "created_at", "branch__name", "net_amount",
+            )[:10]),
+            "expiring_count": expiring.count(),
+            "expiring_batches": list(expiring.order_by("expiry_date", "pk").values(
+                "id", "product__name", "branch__name", "batch_no", "expiry_date", "available_qty",
+            )[:5]),
             "total_sales": get_decimal_sum(
                 sales_queryset,
                 "net_amount",
@@ -352,6 +510,7 @@ class ProductLedgerService:
 
         queryset = apply_report_scope(
             StockTransactionItem.objects.select_related(
+                "transaction",
                 "product",
                 "branch",
             ),
@@ -374,7 +533,7 @@ class ProductLedgerService:
 class ProfitLossService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, *, include_profit=False):
 
         sales_queryset = apply_report_scope(
             Sales.objects.all(),
@@ -390,6 +549,13 @@ class ProfitLossService:
             branch=branch,
         )
 
+        gross = expenses = None
+        if include_profit:
+            sales_queryset = sales_queryset.filter(status="COMPLETED", is_deleted=False)
+            purchase_queryset = purchase_queryset.filter(status="POSTED")
+            gross = DashboardService.gross_profit(sales_queryset, retailer, branch)
+            expenses = DashboardService.operating_expenses(retailer, branch)
+
         sales_total = get_decimal_sum(
             sales_queryset,
             "net_amount",
@@ -404,14 +570,12 @@ class ProfitLossService:
             "overall": {
                 "sales": sales_total,
                 "purchase": purchase_total,
-                "profit": None,
+                "gross_profit": gross,
+                "expenses": expenses,
+                "profit": gross - expenses if gross is not None else None,
             },
             "branch_wise": [],
-            "message": (
-                "Profit calculation requires the cost of goods sold "
-                "(COGS), sales returns, and applicable adjustments. "
-                "Sales minus purchases is not actual profit."
-            ),
+            "message": "Profit uses recorded COGS, sales returns and approved operating expenses.",
         }
 
 
@@ -528,7 +692,7 @@ class SalesReportService:
     ):
 
         queryset = apply_report_scope(
-            Sales.objects.select_related(
+            Sales.objects.prefetch_related("sales_returns").select_related(
                 "customer",
                 "branch",
             ),
@@ -561,30 +725,18 @@ class SalesReportService:
                 customer_id=filters["customer"],
             )
 
+        # Use the same outstanding balance as checkout, including return credits.
+        invoices = list(queryset.order_by("-created_at"))
         if filters.get("payment_status"):
-            queryset = queryset.filter(
-                payment_status=filters["payment_status"],
-            )
-
-        summary = {
-            "total_sales": get_decimal_sum(
-                queryset,
-                "net_amount",
-            ),
-            "total_paid": get_decimal_sum(
-                queryset,
-                "paid_amount",
-            ),
-            "total_due": get_decimal_sum(
-                queryset,
-                "due_amount",
-            ),
-            "invoice_count": queryset.count(),
-        }
-
+            invoices = [sale for sale in invoices if sale.balance_status == filters["payment_status"]]
         return {
-            "summary": summary,
-            "data": queryset.order_by("-created_at"),
+            "summary": {
+                "total_sales": sum((sale.net_amount for sale in invoices), Decimal("0.00")),
+                "total_paid": sum((sale.paid_amount for sale in invoices), Decimal("0.00")),
+                "total_due": sum((sale.outstanding for sale in invoices), Decimal("0.00")),
+                "invoice_count": len(invoices),
+            },
+            "data": invoices,
         }
 
 

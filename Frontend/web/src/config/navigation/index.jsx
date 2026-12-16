@@ -1,12 +1,12 @@
 import { ROLES } from "../roles";
 
-import adminSidebar from "./adminSidebar";
-import cashierSidebar from "./cashierSidebar";
-import pharmacistSidebar from "./pharmacistSidebar";
+import adminSidebar from "../../pages/retailer/navigation/adminSidebar";
+import cashierSidebar from "../../pages/retailer/navigation/cashierSidebar";
+import pharmacistSidebar from "../../pages/retailer/navigation/pharmacistSidebar";
 import platformOwnerSidebar from "./platformOwnerSidebar";
-import staffSidebar from "./staffSidebar";
-import storeManagerSidebar from "./storeManagerSidebar";
-import superAdminSidebar from "./superAdminSidebar";
+import staffSidebar from "../../pages/retailer/navigation/staffSidebar";
+import storeManagerSidebar from "../../pages/retailer/navigation/storeManagerSidebar";
+import superAdminSidebar from "../../pages/retailer/navigation/superAdminSidebar";
 
 const sidebarMap = {
   [ROLES.ADMIN]: adminSidebar,

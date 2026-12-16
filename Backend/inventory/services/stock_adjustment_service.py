@@ -1,3 +1,4 @@
+from inventory.fsm import ADJUSTMENT, next_state
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -50,8 +51,10 @@ def process_stock_adjustment(stock_adjustment, request=None):
     # PREVENT DUPLICATE PROCESSING
     # =====================================================
 
-    if stock_adjustment.is_processed:
-        raise ValidationError("Stock adjustment has already been processed.")
+    try:
+        processed = next_state(ADJUSTMENT, stock_adjustment.is_processed, "process")
+    except ValueError as error:
+        raise ValidationError("Stock adjustment has already been processed.") from error
 
     # =====================================================
     # VALIDATE RETAILER
@@ -214,7 +217,7 @@ def process_stock_adjustment(stock_adjustment, request=None):
 
     stock_adjustment.total_value = Decimal(qty) * unit_price
 
-    stock_adjustment.is_processed = True
+    stock_adjustment.is_processed = processed
 
     stock_adjustment.save(
         update_fields=[
@@ -228,10 +231,10 @@ def process_stock_adjustment(stock_adjustment, request=None):
     # AUDIT LOG
     # =====================================================
 
-    if request:
+    if request or user:
 
         create_audit_log(
-            user=request.user,
+            user=request.user if request else user,
             action="update",
             model_name="StockAdjustment",
             object_id=stock_adjustment.id,

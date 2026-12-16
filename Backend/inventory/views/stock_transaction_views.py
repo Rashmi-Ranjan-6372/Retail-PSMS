@@ -13,62 +13,22 @@ from inventory.serializers.stock_transaction_serializers import (
 )
 
 from accounts.permissions import IsAdminOrStaff
-from subscriptions.utils import check_subscription_write_access
+from branches.mixins import BranchFilterMixin
+from inventory.access import check_inventory_write
 
 # =====================================================
 # STOCK TRANSACTION BASE VIEW
 # =====================================================
 
 
-class StockTransactionBaseView:
-
-    def is_platform_admin(self):
-
-        user = self.request.user
-
-        return user.is_superuser or getattr(user, "role", None) == "superadmin"
+class StockTransactionBaseView(BranchFilterMixin):
+    queryset = StockTransaction.objects.select_related(
+        "retailer", "branch", "supplier", "customer", "created_by",
+    ).prefetch_related("items__product", "items__batch")
 
     def check_write_access(self):
-
-        if self.is_platform_admin():
-            return
-
-        retailer = getattr(self.request.user, "retailer", None)
-
-        if not retailer:
-            raise PermissionDenied("Retailer account is not associated with this user.")
-
-        check_subscription_write_access(retailer)
-
-    def get_queryset(self):
-
-        user = self.request.user
-
-        queryset = StockTransaction.objects.select_related(
-            "retailer",
-            "branch",
-            "supplier",
-            "customer",
-            "created_by",
-        )
-
-        if self.is_platform_admin():
-            return queryset
-
-        retailer = getattr(user, "retailer", None)
-
-        if not retailer:
-            return queryset.none()
-
-        queryset = queryset.filter(retailer=retailer)
-
-        branch = getattr(user, "branch", None)
-
-        if branch:
-            queryset = queryset.filter(branch=branch)
-
-        return queryset
-
+        if not self.is_platform_owner():
+            check_inventory_write(self.request.user)
 
 # =====================================================
 # STOCK TRANSACTION LIST + CREATE

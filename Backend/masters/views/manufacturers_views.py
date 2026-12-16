@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -236,7 +237,7 @@ class ManufacturerSoftDeleteView(generics.UpdateAPIView):
                 "message": "Manufacturer already inactive"
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        manufacturer.is_active = False
+        set_active(manufacturer, False)
         manufacturer.save()
 
         create_audit_log(
@@ -284,7 +285,7 @@ class ManufacturerRestoreView(generics.UpdateAPIView):
                 "message": "Manufacturer already active"
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        manufacturer.is_active = True
+        set_active(manufacturer, True)
         manufacturer.save()
 
         create_audit_log(

@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 
@@ -257,7 +258,7 @@ class ProductCategoryDeactivateAPIView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            category.is_active = False
+            set_active(category, False)
             category.save(update_fields=["is_active", "updated_at"])
 
             return Response(
@@ -294,7 +295,7 @@ class ProductCategoryRestoreAPIView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            category.is_active = True
+            set_active(category, True)
             category.save(update_fields=["is_active", "updated_at"])
 
             return Response(

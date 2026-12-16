@@ -1,3 +1,4 @@
+from inventory.fsm import payment_state
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -40,45 +41,18 @@ def validate_transaction_amount(value):
 # =====================================================
 
 
-def recalculate_payment_balance(payment):
-
-    transactions = PaymentTransaction.objects.filter(payment=payment)
-
-    total_paid = Decimal("0.00")
-    total_reversed = Decimal("0.00")
-
-    for item in transactions:
-
-        if item.transaction_type == "PAYMENT":
-
-            total_paid += item.amount
-
-        elif item.transaction_type == "REVERSAL":
-
-            total_reversed += item.amount
-
-    net_paid = total_paid - total_reversed
-
-    if net_paid < Decimal("0.00"):
-
-        raise ValidationError("Payment balance cannot become negative.")
-
-    if net_paid > payment.amount:
-
-        raise ValidationError("Total paid amount cannot exceed the payable amount.")
-
-    payment.paid_amount = net_paid
-
-    payment.save(
-        update_fields=[
-            "paid_amount",
-            "due_amount",
-            "status",
-            "updated_at",
-        ]
-    )
-
-    return payment
+def apply_payment_change(payment, delta):
+    # The caller holds a row lock. Older bills can include a payment made
+    # when the bill was opened, before individual transactions were recorded.
+    paid = payment.paid_amount + delta
+    if paid < 0 or paid > payment.amount:
+        raise ValidationError("Payment would put the balance outside the bill amount.")
+    try:
+        payment.status = payment_state(payment.status, paid, payment.amount, delta)
+    except ValueError as error:
+        raise ValidationError(str(error)) from error
+    payment.paid_amount = paid
+    payment.save(update_fields=["paid_amount"])
 
 
 # =====================================================
@@ -146,7 +120,7 @@ def create_payment_transaction(
     # UPDATE PAYMENT BALANCE
     # ---------------------------------------------
 
-    recalculate_payment_balance(payment)
+    apply_payment_change(payment, amount)
 
     return payment_transaction
 
@@ -223,6 +197,6 @@ def reverse_payment_transaction(
     # RECALCULATE PAYMENT BALANCE
     # ---------------------------------------------
 
-    recalculate_payment_balance(payment)
+    apply_payment_change(payment, -original.amount)
 
     return reversal

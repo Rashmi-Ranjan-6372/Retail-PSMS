@@ -57,11 +57,6 @@ export const rightSection = {
   m: 0,
 };
 
-export const branchWrapper = {
-  minW: { base: "118px", md: "150px", xl: "220px" },
-  flexShrink: 0,
-};
-
 export const dateTimePill = {
   px: 3,
   py: 2,
@@ -229,7 +224,6 @@ export default {
   navbarWrapper,
   searchWrapper,
   rightSection,
-  branchWrapper,
   dateTimePill,
   platformPill,
   notificationWrapper,

@@ -318,6 +318,10 @@ CELERY_ENABLE_UTC = True
 
 # Check the saved backup schedule without restarting Beat when it changes.
 CELERY_BEAT_SCHEDULE = {
+    "recurring-retailer-expenses": {
+        "task": "expenses.tasks.generate_recurring_expenses",
+        "schedule": 3600.0,
+    },
     "retailer-settings-backups": {
         "task": "settings.tasks.run_settings_backups",
         "schedule": 60.0,

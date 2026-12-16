@@ -7,10 +7,7 @@ from django.db.models.functions import Coalesce
 from inventory.models.purchase_return_models import PurchaseReturn
 from inventory.models.purchase_return_item_models import PurchaseReturnItem
 
-from subscriptions.utils import (
-    check_subscription_write_access,
-    validate_branch_subscription,
-)
+from subscriptions.utils import check_subscription_write_access
 
 # =====================================================
 # UPDATE PURCHASE RETURN TOTALS
@@ -37,7 +34,6 @@ def update_purchase_return_totals(purchase_return):
 
     check_subscription_write_access(purchase_return.retailer)
 
-    validate_branch_subscription(purchase_return.retailer)
 
     # =====================================================
     # GET TOTAL AMOUNT

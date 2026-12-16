@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
@@ -527,7 +528,7 @@ class SalesOfferSoftDeleteAPIView(APIView):
 
         check_offer_subscription(request.user, offer.retailer)
 
-        offer.is_active = False
+        set_active(offer, False)
         offer.deleted_at = timezone.now()
 
         offer.save(update_fields=["is_active", "deleted_at", "updated_at"])
@@ -580,7 +581,7 @@ class SalesOfferActivateAPIView(APIView):
 
         check_offer_subscription(request.user, offer.retailer)
 
-        offer.is_active = True
+        set_active(offer, True)
         offer.deleted_at = None
 
         offer.save(update_fields=["is_active", "deleted_at", "updated_at"])

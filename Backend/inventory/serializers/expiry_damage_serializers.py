@@ -5,6 +5,10 @@ from inventory.models.expiry_damage_models import ExpiryDamage
 
 class ExpiryDamageSerializer(serializers.ModelSerializer):
 
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
+    product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
+    batch_no = serializers.CharField(source="batch.batch_no", read_only=True, allow_null=True)
+
     class Meta:
         model = ExpiryDamage
 

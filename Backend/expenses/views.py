@@ -1,3 +1,12 @@
+from uuid import uuid4
+from pathlib import Path
+from django.db import transaction
+from django.db.models import Prefetch
+from django.http import FileResponse
+from django.utils import timezone
+from .models import ExpenseAttachment, ExpensePayment, RecurringExpense
+from .serializers import ExpenseAttachmentSerializer, RecurringExpenseSerializer
+from .tasks import generate_due
 from django.shortcuts import get_object_or_404
 
 from rest_framework.views import APIView
@@ -15,6 +24,7 @@ from .serializers import (
 
 from .services import (
     is_platform_owner,
+    check_expense_write,
     validate_user,
     validate_expense_access,
     validate_create_permission,
@@ -133,12 +143,25 @@ def get_category_queryset(user):
 # ==========================================================
 
 
-class ExpenseListCreateView(APIView):
+class ExpenseView(APIView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            check_expense_write(request.user)
+
+
+class ExpenseListCreateView(ExpenseView):
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        expenses = get_expense_queryset(request.user).order_by(
+        expenses = get_expense_queryset(request.user).select_related(
+            "vendor", "rejected_by",
+        ).prefetch_related(
+            "attachments",
+            Prefetch("payments", queryset=ExpensePayment.objects.filter(status="completed"),
+                     to_attr="completed_payments"),
+        ).order_by(
             "-expense_date",
             "-created_at",
         )
@@ -154,6 +177,7 @@ class ExpenseListCreateView(APIView):
             serializer.data,
         )
 
+    @transaction.atomic
     def post(self, request):
         user = request.user
 
@@ -175,6 +199,35 @@ class ExpenseListCreateView(APIView):
             request=request,
         )
 
+        direct = user.role == "superadmin" and not is_platform_owner(user)
+        method = request.data.get("payment_method")
+        if direct and method and method not in dict(Expense.PAYMENT_METHOD_CHOICES):
+            raise ValidationError("Invalid payment method.")
+        if direct and not expense.branch_id:
+            raise ValidationError("Select a branch.")
+        if direct and not isinstance(request.data.get("payment_reference", ""), str):
+            raise ValidationError("Invalid payment reference.")
+        if direct and expense.expense_date > timezone.localdate():
+            raise ValidationError("Use a recurring schedule for future expenses.")
+        bill = request.FILES.get("file")
+        if bill:
+            original = bill.name
+            bill.name = uuid4().hex + Path(original).suffix.lower()
+            attachment = ExpenseAttachmentSerializer(
+                data={"file": bill, "expense": expense.pk, "file_name": original},
+                context={"request": request},
+            )
+            attachment.is_valid(raise_exception=True)
+        if direct:
+            expense = approve_expense(user=user, expense_id=expense.pk, request=request)
+            if method:
+                expense = mark_expense_paid(
+                    user=user, expense_id=expense.pk, payment_method=method,
+                    payment_reference=request.data.get("payment_reference"), request=request,
+                )
+        if bill:
+            attachment.save()
+
         response_serializer = ExpenseSerializer(
             expense,
             context={"request": request},
@@ -192,7 +245,7 @@ class ExpenseListCreateView(APIView):
 # ==========================================================
 
 
-class ExpenseDetailView(APIView):
+class ExpenseDetailView(ExpenseView):
 
     permission_classes = [IsAuthenticated]
 
@@ -266,7 +319,7 @@ class ExpenseDetailView(APIView):
 # ==========================================================
 
 
-class ExpenseCategoryListCreateView(APIView):
+class ExpenseCategoryListCreateView(ExpenseView):
 
     permission_classes = [IsAuthenticated]
 
@@ -335,7 +388,7 @@ class ExpenseCategoryListCreateView(APIView):
 # ==========================================================
 
 
-class ApproveExpenseView(APIView):
+class ApproveExpenseView(ExpenseView):
 
     permission_classes = [IsAuthenticated]
 
@@ -362,7 +415,7 @@ class ApproveExpenseView(APIView):
 # ==========================================================
 
 
-class MarkExpensePaidView(APIView):
+class MarkExpensePaidView(ExpenseView):
 
     permission_classes = [IsAuthenticated]
 
@@ -419,7 +472,7 @@ class MarkExpensePaidView(APIView):
 # ==========================================================
 
 
-class CancelExpenseView(APIView):
+class CancelExpenseView(ExpenseView):
 
     permission_classes = [IsAuthenticated]
 
@@ -450,3 +503,47 @@ class CancelExpenseView(APIView):
             "Expense cancelled successfully.",
             serializer.data,
         )
+
+class BillDownload(ExpenseView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, filename):
+        bills = ExpenseAttachment.objects.filter(expense__in=get_expense_queryset(request.user))
+        bill = get_object_or_404(bills, file__endswith="/" + filename)
+        return FileResponse(bill.file.open("rb"), as_attachment=True, filename=bill.file_name)
+
+
+class RecurringView(ExpenseView):
+    permission_classes = [IsAuthenticated]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.user.role != "superadmin" or not request.user.retailer_id:
+            raise PermissionDenied()
+        self.rows = RecurringExpense.objects.filter(scope="retailer", retailer=request.user.retailer)
+
+    def get(self, request):
+        rows = self.rows.select_related("category", "branch", "created_by", "retailer")
+        return success_response("Schedules loaded.", RecurringExpenseSerializer(rows, many=True).data)
+
+    @transaction.atomic
+    def post(self, request):
+        form = RecurringExpenseSerializer(data={**request.data, "next_run_date": request.data.get("start_date")},
+                                          context={"request": request})
+        form.is_valid(raise_exception=True)
+        fields = form.validated_data
+        if not fields.get("branch") or fields["start_date"] < timezone.localdate():
+            raise ValidationError("Select a branch and a start date from today onwards.")
+        if fields.get("end_date") and fields["end_date"] < fields["start_date"]:
+            raise ValidationError("End date precedes the first expense.")
+        schedule = form.save()
+        generate_due(schedule.pk)
+        schedule.refresh_from_db()
+        return success_response("Schedule created.", RecurringExpenseSerializer(schedule).data, 201)
+
+    @transaction.atomic
+    def patch(self, request):
+        schedule = get_object_or_404(self.rows.select_for_update(), pk=request.data.get("id"))
+        schedule.is_active = False
+        schedule.save(update_fields=["is_active", "updated_at"])
+        return success_response("Schedule stopped.")

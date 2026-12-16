@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from .fsm import available_actions
 from .models import (
     ExpenseCategory,
     ExpenseVendor,
@@ -331,6 +332,15 @@ class ExpenseVendorSerializer(serializers.ModelSerializer):
 # ==========================================================
 
 class ExpenseSerializer(serializers.ModelSerializer):
+    available_actions = serializers.SerializerMethodField()
+    bill = serializers.SerializerMethodField()
+
+    def get_available_actions(self, expense):
+        return available_actions(expense.status)
+
+    def get_bill(self, expense):
+        return next((row.file.name.split("/")[-1] for row in expense.attachments.all()), None)
+
 
     retailer_name = serializers.CharField(
         source="retailer.name",
@@ -410,6 +420,8 @@ class ExpenseSerializer(serializers.ModelSerializer):
             "vendor",
             "vendor_display_name",
             "expense_number",
+            "bill",
+            "available_actions",
             "title",
             "description",
             "expense_date",

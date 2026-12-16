@@ -1,3 +1,6 @@
+from types import SimpleNamespace
+from unittest.mock import patch
+from rest_framework.test import APIClient
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -115,6 +118,7 @@ class ReportScopeTest(ReportTestBase):
 
         queryset = apply_report_scope(
             Sales.objects.all(),
+            retailer=self.retailer,
             branch=self.branch,
         )
 
@@ -130,6 +134,23 @@ class ReportScopeTest(ReportTestBase):
 
 
 class DashboardReportTest(ReportTestBase):
+
+    def test_dashboard_billing(self):
+        from reports.serializers.serializers import DashboardSerializer
+
+        sale = self.create_sale(self.retailer, self.branch, Decimal("85"))
+        Sales.objects.filter(pk=sale.pk).update(status="COMPLETED")
+        self.create_sale(self.retailer, self.branch, Decimal("99"))
+        self.create_purchase(self.retailer, self.branch, Decimal("45"))
+        self.create_purchase(self.other_retailer, self.other_branch, Decimal("40"))
+        data = DashboardSerializer(DashboardService.get_dashboard(self.retailer)).data
+        self.assertEqual([row["id"] for row in data["recent_invoices"]], [sale.pk])
+        self.assertEqual(data["available_batches"], 0)
+        self.assertEqual(len(data["billing"]), 7)
+        self.assertEqual(data["billing"][-1]["amount"], "85.00")
+        self.assertEqual(data["billing"][-1]["invoices"], 1)
+        self.assertEqual(data["billing"][0]["invoices"], 0)
+        self.assertEqual(data["purchases_today"], "45.00")
 
     def test_dashboard_summary(self):
 
@@ -257,6 +278,7 @@ class SalesReportTest(ReportTestBase):
         )
 
         response = SalesReportService.get_sales_report(
+            retailer=self.retailer,
             branch=self.branch,
         )
 
@@ -386,3 +408,28 @@ class StockReportTest(ReportTestBase):
             response["data"].count(),
             0,
         )
+
+
+class RetailerReportEndpointTest(ReportTestBase):
+    @patch("reports.views.views.create_audit_log")
+    def test_admin_reports(self, audit):
+        client = APIClient()
+        client.force_authenticate(user=SimpleNamespace(
+            role="admin", retailer=self.retailer, branch=self.branch,
+            is_active=True, is_authenticated=True, is_superuser=False,
+        ))
+        self.create_sale(self.retailer, self.branch, Decimal("100.00"))
+        self.create_sale(self.other_retailer, self.other_branch, Decimal("200.00"))
+        self.create_purchase(self.retailer, self.branch, Decimal("50.00"))
+        for path, count in [("sales", 1), ("purchase", 1), ("stock", 0)]:
+            with self.subTest(path=path):
+                data = client.get(f"/reports/{path}/").json()["data"]
+                self.assertEqual(len(data["data"]), count)
+                self.assertIn("summary", data)
+        for path in ["expiry", "low-stock", "customer-ledger", "supplier-ledger", "product-ledger"]:
+            with self.subTest(path=path):
+                params = {path.split("-")[0]: 1} if path.endswith("ledger") else {}
+                self.assertEqual(client.get(f"/reports/{path}/", params).json()["data"], [])
+        overall = client.get("/reports/profit-loss/").json()["data"]["overall"]
+        self.assertIsNone(overall["profit"])
+        self.assertEqual(Decimal(overall["sales"]), Decimal("100.00"))

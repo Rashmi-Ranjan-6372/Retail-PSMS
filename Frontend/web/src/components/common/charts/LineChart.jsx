@@ -1,7 +1,7 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { colors } from "../../../styles/common/colors";
 
-const LineChart = ({ data = [], color = colors.primary, formatValue = (value) => value }) => {
+const LineChart = ({ data = [], label = "Retailer registrations over time", color = colors.primary, formatValue = (value) => value }) => {
   const width = Math.max(360, data.length * 64);
   const height = 190;
   const paddingX = 22;
@@ -20,7 +20,7 @@ const LineChart = ({ data = [], color = colors.primary, formatValue = (value) =>
   return (
     <Box overflowX="auto" overflowY="hidden">
       <Box minW={`${width}px`}>
-        <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="220" role="img" aria-label="Retailer registrations over time">
+        <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="220" role="img" aria-label={label}>
           {[0.25, 0.5, 0.75, 1].map((fraction) => {
             const y = height - paddingY - fraction * (height - paddingY * 2);
             return <line key={fraction} x1={paddingX} x2={width - paddingX} y1={y} y2={y} stroke={colors.borderLight} strokeDasharray="4 6" />;
@@ -46,7 +46,7 @@ const LineChart = ({ data = [], color = colors.primary, formatValue = (value) =>
           ))}
         </svg>
       </Box>
-      <Text srOnly>Each point shows the number of retailer registrations for the labeled month.</Text>
+      <Text srOnly>{points.map(point => point.label + " " + formatValue(point.value)).join(", ")}</Text>
     </Box>
   );
 };

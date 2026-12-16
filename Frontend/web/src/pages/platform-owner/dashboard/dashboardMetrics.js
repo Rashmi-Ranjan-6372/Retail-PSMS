@@ -1,4 +1,4 @@
-import { day, label, money } from "../platform-reports/shared/metrics.js";
+import { day, label, money } from "../../shared/reports/metrics.js";
 
 export function dashboardMetrics({ retailers, subscriptions, payments, branches, backups }, now) {
   const month = new Date(now.getFullYear(), now.getMonth(), 1);

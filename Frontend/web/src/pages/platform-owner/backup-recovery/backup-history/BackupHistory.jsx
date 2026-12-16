@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, AlertIcon, Badge, Box, Button, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal } from "@chakra-ui/react";
+import { Badge, Box } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import { FaDownload, FaEllipsisV, FaUndo } from "react-icons/fa";
-import { DataTable, PageHeader } from "../../../../components/common";
-import navbarStyles from "../../../../styles/components/layout/navbar";
-import { colors } from "../../../../styles/common/colors";
-import { tableActionButton } from "../../../../styles/components/buttons/iconButton";
-import { PageNavigation } from "../../../../components/common";
+import { FaDownload, FaUndo } from "react-icons/fa";
+import { DataTable } from "../../../../components/common";
+import { BackupActions, BackupHeader } from "../../../shared/settings/BackupLayout";
 import { downloadBackup, getApiErrorMessage, getBackupHistory } from "../shared/backupApi";
 
 const formatSize = (bytes = 0) => {
@@ -82,45 +79,22 @@ const BackupHistory = () => {
       align: "right",
       sortable: false,
       Cell: (row) => (
-        <Menu placement="bottom-end">
-          <MenuButton
-            as={IconButton}
-            icon={<FaEllipsisV />}
-            aria-label={`Actions for ${row.file_name || "backup"}`}
-            sx={{ ...tableActionButton, color: colors.textSecondary }}
-          />
-          <Portal>
-            <MenuList sx={{ ...navbarStyles.menuList, minW: "170px", p: 2 }} zIndex="dropdown">
-              <MenuItem
-                icon={<FaDownload />}
-                sx={navbarStyles.menuItem}
-                isDisabled={!['success', 'restored'].includes(row.status) || downloadingId === row.id}
-                onClick={() => handleDownload(row)}
-              >
-                {downloadingId === row.id ? "Downloading…" : "Download"}
-              </MenuItem>
-              <MenuItem
-                icon={<FaUndo />}
-                sx={navbarStyles.menuItem}
-                isDisabled={!['success', 'restored'].includes(row.status)}
-                onClick={() => navigate(`/backups/restore?backup_id=${row.id}`)}
-              >
-                Restore
-              </MenuItem>
-            </MenuList>
-          </Portal>
-        </Menu>
+        <BackupActions name={row.file_name || "backup"} actions={[
+          { label: downloadingId === row.id ? "Downloading…" : "Download", icon: <FaDownload />,
+            disabled: !["success", "restored"].includes(row.status) || downloadingId === row.id,
+            onClick: () => handleDownload(row) },
+          { label: "Restore", icon: <FaUndo />, disabled: !["success", "restored"].includes(row.status),
+            onClick: () => navigate(`/backups/restore?backup_id=${row.id}`) },
+        ]} />
       ),
     },
   ], [downloadingId, navigate]);
 
   return (
     <Box>
-      <PageNavigation fallback="/backups/operations" />
-      <PageHeader title="Backup History" subtitle="Review completed and failed platform backups, then download or restore a successful backup." mb={5}>
-        <Button variant="outline" onClick={loadHistory} isLoading={loading}>Refresh</Button>
-      </PageHeader>
-      {error && <Alert status="error" borderRadius="md" mb={4}><AlertIcon />{error}</Alert>}
+      <BackupHeader title="Backup History" fallback="/backups/operations" error={error}
+        subtitle="Review completed and failed platform backups, then download or restore a successful backup."
+        onRefresh={loadHistory} loading={loading} />
       <DataTable columns={columns} data={backups} emptyMessage={loading ? "Loading backup history…" : "No backups have been created yet."} />
     </Box>
   );

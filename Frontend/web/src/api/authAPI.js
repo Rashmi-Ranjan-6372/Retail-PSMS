@@ -18,7 +18,9 @@ export const forgotPassword = (data) => {
 };
 
 export async function resetPassword({ token, otp, password, confirm_password }) {
-  const verification = await api.post(ENDPOINTS.VERIFY_PASSWORD_OTP, { token, otp });
-  if (!verification.data.success) return verification;
+  if (otp !== undefined) {
+    const verification = await api.post(ENDPOINTS.VERIFY_PASSWORD_OTP, { token, otp });
+    if (!verification.data.success) return verification;
+  }
   return api.post(ENDPOINTS.SET_PASSWORD, { token, password, confirm_password });
 }

@@ -6,11 +6,16 @@ from inventory.models.stock_adjustment_models import StockAdjustment
 
 class StockAdjustmentSerializer(serializers.ModelSerializer):
 
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
+    product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
+    batch_no = serializers.CharField(source="batch.batch_no", read_only=True, allow_null=True)
+
     class Meta:
         model = StockAdjustment
         fields = "__all__"
 
         read_only_fields = [
+            "is_processed",
             "retailer",
             "total_value",
             "created_by",

@@ -1,3 +1,7 @@
+import { inventoryMenu, purchaseMenu, salesMenu, reportMenu } from "../../../pages/retailer/navigation/adminSidebar";
+import { settingsMenu, backupMenu, backups } from "../../../pages/retailer/settings/menu";
+import { userMenu } from "../../../pages/retailer/user-management/menu";
+import { masterMenu } from "../../../pages/retailer/navigation/superAdminSidebar";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -39,13 +43,22 @@ const Breadcrumbs = ({ mb = 6 }) => {
 
   const group = [
     ["Account", accountMenu],
+    ["Masters", masterMenu],
+    ["User Management", userMenu],
+    ["Settings", settingsMenu],
+    [backups.label, backupMenu],
     ["Communication Center", communication],
     ["System Settings", settings],
     ["Support Center", supportCenter],
     ["Platform Reports", platformReports],
+    ["Reports", reportMenu],
+    ["Inventory", inventoryMenu],
+    ["Purchases", purchaseMenu],
+    ["Sales", salesMenu],
   ].find(([, items]) => items.some(item => item.path === location.pathname));
   const current = group?.[1].find(item => item.path === location.pathname);
-  const pathnames = location.pathname.split("/").filter(Boolean);
+  const segments = location.pathname.split("/").filter(Boolean);
+  const pathnames = group?.[1] === backupMenu ? segments.slice(1) : segments;
 
   return (
     <Breadcrumb
@@ -72,7 +85,7 @@ const Breadcrumbs = ({ mb = 6 }) => {
         const isCurrent = index === pathnames.length - 1;
 
         const label = group ? (isCurrent ? current.label : group[0]) : (pathnames[0] === "audit" && auditLabels[segment]) || (/^\d+$/.test(segment)
-          ? "Retailer Details"
+          ? (pathnames[0] === "branches" ? "Branch Details" : "Retailer Details")
           : segment
               .replace(/-/g, " ")
               .replace(/\b\w/g, (char) => char.toUpperCase()));

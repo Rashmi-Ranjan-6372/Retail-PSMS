@@ -10,7 +10,6 @@ from inventory.models.sales_return_item_models import SalesReturnItem
 
 from subscriptions.utils import (
     check_subscription_write_access,
-    validate_branch_subscription,
 )
 
 # =====================================================
@@ -37,7 +36,6 @@ def process_sales_return_item(sales_return_item):
     retailer = sales_return_item.retailer
 
     check_subscription_write_access(retailer)
-    validate_branch_subscription(retailer)
 
     # =========================
     # LOCK SALES RETURN
@@ -86,26 +84,10 @@ def process_sales_return_item(sales_return_item):
         raise ValueError("Return quantity must be greater than 0.")
 
     # =========================
-    # CHECK RETURN CONDITION
-    # =========================
+    # Draft items must not change stock before the return is posted.
+    if sales_return.status != "DRAFT":
+        raise ValueError("Only draft returns can be edited.")
 
-    if sales_return_item.return_condition != "RESELLABLE":
-        raise ValueError(
-            "Only resalable returned items can be added to available stock."
-        )
-
-    # =========================
-    # RESTORE STOCK
-    # =========================
-
-    if batch.available_qty + batch.reserved_qty + total_qty > batch.quantity:
-        batch.quantity += total_qty
-
-    batch.available_qty += total_qty
-
-    batch.save(update_fields=["quantity", "available_qty", "updated_at"])
-
-    # =========================
     # UPDATE SALES RETURN TOTAL
     # =========================
 

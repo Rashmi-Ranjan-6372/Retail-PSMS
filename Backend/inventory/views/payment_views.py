@@ -40,7 +40,7 @@ class PaymentBaseView(BranchFilterMixin):
             "branch",
             "supplier",
             "created_by",
-        )
+        ).prefetch_related("transactions")
 
     # -------------------------------------------------
     # QUERYSET FILTERING

@@ -1,4 +1,4 @@
-import RetailerContact from "./RetailerContact";
+import RetailerContact from "../../../retailer/support/RetailerContact";
 import { useEffect, useState } from "react";
 import { Box, Flex, Stack, useToast } from "@chakra-ui/react";
 import { FaPaperPlane, FaSave } from "react-icons/fa";

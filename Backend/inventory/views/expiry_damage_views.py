@@ -3,7 +3,7 @@ from rest_framework.generics import (
     RetrieveUpdateDestroyAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from inventory.models.expiry_damage_models import ExpiryDamage
 from inventory.serializers.expiry_damage_serializers import ExpiryDamageSerializer
@@ -19,7 +19,7 @@ from accounts.permissions import (
     is_platform_owner,
 )
 
-from subscriptions.utils import check_subscription_write_access
+from inventory.access import check_inventory_write
 
 # =====================================================
 # EXPIRY DAMAGE BASE VIEW
@@ -41,19 +41,8 @@ class ExpiryDamageBaseView:
     # -------------------------------------------------
 
     def check_write_access(self):
-
-        user = self.request.user
-
-        # Platform Owner bypasses retailer subscription checks.
-        if self.is_platform_owner_user():
-            return
-
-        retailer = getattr(user, "retailer", None)
-
-        if not retailer:
-            raise PermissionDenied("Retailer account is not associated with this user.")
-
-        check_subscription_write_access(retailer)
+        if not self.is_platform_owner_user():
+            check_inventory_write(self.request.user)
 
     # -------------------------------------------------
     # GET QUERYSET
@@ -124,12 +113,10 @@ class ExpiryDamageListCreateView(
 
         self.check_write_access()
 
-        instance = create_expiry_damage(
-            serializer.validated_data,
-            self.request.user,
-        )
-
-        serializer.instance = instance
+        try:
+            serializer.instance = create_expiry_damage(serializer.validated_data, self.request.user)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
 
 
 # =====================================================

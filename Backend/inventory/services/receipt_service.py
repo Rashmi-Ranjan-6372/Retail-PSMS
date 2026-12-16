@@ -61,7 +61,6 @@ def update_receipt_status(receipt):
     receipt.amount = amount
     receipt.paid_amount = paid_amount
 
-    receipt.calculate_receipt()
 
     try:
 

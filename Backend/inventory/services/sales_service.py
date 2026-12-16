@@ -1,6 +1,8 @@
+from inventory.fsm import INVOICE, next_state
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.utils import timezone
 
 from inventory.models.sales_models import Sales
 from inventory.models.sales_item_models import SalesItem
@@ -10,7 +12,6 @@ from inventory.utils.expiry_checker import is_batch_expired
 
 from subscriptions.utils import (
     check_subscription_write_access,
-    validate_branch_subscription,
 )
 
 from accounts.views import create_audit_log
@@ -18,6 +19,18 @@ from accounts.views import create_audit_log
 # =====================================================
 # DECIMAL VALIDATION
 # =====================================================
+
+
+def previous_dues(queryset, customer_id, branch_id):
+    invoices = queryset.filter(
+        customer_id=customer_id, branch_id=branch_id, status="COMPLETED",
+        is_deleted=False, due_amount__gt=0,
+    ).prefetch_related("sales_returns").order_by("created_at", "pk")
+    return [
+        {"invoice_no": invoice.invoice_no, "created_at": invoice.created_at.isoformat(),
+         "outstanding": format(balance, ".2f")}
+        for invoice in invoices if (balance := invoice.outstanding) > 0
+    ]
 
 
 def get_decimal(value, field_name):
@@ -59,6 +72,43 @@ def calculate_payment_status(net_amount, paid_amount):
 # =====================================================
 
 
+def allocate_fifo(retailer, branch, items):
+    """Lock sellable batches in receipt order, then split each requested product."""
+    products = [item["product"] for item in items if "product" in item]
+    if not products:
+        return items, {}
+    if len(products) != len(items) or len(set(products)) != len(products):
+        raise ValueError("Use one line per product for automatic stock allocation.")
+
+    grouped = {pk: [] for pk in products}
+    locked = {}
+    batches = StockBatch.objects.select_for_update().select_related("product").filter(
+        retailer=retailer, branch=branch, product_id__in=products, product__retailer=retailer,
+        product__is_active=True, product__deleted_at__isnull=True, available_qty__gt=0,
+        is_expired=False, expiry_date__gte=timezone.localdate(),
+    ).order_by("product_id", "created_at", "pk")
+    for batch in batches:
+        grouped[batch.product_id].append(batch)
+        locked[batch.pk] = batch
+
+    allocations = []
+    for item in items:
+        remaining = item["qty"]
+        parts = []
+        for batch in grouped[item["product"]]:
+            qty = min(batch.available_qty, remaining)
+            parts.append({"batch": batch.pk, "qty": qty, "sale_price": batch.sale_price})
+            remaining -= qty
+            if remaining == 0:
+                break
+        if remaining:
+            raise ValueError("Insufficient available stock. Refresh the product list and check quantities.")
+        if "expected" in item and item["expected"] != parts:
+            raise ValueError("Stock or prices changed. Reopen the sale to review the latest batches.")
+        allocations.extend(parts)
+    return allocations, locked
+
+
 @transaction.atomic
 def create_sale(
     *,
@@ -81,7 +131,6 @@ def create_sale(
 
         check_subscription_write_access(retailer)
 
-        validate_branch_subscription(branch)
 
     # =====================================================
     # VALIDATE RETAILER AND BRANCH
@@ -118,6 +167,8 @@ def create_sale(
     # VALIDATE ITEMS AND LOCK BATCHES
     # =====================================================
 
+    items, locked = allocate_fifo(retailer, branch, items)
+    seen = set()
     validated_items = []
     total_amount = Decimal("0.00")
 
@@ -129,7 +180,7 @@ def create_sale(
             raise ValueError("Batch ID is required for every sale item.")
 
         try:
-            batch = (
+            batch = locked.get(batch_id) or (
                 StockBatch.objects.select_for_update()
                 .select_related("product")
                 .get(id=batch_id, retailer=retailer)
@@ -137,6 +188,11 @@ def create_sale(
         except StockBatch.DoesNotExist:
             raise ValueError(f"Stock batch {batch_id} not found.")
 
+        if batch.pk in seen:
+            raise ValueError("Combine duplicate batches into one line.")
+        seen.add(batch.pk)
+        if not batch.product.is_active or batch.product.deleted_at:
+            raise ValueError("Select an active product.")
         if batch.branch_id != branch.id:
             raise ValueError(f"{batch.product.name} does not belong to this branch.")
 
@@ -198,7 +254,7 @@ def create_sale(
 
         discounted_amount = base_amount - item_discount
 
-        tax_amount = discounted_amount * tax_percent / Decimal("100")
+        tax_amount = (discounted_amount * tax_percent / Decimal("100")).quantize(Decimal("0.01"))
 
         final_amount = discounted_amount + tax_amount
 
@@ -236,7 +292,14 @@ def create_sale(
     # CREATE SALE
     # =====================================================
 
+    if not customer and due_amount:
+        raise ValueError("Select a customer for an unpaid balance.")
+
+    dues = previous_dues(
+        Sales.objects.filter(retailer=retailer), customer.pk, branch.pk
+    ) if customer else []
     sale = Sales.objects.create(
+        previous_dues=dues,
         retailer=retailer,
         branch=branch,
         customer=customer,
@@ -246,6 +309,7 @@ def create_sale(
         paid_amount=paid_amount,
         due_amount=due_amount,
         payment_status=payment_status,
+        status=next_state(INVOICE, "DRAFT", "complete"),
         remarks=remarks,
         created_by=created_by,
     )
@@ -254,6 +318,11 @@ def create_sale(
     # DEDUCT STOCK AND CREATE SALE ITEMS
     # =====================================================
 
+    from inventory.models import StockTransaction, StockTransactionItem
+    movement = StockTransaction.objects.create(
+        retailer=retailer, branch=branch, customer=customer, created_by=created_by,
+        transaction_type="SALE", reference_no=sale.invoice_no, total_amount=sale.net_amount,
+    )
     for data in validated_items:
 
         batch = data["batch"]
@@ -265,7 +334,7 @@ def create_sale(
 
         batch.save(update_fields=["quantity", "available_qty", "updated_at"])
 
-        SalesItem.objects.create(
+        line = SalesItem.objects.create(
             retailer=retailer,
             branch=branch,
             sales=sale,
@@ -284,6 +353,13 @@ def create_sale(
     # =====================================================
     # AUDIT LOG
     # =====================================================
+
+        StockTransactionItem.objects.create(
+            retailer=retailer, branch=branch, transaction=movement, product=batch.product,
+            batch=batch, movement_type="OUT", qty=line.qty, free_qty=line.free_qty,
+            purchase_price=batch.purchase_price, sale_price=line.unit_price,
+            expiry_date=batch.expiry_date, available_after=batch.available_qty, created_by=created_by,
+        )
 
     if request:
 
@@ -318,7 +394,6 @@ def update_sales_totals(sale, request=None):
 
     check_subscription_write_access(sale.retailer)
 
-    validate_branch_subscription(sale.branch)
 
     # =====================================================
     # CALCULATE ITEM TOTAL

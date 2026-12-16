@@ -1,3 +1,4 @@
+from .fsm import change_frequency
 from datetime import timedelta
 
 from django.db import transaction
@@ -74,15 +75,19 @@ class SettingsBackupSchedule(APIView):
         row = SettingsSchedule.objects.filter(retailer=request.user.retailer).first() or SettingsSchedule()
         return Response({"frequency": row.frequency, "next_run": row.next_run})
 
+    @transaction.atomic
     def put(self, request):
         form = BackupFrequency(data=request.data)
         form.is_valid(raise_exception=True)
         frequency = form.validated_data["frequency"]
-        row, _ = SettingsSchedule.objects.update_or_create(
-            retailer=request.user.retailer,
-            defaults={"frequency": frequency,
-                      "next_run": timezone.now() + INTERVAL[frequency] if frequency in INTERVAL else None},
+        row, _ = SettingsSchedule.objects.select_for_update().get_or_create(
+            retailer=request.user.retailer
         )
+        change_frequency(row, frequency)
+        row.next_run = None
+        if frequency in INTERVAL:
+            row.next_run = timezone.now() + INTERVAL[frequency]
+        row.save(update_fields=["frequency", "next_run"])
         create_audit_log(request.user, "update", "SettingsSchedule", row.pk,
                          f"Settings backup frequency set to {frequency}", request)
         return self.get(request)

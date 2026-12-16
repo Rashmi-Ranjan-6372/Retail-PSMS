@@ -14,6 +14,9 @@ class PurchaseReturnSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True, allow_null=True)
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
+
     class Meta:
         model = PurchaseReturn
         fields = "__all__"
@@ -21,6 +24,7 @@ class PurchaseReturnSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "retailer",
             "return_no",
+            "status",
             "total_amount",
             "adjusted_amount",
             "created_by",
@@ -32,6 +36,8 @@ class PurchaseReturnSerializer(serializers.ModelSerializer):
 
         request = self.context.get("request")
         instance = self.instance
+        if instance and instance.status != "DRAFT":
+            raise serializers.ValidationError("Only draft purchase returns can be edited.")
 
         retailer = (
             attrs.get("retailer")

@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from django.db import models
 from django.utils import timezone
 from django.conf import settings
@@ -83,7 +84,7 @@ class Branch(models.Model):
         if self.deleted_at is not None:
             return
 
-        self.is_active = False
+        set_active(self, False)
         self.deleted_at = timezone.now()
         self.deleted_by = user
 
@@ -102,7 +103,7 @@ class Branch(models.Model):
         if self.is_active and self.deleted_at is None:
             return
 
-        self.is_active = True
+        set_active(self, True)
         self.deleted_at = None
         self.deleted_by = None
 

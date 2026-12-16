@@ -14,7 +14,7 @@ from accounts.permissions import (
     IsSameRetailerAndBranch,
     is_platform_owner,
 )
-from subscriptions.utils import check_subscription_write_access
+from inventory.access import check_inventory_write
 from branches.mixins import BranchFilterMixin
 
 # =====================================================
@@ -47,16 +47,8 @@ class StockBatchBaseView(BranchFilterMixin):
         )
 
     def check_write_access(self):
-
-        if self.is_platform_owner():
-            return
-
-        retailer = getattr(self.request.user, "retailer", None)
-
-        if not retailer:
-            raise PermissionDenied("Retailer account is not associated with this user.")
-
-        check_subscription_write_access(retailer)
+        if not self.is_platform_owner():
+            check_inventory_write(self.request.user)
 
     def validate_branch(self, branch, retailer):
 

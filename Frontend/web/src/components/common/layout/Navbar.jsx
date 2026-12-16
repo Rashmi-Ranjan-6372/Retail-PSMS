@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -7,6 +7,7 @@ import {
   HStack,
   IconButton,
   Avatar,
+  Image,
   Menu,
   MenuButton,
   MenuList,
@@ -29,7 +30,7 @@ import {
 } from "react-icons/fa";
 
 import useAuth from "../../../hooks/useAuth";
-import { SelectInput } from "../inputs";
+import BranchDropdown from "../../../pages/retailer/branch-management/BranchDropdown";
 import GlobalSearch from "../search/GlobalSearch";
 
 import navbar from "../../../styles/components/layout/navbar";
@@ -37,22 +38,20 @@ import { notificationButton } from "../../../styles/components/buttons";
 import NotificationBell from "./NotificationBell";
 import { colors } from "../../../styles/common/colors";
 
-const dateFormatter = new Intl.DateTimeFormat("en-IN", {
-  weekday: "short",
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
-
-const timeFormatter = new Intl.DateTimeFormat("en-IN", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: true,
-});
+function clockFormatters(timeZone) {
+  try {
+    return {
+      dateFormatter: new Intl.DateTimeFormat("en-IN", { timeZone, weekday: "short", day: "2-digit", month: "short", year: "numeric" }),
+      timeFormatter: new Intl.DateTimeFormat("en-IN", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }),
+    };
+  } catch {
+    return clockFormatters(undefined);
+  }
+}
 
 // Keep the one-second timer local so search and menus do not re-render on each tick.
-function NavbarClock() {
+function NavbarClock({ timeZone }) {
+  const { dateFormatter, timeFormatter } = useMemo(() => clockFormatters(timeZone), [timeZone]);
   const [currentDateTime, setCurrentDateTime] = useState(() => new Date());
 
   // Live Date and Time
@@ -102,14 +101,13 @@ function NavbarClock() {
   );
 }
 
-const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
+const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
   const { user, logout } = useAuth();
   const { colorMode, toggleColorMode } = useColorMode();
   const navigate = useNavigate();
   const toast = useToast();
   const [signingOut, setSigningOut] = useState(false);
 
-  const [selectedBranch, setSelectedBranch] = useState("main");
   const userRole = user?.role?.toLowerCase() || "";
 
   const isPlatformOwner =
@@ -151,24 +149,31 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
       width="100%"
       minWidth={0}
     >
-      <IconButton
-        aria-label="Toggle sidebar"
-        title="Toggle sidebar"
-        aria-expanded={sidebarOpen}
-        aria-controls={sidebarOpen ? "app-sidebar" : undefined}
-        icon={<FaBars />}
-        variant="ghost"
-        sx={notificationButton}
-        flexShrink={0}
-        onClick={onToggleSidebar}
-      />
+      <HStack spacing={{ base: 1, md: 2 }} flexShrink={0}>
+        <IconButton
+          aria-label="Toggle sidebar"
+          title="Toggle sidebar"
+          aria-expanded={sidebarOpen}
+          aria-controls={sidebarOpen ? "app-sidebar" : undefined}
+          icon={<FaBars />}
+          variant="ghost"
+          sx={notificationButton}
+          flexShrink={0}
+          onClick={onToggleSidebar}
+        />
+        {!sidebarOpen && (
+          <Image src={branding.logo} alt={branding.name} title={branding.name}
+            boxSize={{ base: "28px", md: "36px" }} objectFit="contain"
+            bg="white" borderRadius="lg" p="3px" />
+        )}
+      </HStack>
 
       {/* Search */}
       <Box sx={navbar.searchWrapper}>
         <GlobalSearch key={location.key + ":" + userRole + ":" + searchAccount} role={userRole} account={searchAccount} />
       </Box>
 
-      <NavbarClock />
+      <NavbarClock timeZone={branding.timezone} />
 
       {/* Right Section */}
       <HStack spacing={{ base: 2, md: 3, xl: 4 }} flexShrink={0}>
@@ -187,25 +192,8 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications }) => {
           </HStack>
         )}
 
-        {/* Branch Selector */}
         {isSuperAdmin && (
-          <Box
-            sx={navbar.branchWrapper}
-            display={{ base: "none", md: "block" }}
-          >
-            <SelectInput
-              label="Branch"
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              size="sm"
-            >
-              <option value="main">Main Branch</option>
-              <option value="bbsr">Bhubaneswar</option>
-              <option value="ctc">Cuttack</option>
-              <option value="puri">Puri</option>
-              <option value="berhampur">Berhampur</option>
-            </SelectInput>
-          </Box>
+          <BranchDropdown key={searchAccount} assignedId={user.branch} assignedName={branding.branchName} />
         )}
 
         <IconButton

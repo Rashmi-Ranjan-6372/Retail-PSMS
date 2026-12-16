@@ -1,3 +1,6 @@
+from django.urls import path
+from inventory.views.access import InventoryAccessView
+
 from . import (
     expiry_damage_urls,
     payment_transaction_urls,
@@ -16,7 +19,7 @@ from . import (
     stock_transfer_urls,
 )
 
-urlpatterns = []
+urlpatterns = [path("access/", InventoryAccessView.as_view(), name="inventory-access")]
 for url_module in (
     expiry_damage_urls,
     payment_urls,

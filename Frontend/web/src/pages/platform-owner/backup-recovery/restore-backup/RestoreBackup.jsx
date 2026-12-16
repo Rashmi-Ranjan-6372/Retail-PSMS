@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Alert, AlertIcon, Badge, Box, Button, Spinner, Text, VStack, useToast } from "@chakra-ui/react";
+import { Badge, Box, Text, useToast } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
-import { ConfirmModal, DataTable, PageHeader } from "../../../../components/common";
-import FormCard from "../../../../components/common/cards/FormCard";
+import { ConfirmModal, DataTable } from "../../../../components/common";
+import { BackupHeader, RestorePanel } from "../../../shared/settings/BackupLayout";
 import { SelectInput } from "../../../../components/common/inputs";
 import { getApiErrorMessage, getBackupHistory, restoreBackup } from "../shared/backupApi";
-import { PageNavigation } from "../../../../components/common";
+
 
 const RestoreBackup = () => {
   const toast = useToast();
@@ -64,12 +64,10 @@ const RestoreBackup = () => {
 
   return (
     <Box>
-      <PageNavigation fallback="/backups/history" />
-      <PageHeader title="Restore Backup" subtitle="Restore the platform from a verified successful backup." mb={5} />
-      {error && <Alert status="error" borderRadius="md" mb={4}><AlertIcon />{error}</Alert>}
-      <FormCard sx={{ mb: 5, w: "100%", p: { base: 5, md: 7 } }}>
-        <VStack align="stretch" spacing={4}>
-          <Alert status="warning" borderRadius="md"><AlertIcon />Restoring replaces current platform data with the selected backup. Confirm the file and creation date before proceeding.</Alert>
+      <BackupHeader title="Restore Backup" fallback="/backups/history" error={error}
+        subtitle="Restore the platform from a verified successful backup." />
+      <RestorePanel selected={selectedBackup} loading={loading} restoring={restoring} onConfirm={() => setConfirmOpen(true)}
+        warning="Restoring replaces current platform data with the selected backup. Confirm the file and creation date before proceeding.">
           <SelectInput label="Successful backup" value={selectedId} onChange={(event) => {
               setSelectedId(event.target.value);
               const nextParams = new URLSearchParams(searchParams);
@@ -80,13 +78,7 @@ const RestoreBackup = () => {
               {backups.map((backup) => <option key={backup.id} value={backup.id}>{backup.file_name} · {new Date(backup.created_at).toLocaleString("en-IN")} · {backup.status}</option>)}
           </SelectInput>
           {selectedBackup && <Text fontSize="sm" color="gray.600">Scope: {selectedBackup.backup_scope} · Size: {(selectedBackup.file_size / (1024 * 1024)).toFixed(2)} MB</Text>}
-          <Button colorScheme="red" alignSelf="flex-start" isDisabled={!selectedBackup || loading} isLoading={restoring} onClick={() => setConfirmOpen(true)}>
-            Restore selected backup
-          </Button>
-          {loading && <Spinner alignSelf="flex-start" size="sm" color="teal.500" />}
-        </VStack>
-      </FormCard>
-      <Text mb={3} fontWeight="700">Available restore points</Text>
+      </RestorePanel>
       <DataTable columns={columns} data={backups} emptyMessage={loading ? "Loading restore points…" : "No successful backups are available to restore."} />
       <ConfirmModal
         isOpen={confirmOpen}

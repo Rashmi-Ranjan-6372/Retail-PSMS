@@ -2,7 +2,7 @@
 from django.urls import path
 
 from .views import (
-    ExpenseListCreateView,
+    ExpenseListCreateView, BillDownload, RecurringView,
     ExpenseDetailView,
     ExpenseCategoryListCreateView,
     ApproveExpenseView,
@@ -12,6 +12,8 @@ from .views import (
 
 
 urlpatterns = [
+    path("bills/<str:filename>/", BillDownload.as_view()),
+    path("recurring/", RecurringView.as_view()),
     path("categories/", ExpenseCategoryListCreateView.as_view(), name="expense-category-list-create"),
     path("", ExpenseListCreateView.as_view(), name="expense-list-create"),
     path("<int:pk>/", ExpenseDetailView.as_view(), name="expense-detail"),

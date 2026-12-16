@@ -6,7 +6,7 @@ import Text from "../typography/Text";
 import { colors, shadows } from "../../../styles/common/colors";
 import { spacing, radius } from "../../../styles/common/spacing";
 
-export default function FilterSection({ activeFilterCount, onReset, children, mb = 0 }) {
+export default function FilterSection({ activeFilterCount, onReset, action, children, mb = 0 }) {
   return (
     <FormCard as="section" aria-label="Search and filters"
       sx={{
@@ -21,6 +21,7 @@ export default function FilterSection({ activeFilterCount, onReset, children, mb
       <Flex
         align={{ base: "flex-start", sm: "center" }}
         justify="space-between"
+        wrap="wrap"
         gap={spacing.md}
         mb={spacing.md}
         direction={{ base: "column", sm: "row" }}
@@ -61,14 +62,19 @@ export default function FilterSection({ activeFilterCount, onReset, children, mb
           </Box>
         </Flex>
 
-        <OutlineButton
-          size="sm"
-          sx={{ width: "auto", h: "38px", px: spacing.md, fontSize: "sm" }}
-          leftIcon={<FaRedo />}
-          onClick={onReset}
-        >
-          Reset Filters
-        </OutlineButton>
+        <Flex gap={2} align="center" wrap="wrap" maxW="100%"
+          direction={{ base: action ? "column" : "row", sm: "row" }}
+          sx={action ? { "& > button": { width: { base: "100%", sm: "auto" } } } : undefined}>
+          <OutlineButton
+            size="sm"
+            sx={{ width: "auto", h: "38px", px: spacing.md, fontSize: "sm" }}
+            leftIcon={<FaRedo />}
+            onClick={onReset}
+          >
+            Reset Filters
+          </OutlineButton>
+          {action}
+        </Flex>
       </Flex>
 
       <Box

@@ -4,7 +4,7 @@ import transitions from "../../common/transitions";
 import { logoFloat } from "../../common/animations";
 
 const sidebarWidth = { base: "100%", xl: "224px", "2xl": "260px" };
-const sidebarHeaderHeight = { base: "64px", lg: "72px", "2xl": "90px" };
+const sidebarHeaderHeight = { base: "88px", lg: "100px", "2xl": "112px" };
 
 export const sidebarContainer = {
   display: "flex",
@@ -61,6 +61,8 @@ export const sidebarCollapsed = {
 };
 
 export const sidebarHeader = {
+  flexDirection: "column",
+  gap: 1,
   display: "flex",
   justifyContent: "center",
   alignItems: "center",

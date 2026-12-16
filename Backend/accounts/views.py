@@ -5,7 +5,9 @@ from cryptography.fernet import InvalidToken
 from django.core.exceptions import ImproperlyConfigured
 from collections.abc import Mapping
 
+from accounts.fsm import change_user_state
 from config import settings
+from config.fsm import set_active
 from branches.models import Branch
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -1102,7 +1104,7 @@ class LoginView(APIView):
             except Exception:
                 pass
 
-            oldest_session.is_active = False
+            set_active(oldest_session, False)
             oldest_session.revoked_at = timezone.now()
 
             oldest_session.save(update_fields=["is_active", "revoked_at"])
@@ -1220,7 +1222,7 @@ class VerifyOTPView(APIView):
             except Exception:
                 pass
 
-            oldest_session.is_active = False
+            set_active(oldest_session, False)
             oldest_session.revoked_at = timezone.now()
 
             oldest_session.save(update_fields=["is_active", "revoked_at"])
@@ -1523,7 +1525,7 @@ class LogoutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        session.is_active = False
+        set_active(session, False)
         session.revoked_at = timezone.now()
         session.save(update_fields=["is_active", "revoked_at"])
 
@@ -1830,9 +1832,8 @@ class DeactivateUserView(APIView):
         if request.user == target_user:
             return Response({"error": "You cannot deactivate yourself"}, status=400)
 
+        change_user_state(target_user, "deactivate")
         blacklist_user_sessions(target_user)
-
-        target_user.is_active = False
         target_user.save(update_fields=["is_active"])
 
         create_audit_log(
@@ -1865,7 +1866,7 @@ class ReactivateUserView(APIView):
         if not can_manage_user(request.user, target_user):
             return Response({"error": "Permission denied"}, status=403)
 
-        target_user.is_active = True
+        change_user_state(target_user, "reactivate")
         target_user.save(update_fields=["is_active"])
 
         create_audit_log(
@@ -1903,12 +1904,9 @@ class DeleteUserView(APIView):
         if request.user == target_user:
             return Response({"error": "You cannot delete yourself"}, status=400)
 
+        change_user_state(target_user, "delete")
         blacklist_user_sessions(target_user)
-
         username = target_user.username
-
-        target_user.is_deleted = True
-        target_user.is_active = False
 
         target_user.save(update_fields=["is_deleted", "is_active"])
 
@@ -1939,7 +1937,7 @@ class BulkUserActionView(APIView):
         if not user_ids:
             return Response({"error": "No users selected"}, status=400)
 
-        users = User.objects.filter(id__in=user_ids).exclude(id=request.user.id)
+        users = User.objects.filter(id__in=user_ids, is_deleted=False).exclude(id=request.user.id)
 
         if request.user.is_superuser:
             pass
@@ -1961,10 +1959,9 @@ class BulkUserActionView(APIView):
 
             if action == "deactivate":
 
-                for user in users:
+                for user in users.select_for_update().filter(is_active=True):
+                    change_user_state(user, "deactivate")
                     blacklist_user_sessions(user)
-
-                    user.is_active = False
                     user.save(update_fields=["is_active"])
 
                     affected_ids.append(user.id)
@@ -1974,9 +1971,11 @@ class BulkUserActionView(APIView):
 
             elif action == "reactivate":
 
-                updated = users.update(is_active=True)
-
-                affected_ids = list(users.values_list("id", flat=True))
+                for user in users.select_for_update().filter(is_active=False):
+                    change_user_state(user, "reactivate")
+                    user.save(update_fields=["is_active"])
+                    affected_ids.append(user.id)
+                updated = len(affected_ids)
 
                 audit_action = "update"
                 audit_desc = f"Bulk reactivated {updated} users: " f"{affected_ids}"
@@ -1988,14 +1987,13 @@ class BulkUserActionView(APIView):
                         {"error": "Only superadmin can delete users"}, status=403
                     )
 
-                for user in users:
+                for user in users.select_for_update():
 
                     affected_ids.append({"id": user.id, "username": user.username})
 
                     blacklist_user_sessions(user)
 
-                    user.is_deleted = True
-                    user.is_active = False
+                    change_user_state(user, "delete")
                     user.save(update_fields=["is_deleted", "is_active"])
 
                 audit_action = "delete"

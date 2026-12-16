@@ -1,3 +1,5 @@
+from uuid import uuid4
+from subscriptions.utils import check_subscription_write_access
 from django.db import transaction
 from django.utils import timezone
 
@@ -5,16 +7,14 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from accounts.views import create_audit_log
 
-from .models import Expense
+from .fsm import change_status
+from .models import Expense, ExpensePayment
 
 # ==========================================================
 #                    EXPENSE STATUS
 # ==========================================================
 
 DRAFT = "draft"
-APPROVED = "approved"
-PAID = "paid"
-CANCELLED = "cancelled"
 
 
 # ==========================================================
@@ -43,6 +43,16 @@ def is_retailer_admin(user):
 def validate_user(user):
     if not is_authenticated_active_user(user):
         raise PermissionDenied("You are not authorized to perform this action.")
+
+
+def check_expense_write(user):
+    validate_retailer_user(user)
+    if not is_platform_owner(user):
+        if not user.retailer.is_active:
+            raise PermissionDenied("Retailer account is inactive.")
+        subscription = check_subscription_write_access(user.retailer)
+        if not subscription.plan.is_active:
+            raise PermissionDenied("This subscription plan is inactive.")
 
 
 def validate_retailer_user(user):
@@ -238,6 +248,7 @@ def create_expense(
     validated_data["created_by"] = user
     validated_data["status"] = DRAFT
 
+    validated_data.setdefault("expense_number", "EXP-" + uuid4().hex[:16].upper())
     expense = Expense(**validated_data)
     expense.full_clean()
     expense.save()
@@ -274,6 +285,8 @@ def update_expense(
     expense = get_locked_expense(expense_id)
 
     validate_update_permission(user, expense)
+    if expense.status != DRAFT:
+        raise ValidationError("Only draft expenses can be edited.")
 
     old_values = {
         "title": expense.title,
@@ -346,13 +359,10 @@ def approve_expense(
 
     validate_approval_permission(user, expense)
 
-    if expense.status != DRAFT:
-        raise ValidationError("Only draft expenses can be approved.")
-
-    if expense.created_by_id == user.id:
+    if expense.created_by_id == user.id and user.role != "superadmin":
         raise PermissionDenied("You cannot approve an expense created by yourself.")
 
-    expense.status = APPROVED
+    change_status(expense, "approve")
     expense.approved_by = user
     expense.approved_at = timezone.now()
 
@@ -401,9 +411,6 @@ def mark_expense_paid(
 
     validate_payment_permission(user, expense)
 
-    if expense.status != APPROVED:
-        raise ValidationError("Only approved expenses can be marked as paid.")
-
     if not payment_method:
         raise ValidationError({"payment_method": "Payment method is required."})
 
@@ -418,9 +425,16 @@ def mark_expense_paid(
             }
         )
 
+    if len(payment_reference or "") > 150 or expense.remaining_amount <= 0:
+        raise ValidationError("Check the payment reference and outstanding balance.")
+    change_status(expense, "pay")
+    ExpensePayment.objects.create(
+        expense=expense, amount=expense.remaining_amount, paid_by=user,
+        payment_number="EP-" + uuid4().hex.upper(), payment_method=payment_method,
+        payment_reference=payment_reference or "",
+    )
     expense.payment_method = payment_method
     expense.payment_reference = payment_reference or ""
-    expense.status = PAID
     expense.paid_at = timezone.now()
 
     expense.full_clean()
@@ -470,21 +484,12 @@ def cancel_expense(
 
     validate_cancellation_permission(user, expense)
 
-    if expense.status == PAID:
-        raise ValidationError(
-            "Paid expenses cannot be cancelled directly. "
-            "Use a reversal or refund process."
-        )
-
-    if expense.status == CANCELLED:
-        raise ValidationError("This expense is already cancelled.")
-
     if not cancellation_reason or not cancellation_reason.strip():
         raise ValidationError(
             {"cancellation_reason": ("Cancellation reason is required.")}
         )
 
-    expense.status = CANCELLED
+    change_status(expense, "cancel")
     expense.cancelled_by = user
     expense.cancelled_at = timezone.now()
     expense.cancellation_reason = cancellation_reason.strip()

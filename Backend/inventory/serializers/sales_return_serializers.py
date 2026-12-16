@@ -56,9 +56,9 @@ class SalesReturnSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         instance = self.instance
 
-        if instance and instance.status == "COMPLETED":
+        if instance and instance.status != "DRAFT":
             raise serializers.ValidationError(
-                "A completed sales return cannot be modified."
+                "Only draft sales returns can be edited."
             )
 
         sales = attrs.get(
@@ -76,7 +76,7 @@ class SalesReturnSerializer(serializers.ModelSerializer):
                 {"sales": "Cannot create a return for cancelled sales."}
             )
 
-        if sales.status not in ["COMPLETED", "PAID", "PARTIAL"]:
+        if sales.status != "COMPLETED":
             raise serializers.ValidationError(
                 {"sales": "Only a completed sale can be returned."}
             )

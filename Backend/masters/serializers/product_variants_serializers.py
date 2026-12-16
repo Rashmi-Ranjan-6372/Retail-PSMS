@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from rest_framework import serializers
 from masters.models.product_variants_models import ProductVariant
 from masters.models.products_models import Product
@@ -27,6 +28,11 @@ class ProductVariantSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def update(self, instance, validated_data):
+        if "is_active" in validated_data:
+            set_active(instance, validated_data.pop("is_active"))
+        return super().update(instance, validated_data)
 
     def validate_product(self, product):
         request = self.context.get("request")

@@ -1,3 +1,5 @@
+from rest_framework.views import APIView
+from rest_framework.response import Response
 from django.db import transaction
 from django.db.models import Q
 
@@ -18,7 +20,7 @@ from accounts.permissions import (
     IsAdminOrStaff,
     is_platform_owner,
 )
-from subscriptions.utils import check_subscription_write_access
+from inventory.access import active_branches, check_inventory_write, check_transfer_access
 
 # =====================================================
 # STOCK TRANSFER BASE VIEW
@@ -55,16 +57,8 @@ class StockTransferBaseView:
         )
 
     def check_write_access(self):
-
-        if self.is_platform_owner():
-            return
-
-        retailer = getattr(self.request.user, "retailer", None)
-
-        if not retailer:
-            raise PermissionDenied("Retailer account is not associated with this user.")
-
-        check_subscription_write_access(retailer)
+        if not self.is_platform_owner():
+            check_transfer_access(check_inventory_write(self.request.user))
 
     def get_queryset(self):
 
@@ -185,6 +179,8 @@ class StockTransferListCreateView(
         # -------------------------------------------------
 
         from_branch = serializer.validated_data.get("from_branch")
+        if user.role == "admin" and from_branch and from_branch.pk != user.branch_id:
+            raise PermissionDenied("Transfers must start at your assigned branch.")
         to_branch = serializer.validated_data.get("to_branch")
 
         self.validate_branch(
@@ -239,10 +235,10 @@ class StockTransferListCreateView(
         # PROCESS STOCK TRANSFER
         # -------------------------------------------------
 
-        process_stock_transfer(
-            stock_transfer,
-            request=self.request,
-        )
+        try:
+            serializer.instance = process_stock_transfer(stock_transfer, request=self.request)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
 
 
 # =====================================================
@@ -282,3 +278,16 @@ class StockTransferDetailView(
             "Stock transfers cannot be deleted directly. "
             "Use a transfer reversal workflow to maintain accurate stock history."
         )
+
+class TransferDestinationsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        if not user.is_active or user.role not in ("admin", "superadmin") or not user.retailer_id:
+            raise PermissionDenied()
+        check_transfer_access(check_inventory_write(user))
+        branches = active_branches(user.retailer)
+        if user.role == "admin":
+            branches = branches.exclude(pk=user.branch_id)
+        return Response(list(branches.order_by("name").values("id", "name")))

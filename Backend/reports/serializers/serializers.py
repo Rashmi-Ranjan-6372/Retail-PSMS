@@ -85,6 +85,7 @@ class CustomerLedgerSerializer(ReportSerializer):
     )
 
     due_amount = serializers.DecimalField(
+        source="outstanding",
         max_digits=MONEY_MAX_DIGITS,
         decimal_places=MONEY_DECIMAL_PLACES,
     )
@@ -98,7 +99,34 @@ class CustomerLedgerSerializer(ReportSerializer):
 # =====================================================
 
 
+class DailyBillingSerializer(serializers.Serializer):
+    day = serializers.DateField()
+    amount = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2)
+    invoices = serializers.IntegerField()
+
+
+class DashboardSectionsSerializer(serializers.Serializer):
+    branch_name = serializers.CharField(allow_null=True)
+    customers = serializers.IntegerField()
+    active_users = serializers.IntegerField()
+    financial_year = serializers.CharField(allow_null=True)
+    last_backup = serializers.DateTimeField(allow_null=True)
+
+
 class DashboardSerializer(ReportSerializer):
+    sections = DashboardSectionsSerializer(required=False)
+    billing = DailyBillingSerializer(many=True)
+    expenses_today = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
+    net_profit_today = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
+    gross_profit_today = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
+    purchases_today = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2)
+    available_units = serializers.IntegerField()
+    frequent_customers = serializers.ListField(child=serializers.DictField())
+    top_products = serializers.ListField(child=serializers.DictField())
+    available_batches = serializers.IntegerField()
+    recent_invoices = serializers.ListField(child=serializers.DictField())
+    expiring_count = serializers.IntegerField()
+    expiring_batches = serializers.ListField(child=serializers.DictField())
 
     total_sales = serializers.DecimalField(
         max_digits=MONEY_MAX_DIGITS,
@@ -168,9 +196,9 @@ class LowStockReportSerializer(ReportSerializer):
 
 class ProductLedgerSerializer(ReportSerializer):
 
-    transaction_no = serializers.CharField()
+    transaction_no = serializers.CharField(source="transaction.transaction_no")
 
-    transaction_type = serializers.CharField()
+    transaction_type = serializers.CharField(source="transaction.transaction_type")
 
     product = serializers.CharField()
 
@@ -194,6 +222,8 @@ class ProductLedgerSerializer(ReportSerializer):
 
 
 class ProfitLossOverallSerializer(ReportSerializer):
+    gross_profit = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
+    expenses = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
 
     sales = serializers.DecimalField(
         max_digits=MONEY_MAX_DIGITS,
@@ -357,11 +387,12 @@ class SalesReportSerializer(ReportSerializer):
     )
 
     due_amount = serializers.DecimalField(
+        source="outstanding",
         max_digits=MONEY_MAX_DIGITS,
         decimal_places=MONEY_DECIMAL_PLACES,
     )
 
-    payment_status = serializers.CharField()
+    payment_status = serializers.CharField(source="balance_status")
 
     created_at = serializers.DateTimeField()
 

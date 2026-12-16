@@ -2,11 +2,17 @@
 from rest_framework import serializers
 
 from django.utils import timezone
+from django.core.exceptions import ValidationError as ModelValidationError
 
 from inventory.models.stock_batch_models import StockBatch
 
 
 class StockBatchSerializer(serializers.ModelSerializer):
+
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
+    product_active = serializers.BooleanField(source="product.is_active", read_only=True)
+    product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True, allow_null=True)
 
     class Meta:
         model = StockBatch
@@ -196,4 +202,7 @@ class StockBatchSerializer(serializers.ModelSerializer):
         if request and request.user.is_authenticated:
             validated_data["created_by"] = request.user
 
-        return super().create(validated_data)
+        try:
+            return super().create(validated_data)
+        except ModelValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict) from exc

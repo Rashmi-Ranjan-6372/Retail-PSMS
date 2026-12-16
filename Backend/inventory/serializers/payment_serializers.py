@@ -10,7 +10,17 @@ from accounts.permissions import is_platform_owner
 # =====================================================
 
 
+class PaymentEntrySerializer(serializers.Serializer):
+    transaction_no = serializers.CharField()
+    transaction_type = serializers.CharField()
+    transaction_date = serializers.DateTimeField()
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    payment_method = serializers.CharField()
+    reference_no = serializers.CharField(allow_null=True)
+
+
 class PaymentSerializer(serializers.ModelSerializer):
+    transactions = PaymentEntrySerializer(many=True, read_only=True)
 
     retailer_name = serializers.CharField(
         source="retailer.name",
@@ -39,6 +49,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         model = Payment
 
         fields = [
+            "transactions",
             "id",
             "retailer",
             "retailer_name",

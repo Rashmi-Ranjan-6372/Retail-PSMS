@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
@@ -164,7 +165,7 @@ class ProductVariantDetailView(ProductVariantBaseView, APIView):
 
         variant = self.get_variant(pk)
 
-        variant.is_active = False
+        set_active(variant, False)
         variant.save(update_fields=["is_active", "updated_at"])
 
         return Response(

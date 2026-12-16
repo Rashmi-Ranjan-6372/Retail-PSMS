@@ -1,4 +1,4 @@
-import { count, day, label, money } from "../shared/metrics.js";
+import { count, day, label, money } from "../../../shared/reports/metrics.js";
 
 export default {
   filename: "revenue-payments",

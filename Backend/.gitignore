@@ -8,3 +8,5 @@ db.sqlite3
 private_backups/
 media/
 staticfiles/
+
+private_bills/

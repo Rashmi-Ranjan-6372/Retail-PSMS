@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.utils import timezone
@@ -398,7 +399,7 @@ class SupplierSoftDeleteAPIView(APIView):
         if not user.is_superuser:
             check_subscription_write_access(retailer)
 
-        supplier.is_active = False
+        set_active(supplier, False)
         supplier.deleted_at = timezone.now()
 
         supplier.save(
@@ -456,7 +457,7 @@ class SupplierActivateAPIView(APIView):
         if not user.is_superuser:
             check_subscription_write_access(retailer)
 
-        supplier.is_active = True
+        set_active(supplier, True)
         supplier.deleted_at = None
 
         supplier.save(

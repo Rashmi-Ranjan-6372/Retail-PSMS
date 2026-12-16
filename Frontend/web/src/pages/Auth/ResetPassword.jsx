@@ -18,7 +18,8 @@ import { glassCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
 import { errorAlert } from "../../styles/components/alerts";
 
-const ResetPassword = () => {
+const ResetPassword = ({ initialSetup = false }) => {
+  const title = initialSetup ? "Set Password" : "Reset Password";
   const navigate = useNavigate();
   const toast = useToast();
   const { token } = useParams();
@@ -46,7 +47,7 @@ const ResetPassword = () => {
 
     setError("");
 
-    if (!/^\d{6}$/.test(formData.otp.trim())) {
+    if (!initialSetup && !/^\d{6}$/.test(formData.otp.trim())) {
       setError("Enter the six-digit code from your email.");
       return;
     }
@@ -71,13 +72,13 @@ const ResetPassword = () => {
 
       const { data } = await resetPassword({
         token,
-        otp: formData.otp.trim(),
+        otp: initialSetup ? undefined : formData.otp.trim(),
         confirm_password: formData.confirm_password,
         password: formData.password,
       });
 
       if (data.success) {
-        toast({ status: "success", title: "Password reset", description: "Sign in with your new password." });
+        toast({ status: "success", title: initialSetup ? "Password set" : "Password reset", description: "Sign in with your new password." });
         navigate("/login", { replace: true });
         return;
       }
@@ -106,7 +107,7 @@ const ResetPassword = () => {
             mb: "5px",
           }}
         >
-          🔒 Reset Password
+          🔒 {title}
         </Heading>
 
         <Text
@@ -116,7 +117,9 @@ const ResetPassword = () => {
             mb: "28px",
           }}
         >
-          Enter the code from your email and choose a new password.
+          {initialSetup
+            ? "Choose a password with at least 8 characters. You’ll receive a verification code when you sign in."
+            : "Enter the code from your email and choose a new password."}
         </Text>
 
         {error && (
@@ -126,8 +129,10 @@ const ResetPassword = () => {
         )}
 
         <Box as="form" sx={form} onSubmit={handleSubmit}>
-          <TextInput label="Email code" name="otp" inputMode="numeric" autoComplete="one-time-code"
-            maxLength={6} value={formData.otp} onChange={handleChange} />
+          {!initialSetup && (
+            <TextInput label="Email code" name="otp" inputMode="numeric" autoComplete="one-time-code"
+              maxLength={6} value={formData.otp} onChange={handleChange} />
+          )}
           <PasswordInput
             label="New Password"
             name="password"
@@ -147,10 +152,15 @@ const ResetPassword = () => {
           <PrimaryButton
             type="submit"
             isLoading={loading}
-            loadingText="Resetting Password..."
+            loadingText="Saving password..."
           >
-            Reset Password
+            {title}
           </PrimaryButton>
+          {initialSetup && (
+            <SecondaryButton type="button" onClick={() => navigate("/forgot-password")} isDisabled={loading}>
+              Link expired? Request a new link
+            </SecondaryButton>
+          )}
 
           <SecondaryButton
             type="button"

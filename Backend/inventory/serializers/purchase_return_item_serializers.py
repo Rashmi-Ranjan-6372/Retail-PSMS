@@ -6,6 +6,9 @@ from inventory.models.purchase_return_item_models import PurchaseReturnItem
 
 class PurchaseReturnItemSerializer(serializers.ModelSerializer):
 
+    product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
+    batch_no = serializers.CharField(source="batch.batch_no", read_only=True, allow_null=True)
+
     class Meta:
         model = PurchaseReturnItem
         fields = "__all__"
@@ -81,7 +84,12 @@ class PurchaseReturnItemSerializer(serializers.ModelSerializer):
                 "retailer": "Retailer is required."
             })
 
+        if instance and instance.purchase_return.status != "DRAFT":
+            raise serializers.ValidationError("Only draft purchase returns can be edited.")
+
         if purchase_return:
+            if purchase_return.status != "DRAFT":
+                raise serializers.ValidationError("Only draft purchase returns can be edited.")
 
             if purchase_return.retailer_id != retailer.id:
                 raise serializers.ValidationError({

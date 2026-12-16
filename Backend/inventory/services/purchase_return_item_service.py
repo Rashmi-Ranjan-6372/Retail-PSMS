@@ -6,10 +6,7 @@ from inventory.models.purchase_return_item_models import PurchaseReturnItem
 from inventory.models.stock_batch_models import StockBatch
 from inventory.models.purchase_return_models import PurchaseReturn
 
-from subscriptions.utils import (
-    check_subscription_write_access,
-    validate_branch_subscription,
-)
+from subscriptions.utils import check_subscription_write_access
 
 # =====================================================
 # PROCESS PURCHASE RETURN ITEM
@@ -35,7 +32,6 @@ def process_purchase_return_item(purchase_return_item):
     retailer = purchase_return_item.retailer
 
     check_subscription_write_access(retailer)
-    validate_branch_subscription(retailer)
 
     # =========================
     # LOCK PURCHASE RETURN
@@ -47,6 +43,9 @@ def process_purchase_return_item(purchase_return_item):
         )
     except PurchaseReturn.DoesNotExist:
         raise ValueError("Purchase return not found.")
+
+    if purchase_return.status != "DRAFT":
+        raise ValueError("Only draft purchase returns can receive items.")
 
     if purchase_return.retailer_id != retailer.id:
         raise ValueError("Purchase return does not belong to this retailer.")
@@ -115,7 +114,8 @@ def process_purchase_return_item(purchase_return_item):
     ]
 
     purchase_return.total_amount = total
-    purchase_return.adjusted_amount = total
+    # Stock returned is not a supplier credit applied to a specific bill.
+    purchase_return.adjusted_amount = min(purchase_return.adjusted_amount, total)
 
     purchase_return.save(
         update_fields=["total_amount", "adjusted_amount", "updated_at"]

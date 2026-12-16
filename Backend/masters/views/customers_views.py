@@ -1,3 +1,4 @@
+from config.fsm import set_active
 from django.db import IntegrityError, transaction
 
 from rest_framework.views import APIView
@@ -338,7 +339,7 @@ class CustomerDetailAPIView(APIView):
 
         customer_name = retailer_customer.customer.name
 
-        retailer_customer.is_active = False
+        set_active(retailer_customer, False)
         retailer_customer.save(update_fields=["is_active", "updated_at"])
 
         create_audit_log(
@@ -386,7 +387,7 @@ class CustomerActivateAPIView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        retailer_customer.is_active = True
+        set_active(retailer_customer, True)
         retailer_customer.save(update_fields=["is_active", "updated_at"])
 
         create_audit_log(
@@ -431,7 +432,7 @@ class CustomerDeactivateAPIView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        retailer_customer.is_active = False
+        set_active(retailer_customer, False)
         retailer_customer.save(update_fields=["is_active", "updated_at"])
 
         create_audit_log(

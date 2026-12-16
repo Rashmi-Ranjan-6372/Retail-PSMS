@@ -25,7 +25,7 @@ class SalesItemBaseView:
 
         user = self.request.user
 
-        return user.is_superuser or getattr(user, "role", None) == "superadmin"
+        return user.is_superuser
 
     def check_write_access(self):
 

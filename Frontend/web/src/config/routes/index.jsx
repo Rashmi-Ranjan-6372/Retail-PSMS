@@ -1,9 +1,9 @@
 export { authRoutes } from "./authRoutes";
 export { dashboardRoutes } from "./dashboardRoutes";
-export { masterRoutes } from "./masterRoutes";
-export { inventoryRoutes } from "./inventoryRoutes";
-export { purchaseRoutes } from "./purchaseRoutes";
-export { salesRoutes } from "./salesRoutes";
+export { masterRoutes } from "../../pages/retailer/routes/masterRoutes.jsx";
+export { inventoryRoutes } from "../../pages/retailer/routes/inventoryRoutes";
+export { purchaseRoutes } from "../../pages/retailer/routes/purchaseRoutes";
+export { salesRoutes } from "../../pages/retailer/routes/salesRoutes";
 export { reportRoutes } from "./reportRoutes";
 export { accountRoutes } from "./accountRoutes";
 export { settingsRoutes } from "./settingsRoutes";

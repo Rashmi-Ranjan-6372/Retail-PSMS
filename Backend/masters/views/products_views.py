@@ -1,3 +1,5 @@
+from config.fsm import set_active
+from django.db import transaction
 from django.utils import timezone
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
@@ -9,7 +11,7 @@ from accounts.permissions import IsAdmin
 from masters.models import Product
 from masters.serializers import ProductSerializer
 
-from subscriptions.utils import check_subscription_write_access
+from subscriptions.utils import check_subscription_write_access, validate_product_subscription
 from accounts.views import create_audit_log
 from rest_framework.permissions import IsAuthenticated
 
@@ -62,6 +64,7 @@ class ProductCreateAPIView(APIView):
 
     permission_classes = [IsAuthenticated, IsAdmin]
 
+    @transaction.atomic
     def post(self, request):
 
         user = request.user
@@ -97,6 +100,9 @@ class ProductCreateAPIView(APIView):
 
             serializer.is_valid(raise_exception=True)
 
+            # Serialize concurrent product creations for the same retailer.
+            retailer = type(retailer).objects.select_for_update().get(pk=retailer.pk)
+            validate_product_subscription(retailer)
             product = serializer.save(retailer=retailer)
 
             create_audit_log(
@@ -341,7 +347,7 @@ class ProductSoftDeleteAPIView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            product.is_active = False
+            set_active(product, False)
             product.deleted_at = timezone.now()
 
             product.save(update_fields=["is_active", "deleted_at", "updated_at"])
@@ -395,7 +401,7 @@ class ProductActivateAPIView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            product.is_active = True
+            set_active(product, True)
             product.deleted_at = None
 
             product.save(update_fields=["is_active", "deleted_at", "updated_at"])

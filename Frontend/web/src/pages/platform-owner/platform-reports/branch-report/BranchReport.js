@@ -1,4 +1,4 @@
-import { count, day, names, statusOf } from "../shared/metrics.js";
+import { count, day, names, statusOf } from "../../../shared/reports/metrics.js";
 
 export default {
   filename: "branches",

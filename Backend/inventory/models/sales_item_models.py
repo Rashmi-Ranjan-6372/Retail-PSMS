@@ -207,9 +207,7 @@ class SalesItem(models.Model):
 
         discounted_amount = base_amount - discount_amount
 
-        self.tax_amount = (
-            discounted_amount * self.tax_percent
-        ) / Decimal("100")
+        self.tax_amount = (discounted_amount * self.tax_percent / Decimal("100")).quantize(Decimal("0.01"))
 
         self.amount = discounted_amount + self.tax_amount
 

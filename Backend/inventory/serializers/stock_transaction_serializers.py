@@ -14,6 +14,10 @@ class StockTransactionSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
+
+    supplier_name = serializers.CharField(source="supplier.name", read_only=True, allow_null=True)
+
     class Meta:
         model = StockTransaction
         fields = "__all__"

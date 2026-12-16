@@ -1,3 +1,4 @@
+from inventory.fsm import INVOICE, RETURN, next_state
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -23,11 +24,7 @@ def process_sales_return(sales_return_id):
     except SalesReturn.DoesNotExist:
         raise ValueError("Sales return not found.")
 
-    if sales_return.status == "COMPLETED":
-        raise ValueError("Sales return has already been processed.")
-
-    if sales_return.status != "DRAFT":
-        raise ValueError("Only draft sales returns can be processed.")
+    completed = next_state(RETURN, sales_return.status, "complete")
 
     # Lock original sale.
     try:
@@ -47,8 +44,7 @@ def process_sales_return(sales_return_id):
             "Sales return branch does not match the original sales branch."
         )
 
-    if sales.status == "CANCELLED":
-        raise ValueError("Cannot process a return for cancelled sales.")
+    next_state(INVOICE, sales.status, "return")
 
     # Lock return items.
     items = list(
@@ -114,7 +110,7 @@ def process_sales_return(sales_return_id):
                 "Stock batch does not belong to the selected product."
             )
 
-        if item.return_condition == "RESELLABLE":
+        if getattr(item, "return_condition", None) == "RESELLABLE":
 
             batch.quantity += return_qty
             batch.available_qty += return_qty
@@ -146,7 +142,7 @@ def process_sales_return(sales_return_id):
 
     sales_return.total_amount = total_return_amount
 
-    sales_return.status = "COMPLETED"
+    sales_return.status = completed
 
     try:
         sales_return.save(

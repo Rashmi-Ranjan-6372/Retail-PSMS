@@ -1,4 +1,4 @@
-import Dashboard from "../../pages/Dashboard/Dashboard";
+import Dashboard from "../../pages/shared/dashboard/Dashboard";
 import { ROLES } from "../roles";
 
 export const dashboardRoutes = [

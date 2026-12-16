@@ -3,7 +3,7 @@ import { Button } from "@chakra-ui/react";
 import { StatusBadge } from "../../../../components/common";
 import { category, dateTime, priorities, statuses, tones } from "../shared/tickets";
 import TicketTable from "../shared/TicketTable";
-import RetailerContact from "./RetailerContact";
+import RetailerContact from "../../../retailer/support/RetailerContact";
 import { indexContacts } from "../shared/contacts";
 import { loadSource } from "../../platform-reports/shared/loadReport";
 import TicketDetails from "./TicketDetails";

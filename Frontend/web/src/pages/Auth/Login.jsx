@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Link } from "@chakra-ui/react";
 
 import { loginUser } from "../../api/authAPI";
 import useAuth from "../../hooks/useAuth";
+import SMTPRecovery from "./SMTPRecovery";
 import Background from "../../components/common/Background";
 
 import { PrimaryButton } from "../../components/common/buttons";
@@ -28,9 +29,18 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [recovery, setRecovery] = useState(null);
+
+  useEffect(() => {
+    if (recovery !== "available") return;
+    const timer = setTimeout(() => setRecovery(null), 300000);
+    return () => clearTimeout(timer);
+  }, [recovery]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
 
+    setRecovery(null);
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -39,6 +49,7 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setRecovery(null);
     setError("");
 
     if (!formData.username.trim() || !formData.password) {
@@ -73,6 +84,12 @@ const Login = () => {
       setError(data.message || "Invalid username or password.");
     } catch (err) {
       const data = err.response?.data;
+      if (
+        err.response?.status === 503 &&
+        data?.smtp_recovery_available === true
+      ) {
+        setRecovery("available");
+      }
       const errors = data?.errors;
       setError(
         data?.message ||
@@ -86,6 +103,18 @@ const Login = () => {
       setLoading(false);
     }
   };
+
+  if (recovery === "open") {
+    return (
+      <SMTPRecovery
+        onClose={() => {
+          setRecovery(null);
+          setError("");
+          setFormData({ username: "", password: "" });
+        }}
+      />
+    );
+  }
 
   return (
     <Box sx={pageContainer}>
@@ -120,6 +149,7 @@ const Login = () => {
             name="username"
             value={formData.username}
             onChange={handleChange}
+            isDisabled={loading}
             autoComplete="username"
             isRequired
           />
@@ -129,6 +159,7 @@ const Login = () => {
             name="password"
             value={formData.password}
             onChange={handleChange}
+            isDisabled={loading}
             autoComplete="current-password"
             isRequired
           />
@@ -146,6 +177,16 @@ const Login = () => {
           >
             Login
           </PrimaryButton>
+          {recovery === "available" && (
+            <Link
+              as="button"
+              type="button"
+              sx={link}
+              onClick={() => setRecovery("open")}
+            >
+              Platform owner email recovery
+            </Link>
+          )}
         </Box>
       </Box>
     </Box>

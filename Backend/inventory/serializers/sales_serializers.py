@@ -1,3 +1,4 @@
+from inventory.models.constants import PAYMENT_METHOD
 
 from rest_framework import serializers
 
@@ -13,6 +14,12 @@ class SalesSerializer(serializers.ModelSerializer):
         many=True,
         read_only=True
     )
+
+    retailer_name = serializers.CharField(source="retailer.name", read_only=True)
+    branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
+    customer_name = serializers.CharField(source="customer.name", read_only=True, allow_null=True)
+    outstanding = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    balance_status = serializers.CharField(read_only=True)
 
     class Meta:
         model = Sales
@@ -113,3 +120,41 @@ class SalesSerializer(serializers.ModelSerializer):
             validated_data["created_by"] = request.user
 
         return super().create(validated_data)
+
+class BatchPreview(serializers.Serializer):
+    batch = serializers.IntegerField(min_value=1)
+    qty = serializers.IntegerField(min_value=1)
+    sale_price = serializers.DecimalField(max_digits=10, decimal_places=2)
+
+
+class CheckoutLine(serializers.Serializer):
+    batch = serializers.IntegerField(min_value=1, required=False)
+    product = serializers.IntegerField(min_value=1, required=False)
+    expected = BatchPreview(many=True, required=False, allow_empty=False)
+    qty = serializers.IntegerField(min_value=1)
+    free_qty = serializers.IntegerField(min_value=0, default=0)
+    discount = serializers.DecimalField(max_digits=10, decimal_places=2, default=0)
+    tax_percent = serializers.DecimalField(max_digits=5, decimal_places=2, default=0)
+
+
+    def validate(self, attrs):
+        if ("batch" in attrs) == ("product" in attrs):
+            raise serializers.ValidationError("Specify either a product or an existing batch.")
+        if "product" in attrs and any(attrs[key] for key in ("free_qty", "discount", "tax_percent")):
+            raise serializers.ValidationError("Use the invoice discount for product-based checkout.")
+        return attrs
+
+
+class DuePreview(serializers.Serializer):
+    invoice_no = serializers.CharField(max_length=50)
+    outstanding = serializers.DecimalField(max_digits=12, decimal_places=2)
+
+
+class CheckoutInput(serializers.Serializer):
+    include_dues = DuePreview(many=True, required=False, allow_empty=False)
+    customer = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    items = CheckoutLine(many=True, allow_empty=False)
+    discount = serializers.DecimalField(max_digits=10, decimal_places=2, default=0)
+    paid_amount = serializers.DecimalField(max_digits=12, decimal_places=2, default=0)
+    payment_method = serializers.ChoiceField(choices=PAYMENT_METHOD, default="CASH")
+    remarks = serializers.CharField(required=False, allow_blank=True)

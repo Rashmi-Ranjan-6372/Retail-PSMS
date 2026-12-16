@@ -1,3 +1,4 @@
+from inventory.fsm import TRANSFER, next_state
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -49,8 +50,7 @@ def process_stock_transfer(stock_transfer, request=None):
     # PREVENT DUPLICATE PROCESSING
     # =====================================================
 
-    if stock_transfer.is_processed:
-        raise ValueError("Stock transfer has already been processed.")
+    received = next_state(TRANSFER, stock_transfer.status, "receive")
 
     # =====================================================
     # VALIDATE RETAILER
@@ -315,11 +315,11 @@ def process_stock_transfer(stock_transfer, request=None):
     # MARK TRANSFER AS PROCESSED
     # =====================================================
 
-    stock_transfer.is_processed = True
+    stock_transfer.status = received
 
     stock_transfer.save(
         update_fields=[
-            "is_processed",
+            "status",
             "total_cost",
             "updated_at",
         ]

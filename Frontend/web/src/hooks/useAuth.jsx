@@ -16,8 +16,8 @@ const useAuth = () => {
   const logout = async () => {
     let confirmed = false;
     try {
-      if (refreshToken) {
-        const { data } = await api.post(ENDPOINTS.LOGOUT, { refresh: refreshToken }, { timeout: 8000 });
+      if (localStorage.getItem("refreshToken")) {
+        const { data } = await api.post(ENDPOINTS.LOGOUT, null, { timeout: 8000 });
         confirmed = data.success === true;
       }
     } catch {

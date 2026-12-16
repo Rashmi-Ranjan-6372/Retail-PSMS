@@ -2,6 +2,8 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
+from django.utils.deconstruct import deconstructible
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q, Sum
@@ -213,6 +215,8 @@ class Expense(models.Model):
 
     @property
     def paid_amount(self):
+        if hasattr(self, "completed_payments"):
+            return sum((payment.amount for payment in self.completed_payments), Decimal("0.00"))
         return self.payments.filter(status="completed").aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
     @property
@@ -288,10 +292,21 @@ class Expense(models.Model):
 # EXPENSE ATTACHMENT
 # =====================================================
 
+
+
+@deconstructible
+class BillStorage(FileSystemStorage):
+    def __init__(self):
+        super().__init__(location=settings.BASE_DIR / "private_bills")
+
+    def url(self, name):
+        return f"/expenses/bills/{self.get_valid_name(name.split('/')[-1])}/"
+
+
 class ExpenseAttachment(models.Model):
 
     expense = models.ForeignKey(Expense, on_delete=models.PROTECT, related_name="attachments")
-    file = models.FileField(upload_to="expenses/attachments/%Y/%m/")
+    file = models.FileField(storage=BillStorage(), upload_to="expenses/attachments/%Y/%m/")
     file_name = models.CharField(max_length=255, blank=True)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="uploaded_expense_attachments")
     uploaded_at = models.DateTimeField(auto_now_add=True)

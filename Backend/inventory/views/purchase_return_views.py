@@ -1,4 +1,5 @@
 from django.db import transaction
+from inventory.fsm import RETURN, next_state
 
 from rest_framework.generics import (
     ListCreateAPIView,
@@ -26,7 +27,7 @@ class PurchaseReturnBaseView:
 
         user = self.request.user
 
-        return user.is_superuser or getattr(user, "role", None) == "superadmin"
+        return user.is_superuser
 
     def check_write_access(self):
 
@@ -49,7 +50,7 @@ class PurchaseReturnBaseView:
             "branch",
             "supplier",
             "created_by",
-        ).filter(is_deleted=False)
+        ).filter(is_deleted=False).prefetch_related("items__product", "items__batch")
 
         if self.is_platform_admin():
             return queryset
@@ -61,12 +62,9 @@ class PurchaseReturnBaseView:
 
         queryset = queryset.filter(retailer=retailer)
 
-        branch = getattr(user, "branch", None)
-
-        if branch:
-            queryset = queryset.filter(branch=branch)
-
-        return queryset
+        if user.role == "superadmin":
+            return queryset
+        return queryset.filter(branch_id=user.branch_id) if user.branch_id else queryset.none()
 
 
 # =====================================================
@@ -133,8 +131,17 @@ class PurchaseReturnDetailView(
 
         self.check_write_access()
 
-        instance = self.get_object()
+        instance = self.get_queryset().select_for_update().get(pk=serializer.instance.pk)
+        if instance.status != "DRAFT":
+            raise ValidationError("Only draft purchase returns can be edited.")
 
+        requested = self.request.data.get("status", instance.status)
+        if requested == "COMPLETED" and instance.items.exists():
+            instance.status = next_state(RETURN, instance.status, "complete")
+        elif requested != instance.status:
+            raise ValidationError("Add items before completing a draft purchase return.")
+
+        serializer.instance = instance
         serializer.save(
             retailer=instance.retailer,
             branch=instance.branch,

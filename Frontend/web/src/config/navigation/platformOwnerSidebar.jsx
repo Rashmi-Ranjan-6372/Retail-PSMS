@@ -3,7 +3,6 @@ import {
   FaChartBar,
   FaCog,
   FaCreditCard,
-  FaDatabase,
   FaHeadset,
   FaMoneyBillWave,
   FaShieldAlt,
@@ -11,11 +10,11 @@ import {
   FaTachometerAlt,
 } from "react-icons/fa";
 
-import retailerManagementSubmenu from "../../pages/platform-owner/retailer-management/submenu";
+import retailerManagementSubmenu from "../../pages/retailer/management/submenu";
 import subscriptionsSubmenu from "../../pages/platform-owner/subscription-management/submenu";
 import paymentsSubmenu from "./platform-owner/submenus/payments";
 import supportCenterSubmenu from "../../pages/platform-owner/support-center/submenu";
-import backupRecoverySubmenu from "../../pages/platform-owner/backup-recovery/submenu";
+import { buildBackupMenu } from "../../pages/shared/settings/backupMenu";
 import auditSecuritySubmenu from "../../pages/platform-owner/audit-security/submenu";
 import communicationSubmenu from "../../pages/platform-owner/communication-center/submenu";
 import settingsSubmenu from "../../pages/platform-owner/system-settings/submenu";
@@ -82,12 +81,7 @@ const platformOwnerSidebar = [
   // BACKUP & RECOVERY
   // =====================================================
 
-  {
-    id: "backup",
-    label: "Backups",
-    icon: FaDatabase,
-    children: backupRecoverySubmenu,
-  },
+  buildBackupMenu("/backups"),
 
   // =====================================================
   // AUDIT & SECURITY

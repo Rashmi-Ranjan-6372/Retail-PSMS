@@ -7,8 +7,9 @@ import { Outlet } from "react-router-dom";
 
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
-import usePageActivity from "../../../hooks/usePageActivity";
-import useNotifications from "../../../hooks/useNotifications";
+import useBranding from "../../../pages/shared/branding/useBranding";
+import usePageActivity from "../../../pages/shared/account/usePageActivity";
+import useNotifications from "../../../pages/shared/notifications/useNotifications";
 
 import {
   layoutWrapper,
@@ -24,17 +25,17 @@ import {
 } from "../../../styles/common/background";
 
 
-function CompactNavigation({ notifications }) {
+function CompactNavigation({ notifications, branding }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
     <>
-      <Navbar notifications={notifications} sidebarOpen={open} onToggleSidebar={() => setOpen(true)} />
+      <Navbar branding={branding} notifications={notifications} sidebarOpen={open} onToggleSidebar={() => setOpen(true)} />
       <Drawer placement="left" isOpen={open} onClose={close} size="xs">
         <DrawerOverlay />
         <DrawerContent aria-label="Main navigation" maxW="min(20rem, 90vw)">
           <DrawerCloseButton zIndex={101} />
-          <Sidebar onNavigate={close} />
+          <Sidebar branding={branding} onNavigate={close} />
         </DrawerContent>
       </Drawer>
     </>
@@ -42,6 +43,7 @@ function CompactNavigation({ notifications }) {
 }
 
 const Layout = () => {
+  const branding = useBranding();
   const activity = usePageActivity();
   const notifications = useNotifications();
   const [desktop] = useMediaQuery(`(min-width: ${breakpoints.xl})`, { ssr: false });
@@ -49,12 +51,12 @@ const Layout = () => {
 
   return (
     <Flex sx={layoutWrapper}>
-      {desktop && <Sidebar isOpen={docked} />}
+      {desktop && <Sidebar branding={branding} isOpen={docked} />}
       <Flex sx={contentWrapper}>
         {desktop ? (
-          <Navbar notifications={notifications} sidebarOpen={docked} onToggleSidebar={() => setDocked(open => !open)} />
+          <Navbar branding={branding} notifications={notifications} sidebarOpen={docked} onToggleSidebar={() => setDocked(open => !open)} />
         ) : (
-          <CompactNavigation notifications={notifications} />
+          <CompactNavigation branding={branding} notifications={notifications} />
         )}
 
         <Box sx={pageWrapper}>
@@ -64,7 +66,7 @@ const Layout = () => {
           </Box>
 
           <Box sx={pageContent}>
-            <Outlet context={{ notifications, activity }} />
+            <Outlet context={{ notifications, activity, branding }} />
           </Box>
         </Box>
       </Flex>

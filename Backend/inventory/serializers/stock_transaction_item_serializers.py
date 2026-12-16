@@ -10,6 +10,9 @@ from inventory.models.stock_transaction_item_models import (
 
 class StockTransactionItemSerializer(serializers.ModelSerializer):
 
+    product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
+    batch_no = serializers.CharField(source="batch.batch_no", read_only=True, allow_null=True)
+
     class Meta:
         model = StockTransactionItem
         fields = "__all__"

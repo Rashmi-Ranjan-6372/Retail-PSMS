@@ -1,8 +1,10 @@
+from django.db.models import QuerySet
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from branches.models import Branch
 
 from accounts.views import create_audit_log
 
@@ -35,11 +37,11 @@ from reports.serializers import (
     LowStockReportSerializer,
     ProductLedgerSerializer,
     ProfitLossSerializer,
-    PurchaseReportSerializer,
+    PurchaseReportResponseSerializer,
     PurchaseReturnReportSerializer,
-    SalesReportSerializer,
+    SalesReportResponseSerializer,
     SalesReturnReportSerializer,
-    StockReportSerializer,
+    StockReportResponseSerializer,
     SupplierLedgerSerializer,
 )
 
@@ -100,7 +102,7 @@ class BaseReportView(APIView):
         if serializer_class is None:
             return data
 
-        is_many = isinstance(data, (list, tuple))
+        is_many = isinstance(data, (list, tuple, QuerySet))
 
         serializer = serializer_class(
             data,
@@ -235,10 +237,26 @@ class DashboardView(BaseReportView):
 
         retailer, branch = self.get_report_scope(request)
 
+        selected = request.query_params.get("branch")
+        if selected is not None:
+            if not selected.isdecimal() or len(selected) > 18:
+                raise ValidationError("Invalid branch.")
+            if branch and branch.pk != int(selected):
+                raise PermissionDenied("Select your assigned branch.")
+            branch = Branch.objects.filter(
+                pk=selected, retailer=retailer, is_active=True, deleted_at__isnull=True,
+            ).first()
+            if not branch:
+                raise ValidationError("Branch unavailable. Select another branch.")
+
         data = DashboardService.get_dashboard(
+            include_profit=request.user.role == "superadmin",
             retailer=retailer,
             branch=branch,
         )
+
+        if request.user.role == "superadmin":
+            data["sections"] = DashboardService.admin_sections(retailer, branch)
 
         self.audit_report(
             request,
@@ -430,6 +448,7 @@ class ProfitLossView(BaseReportView):
         retailer, branch = self.get_report_scope(request)
 
         data = ProfitLossService.get_report(
+            include_profit=request.user.role == "superadmin",
             retailer=retailer,
             branch=branch,
         )
@@ -474,7 +493,7 @@ class PurchaseReportView(BaseReportView):
         return self.report_response(
             data=data,
             message="Purchase report retrieved successfully.",
-            serializer_class=PurchaseReportSerializer,
+            serializer_class=PurchaseReportResponseSerializer,
         )
 
 
@@ -570,7 +589,7 @@ class SalesReportView(BaseReportView):
         return self.report_response(
             data=data,
             message="Sales report retrieved successfully.",
-            serializer_class=SalesReportSerializer,
+            serializer_class=SalesReportResponseSerializer,
         )
 
 
@@ -659,7 +678,7 @@ class StockReportView(BaseReportView):
         return self.report_response(
             data=data,
             message="Stock report retrieved successfully.",
-            serializer_class=StockReportSerializer,
+            serializer_class=StockReportResponseSerializer,
         )
 
 

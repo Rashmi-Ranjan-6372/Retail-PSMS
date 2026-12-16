@@ -1,4 +1,4 @@
-import { count, day, label } from "../shared/metrics.js";
+import { count, day, label } from "../../../shared/reports/metrics.js";
 
 export default {
   filename: "subscriptions",

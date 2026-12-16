@@ -9,7 +9,7 @@ import {
 import { panels, chartPalette } from "../../../styles/components/layout/dashboardPanels";
 import { spacing } from "../../../styles/common/spacing";
 import { loadSource } from "../platform-reports/shared/loadReport";
-import { label, money } from "../platform-reports/shared/metrics";
+import { label, money } from "../../shared/reports/metrics.js";
 import { quickActions } from "./quickActions";
 import { dashboardMetrics } from "./dashboardMetrics";
 
