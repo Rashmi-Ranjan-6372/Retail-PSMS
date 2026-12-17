@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upload supplier invoice</title>
+<style>
+body{background:#f1f6f6;color:#173d3c;font:16px/1.5 system-ui;margin:0;padding:5vw}
+main{background:white;border-radius:18px;padding:24px;max-width:480px;margin:auto}
+h1{font-size:24px}input,button{width:100%;box-sizing:border-box;margin:12px 0;font:inherit}
+button{border:0;border-radius:9px;background:#08776d;color:white;padding:14px;font-weight:bold}
+button:disabled{opacity:.55}
+#clear{background:#edf6f6;color:#173d3c}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+ol{overflow-wrap:anywhere}
+</style>
+<main>
+<strong>Stock In</strong>
+<h1>Upload supplier invoice</h1>
+<p>Photograph every page in good light. Keep the corners and totals visible.</p>
+<p id="privacy"></p>
+<form>
+<fieldset>
+<legend>Up to 5 pages, 15 MB total</legend>
+<input id="camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+<button id="capture" type="button">Take invoice photo</button>
+<label>Or choose photos or a PDF
+<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple></label>
+<ol></ol>
+<button id="clear" type="button" hidden>Clear pages</button>
+<button type="submit" disabled>Send to computer</button>
+</fieldset>
+</form>
+<p role="status"></p>
+</main>
+<script>
+const [token, mode] = location.hash.slice(1).split(";")
+history.replaceState(null, "", location.pathname)
+document.querySelector("#privacy").textContent = mode === "vision"
+  ? "AI vision selected. Uploading sends these pages to OpenAI for extraction."
+  : "These pages will be processed on your retailer’s server."
+if (location.protocol === "http:") {
+  document.querySelector("#privacy").textContent += " Local testing only. Uploads are unencrypted. Use a sample bill."
+}
+const form = document.querySelector("form")
+const message = document.querySelector("[role=status]")
+const submit = form.querySelector("[type=submit]")
+const clear = document.querySelector("#clear")
+const files = []
+document.querySelector("#capture").onclick = () => document.querySelector("#camera").click()
+
+function showPages() {
+  const list = form.querySelector("ol")
+  list.replaceChildren()
+  for (const file of files) {
+    const item = document.createElement("li")
+    item.textContent = file.name
+    list.append(item)
+  }
+  submit.disabled = !files.length
+  clear.hidden = !files.length
+}
+
+clear.onclick = () => {
+  files.length = 0
+  message.textContent = ""
+  showPages()
+}
+
+form.onchange = event => {
+  const selected = [...files, ...event.target.files]
+  event.target.value = ""
+  if (selected.length > 5 || selected.reduce((sum, file) => sum + file.size, 0) > 15 * 1024 * 1024) {
+    message.textContent = "Files were not added. Choose up to five pages totaling 15 MB or less."
+    return
+  }
+  files.splice(0, files.length, ...selected)
+  message.textContent = ""
+  showPages()
+}
+
+form.onsubmit = async event => {
+  event.preventDefault()
+  if (!files.length || !token) return
+  const body = new FormData()
+  files.forEach(file => body.append("pages", file))
+  form.querySelector("fieldset").disabled = true
+  message.textContent = "Reading invoice… Keep this page open."
+  try {
+    const response = await fetch(location.pathname, {method:"POST", headers:{"X-Invoice-Token":token}, body})
+    const result = await response.json()
+    message.textContent = response.ok ? "Upload complete. Review the invoice on your computer." : result.detail
+  } catch {
+    message.textContent = "Upload interrupted. Check your computer and start another scan if necessary."
+  }
+}
+</script>
+</html>

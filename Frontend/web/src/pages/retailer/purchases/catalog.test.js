@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { purchaseTotal, purchases } from "./catalog.js";
+import { purchaseTotal, purchases, suggestInvoiceRates } from "./catalog.js";
 import { inventoryRows } from "../inventory/catalog.js";
 import { money } from "../../shared/reports/metrics.js";
 
@@ -30,4 +30,49 @@ test("supplier payments show amounts and individual references", () => {
   }]);
   assert.match(row.history, /PT-01.*UPI.*BANK-1/);
   assert.equal(report.stats([row])[3][1], money(23));
+});
+
+test("reviewing scanned lines does not guess a strength or allow loose sales by default", async () => {
+  const { invoiceLines } = await import("./catalog.js");
+  const products = [{ name: "Dresin Oint", id: 7 }, { name: "Tablet", id: 8 }, { name: "Tablet", id: 9 }];
+  const lines = invoiceLines([{ name: "DRESIN OINT" }, { name: "Tablet" }, { name: "Missing" }], products);
+  assert.deepEqual(lines.map(line => line.product), ["7", "", ""]);
+  assert.equal(lines[2].name, "Missing");
+  assert.equal(lines[0].loose_sale_allowed, "");
+  assert.equal(purchaseTotal([{ qty: 6, purchase_price: 110, discount: 3, gst: 5 }]), 672.21);
+});
+
+test("invoice drafts match suppliers and send master fields only for new records", async () => {
+  const { supplierForScan, purchasePayload } = await import("./catalog.js");
+  const suppliers = [{ id: 1, name: "Main Supplier", phone: "1234567890" }];
+  assert.equal(supplierForScan({ supplier: "MAINSUPPLIER" }, suppliers), "1");
+  assert.equal(supplierForScan({ supplier: "Other" }, suppliers), "new");
+  const form = { supplier: "new", supplierName: "Other", supplierPhone: "9876543210" };
+  const line = { product: "4", batch_no: "AB16" };
+  const draft = purchasePayload(form, [line], "scan", true);
+  assert.equal(draft.new_supplier.name, "Other");
+  assert.equal(draft.items[0].product, "4");
+  assert.equal("manufacture_date" in draft.items[0], false);
+  assert.equal(draft.items[0].new_product, undefined);
+  const existing = purchasePayload({ ...form, supplier: "1" }, [{ ...line, product: "4" }], "scan", true);
+  assert.equal(existing.new_supplier, undefined);
+  assert.equal(existing.items[0].new_product, undefined);
+});
+
+test("suggest rates only when all readable values agree and the bill reconciles", () => {
+  const lines = [660, 330, 63.31, 836.64, 110.30, 81.64, 344.29, 378.70, 130.71, 135.62]
+    .map((purchase_price, i) => ({
+      name: "Item " + (i + 1), purchase_price, qty: 1,
+      discount: [5, 7, 8, 9].includes(i) ? "" : "3.0",
+      gst: [5, 7, 8, 9].includes(i) ? "" : "5",
+    }));
+  assert.equal(purchaseTotal(lines), 3114.59);
+  const suggestion = suggestInvoiceRates(lines, "3128.00");
+  assert.equal(suggestion.count, 4);
+  assert.equal(suggestion.total, 3128.04);
+  assert.equal(lines[5].discount, "");
+  assert.equal(suggestion.filled[5].gst, "5");
+  assert.equal(suggestInvoiceRates(lines, "3100.00"), null);
+  lines[5].gst = "0";
+  assert.equal(suggestInvoiceRates(lines, "3128.00"), null);
 });

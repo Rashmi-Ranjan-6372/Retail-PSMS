@@ -31,6 +31,58 @@ class ExpenseTests(TestCase):
         self.body = dict(category=category.data["data"]["id"], branch=self.branch.id, title="Monthly rent",
                          amount="300.00", expense_date=self.today.isoformat())
 
+    def test_draft_without_creator_can_be_approved_or_cancelled(self):
+        for action, expected in [("approve", "approved"), ("cancel", "cancelled")]:
+            with self.subTest(action=action):
+                expense = Expense.objects.create(
+                    retailer=self.owner.retailer, branch=self.branch, scope="retailer",
+                    category_id=self.body["category"], expense_number=f"OLD-{action}",
+                    title="Rent", amount=300, expense_date=self.today, status="draft",
+                )
+                response = self.client.post(f"/expenses/{expense.pk}/{action}/",
+                                            {"cancellation_reason": "Duplicate"} if action == "cancel" else {})
+                self.assertEqual(response.status_code, 200, response.data)
+                expense.refresh_from_db()
+                self.assertEqual(expense.status, expected)
+                self.assertIsNone(expense.created_by_id)
+
+    def test_branch_requests_and_owner_review(self):
+        second = Branch.objects.create(retailer=self.owner.retailer, name="Second")
+        admin = User.objects.create(username="other-admin", role="admin",
+                                    branch=second, retailer=self.owner.retailer)
+        other = Retailer.objects.create(name="Other", email="other@example.org", mobile="9876543219")
+        outsider = User.objects.create(username="outside", role="superadmin", retailer=other)
+        self.client.force_authenticate(admin)
+        self.assertEqual(self.client.post("/expenses/", self.body).status_code, 400)
+        body = {key: value for key, value in self.body.items() if key != "branch"}
+        for _ in range(2):
+            response = self.client.post("/expenses/", dict(body, status="approved"))
+            self.assertEqual(response.status_code, 201, response.data)
+            row = response.data["data"]
+            self.assertEqual(row["branch"], second.pk)
+            self.assertEqual(row["status"], "pending_approval")
+            self.assertEqual(row["available_actions"], [])
+        url = f"/expenses/{row['id']}/"
+        self.assertEqual(self.client.post(url + "approve/").status_code, 403)
+        self.assertEqual(self.client.post(url + "cancel/", {"cancellation_reason": "Duplicate"}).status_code, 403)
+        self.assertFalse(admin.notifications.exists())
+        self.assertFalse(outsider.notifications.exists())
+        self.client.force_authenticate(self.manager)
+        self.assertEqual(self.client.get("/expenses/").data["data"], [])
+        self.assertEqual(self.client.post(url + "approve/").status_code, 403)
+        self.client.force_authenticate(self.owner)
+        alerts = self.client.get("/notifications/").data["data"]
+        self.assertEqual(len(alerts), 2)
+        self.assertEqual(alerts[0]["notification_type"], "expense_request")
+        self.assertIn("Second", alerts[0]["message"])
+        queue = "/expenses/?status=pending_approval"
+        rows = self.client.get(queue).data["data"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(self.client.post(f"/expenses/{rows[0]['id']}/approve/").status_code, 200)
+        self.assertEqual(self.client.post(f"/expenses/{rows[1]['id']}/cancel/",
+                                          {"cancellation_reason": "Duplicate"}).status_code, 200)
+        self.assertEqual(self.client.get(queue).data["data"], [])
+
     def test_month_end(self):
         schedule = RecurringExpense(frequency="monthly", start_date=date(2026, 1, 31), next_run_date=date(2026, 1, 31))
         schedule.next_run_date = following_date(schedule)

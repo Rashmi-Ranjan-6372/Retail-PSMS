@@ -1,10 +1,13 @@
 from uuid import uuid4
 from subscriptions.utils import check_subscription_write_access
+from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from accounts.models import User
+from notifications.services import create_retailer_notification
 from accounts.views import create_audit_log
 
 from .fsm import change_status
@@ -36,8 +39,8 @@ def get_user_role(user):
     return getattr(user, "role", None)
 
 
-def is_retailer_admin(user):
-    return get_user_role(user) in ("superadmin", "admin")
+def is_retailer_owner(user):
+    return get_user_role(user) == "superadmin"
 
 
 def validate_user(user):
@@ -91,8 +94,8 @@ def validate_expense_access(user, expense):
 
     role = get_user_role(user)
 
-    # Superadmin and Admin can access all retailer branches.
-    if role in ("superadmin", "admin"):
+    # Only the owner can access all retailer branches.
+    if role == "superadmin":
         return
 
     # Other users can access only their assigned branch.
@@ -130,7 +133,7 @@ def validate_create_permission(user):
     if get_user_role(user) not in allowed_roles:
         raise PermissionDenied("You do not have permission to create expenses.")
 
-    if not is_retailer_admin(user) and not getattr(user, "branch_id", None):
+    if not is_retailer_owner(user) and not getattr(user, "branch_id", None):
         raise PermissionDenied("You are not assigned to any branch.")
 
 
@@ -140,7 +143,7 @@ def validate_update_permission(user, expense):
     if is_platform_owner(user):
         return
 
-    if is_retailer_admin(user):
+    if is_retailer_owner(user):
         return
 
     if expense.created_by_id != user.id:
@@ -156,7 +159,7 @@ def validate_approval_permission(user, expense):
     if is_platform_owner(user):
         return
 
-    if get_user_role(user) not in ("superadmin", "admin"):
+    if get_user_role(user) != "superadmin":
         raise PermissionDenied("You do not have permission to approve expenses.")
 
 
@@ -180,7 +183,7 @@ def validate_cancellation_permission(user, expense):
     if is_platform_owner(user):
         return
 
-    if get_user_role(user) not in ("superadmin", "admin"):
+    if get_user_role(user) != "superadmin":
         raise PermissionDenied("You do not have permission to cancel expenses.")
 
 
@@ -210,6 +213,15 @@ def log_expense_action(
 # ==========================================================
 #                  GET LOCKED EXPENSE
 # ==========================================================
+
+
+def validate_expense(expense):
+    # SET_NULL preserves historical expenses when their creator is removed.
+    missing_creator = not expense._state.adding and expense.created_by_id is None
+    try:
+        expense.full_clean(exclude=["created_by"] if missing_creator else None)
+    except ModelValidationError as exc:
+        raise ValidationError(exc.message_dict) from exc
 
 
 def get_locked_expense(expense_id):
@@ -242,16 +254,33 @@ def create_expense(
         validated_data["scope"] = "retailer"
         validated_data["retailer"] = user.retailer
 
-        if not is_retailer_admin(user):
+        if not is_retailer_owner(user):
             validated_data["branch"] = user.branch
 
     validated_data["created_by"] = user
-    validated_data["status"] = DRAFT
+    needs_review = not is_platform_owner(user) and user.role == "admin"
+    validated_data["status"] = "pending_approval" if needs_review else DRAFT
 
     validated_data.setdefault("expense_number", "EXP-" + uuid4().hex[:16].upper())
     expense = Expense(**validated_data)
-    expense.full_clean()
+    validate_expense(expense)
     expense.save()
+
+    if needs_review:
+        owners = User.objects.filter(
+            retailer=user.retailer, role="superadmin", is_active=True,
+            is_deleted=False, is_superuser=False,
+        )
+        if not owners:
+            raise ValidationError("No active retailer owner is available to review this request.")
+        create_retailer_notification(
+            retailer=user.retailer, branch=expense.branch, recipients=owners,
+            notification_type="expense_request", title="Expense awaiting approval",
+            message=(
+                f"{user.username} requested ₹{expense.total_amount:,.2f} for {expense.title} "
+                f"at {expense.branch.name} ({expense.expense_number})."
+            ),
+        )
 
     log_expense_action(
         user=user,
@@ -315,7 +344,7 @@ def update_expense(
             setattr(expense, field, validated_data[field])
 
     # Never allow ownership or status changes through this service.
-    expense.full_clean()
+    validate_expense(expense)
 
     expense.save()
 
@@ -366,7 +395,7 @@ def approve_expense(
     expense.approved_by = user
     expense.approved_at = timezone.now()
 
-    expense.full_clean()
+    validate_expense(expense)
 
     expense.save(
         update_fields=[
@@ -437,7 +466,7 @@ def mark_expense_paid(
     expense.payment_reference = payment_reference or ""
     expense.paid_at = timezone.now()
 
-    expense.full_clean()
+    validate_expense(expense)
 
     expense.save(
         update_fields=[
@@ -494,7 +523,7 @@ def cancel_expense(
     expense.cancelled_at = timezone.now()
     expense.cancellation_reason = cancellation_reason.strip()
 
-    expense.full_clean()
+    validate_expense(expense)
 
     expense.save(
         update_fields=[

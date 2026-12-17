@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, Input, SimpleGrid, Stack, Text, useToast } from "@chakra-ui/react";
+import useAuth from "../../../hooks/useAuth";
+import { ROLES } from "../../../config/roles";
 import api from "../../../api/api";
 import { ENDPOINTS as E } from "../../../api/endpoints";
 import { AccentButton, AppModal, SelectInput, TextInput } from "../../../components/common";
@@ -13,6 +15,9 @@ const methods = { cash: "Cash", upi: "UPI", card: "Card", bank_transfer: "Bank t
 
 export function ExpenseForm({ branchId, close, onSaved, report, row }) {
   const mode = report.mode || "expense";
+  const { role } = useAuth();
+  const requesting = role === ROLES.ADMIN && mode === "expense";
+  const action = requesting ? "Submit expense request" : report.action;
   const category = mode === "category";
   const recurring = mode === "recurring";
   const pay = mode === "pay";
@@ -29,7 +34,7 @@ export function ExpenseForm({ branchId, close, onSaved, report, row }) {
     if (!entry) return;
     const controller = new AbortController();
     const { signal } = controller;
-    Promise.all([list("branches", true, signal), api.get(E.EXPENSE_CATEGORIES, { signal })])
+    Promise.all([requesting ? [] : list("branches", true, signal), api.get(E.EXPENSE_CATEGORIES, { signal })])
       .then(([all, response]) => {
         if (signal.aborted) return;
         const branches = all.filter(b => !branchId || String(b.id) === String(branchId));
@@ -38,7 +43,7 @@ export function ExpenseForm({ branchId, close, onSaved, report, row }) {
         if (branches.length === 1) setValues(v => ({ ...v, branch: String(branches[0].id) }));
       }).catch(err => { if (!signal.aborted) setError(errorText(err)); });
     return () => controller.abort();
-  }, [branchId, entry]);
+  }, [branchId, entry, requesting]);
 
   const field = (name, isRequired = true) => ({
     name, isRequired, value: values[name] ?? "",
@@ -65,7 +70,7 @@ export function ExpenseForm({ branchId, close, onSaved, report, row }) {
           setOptions(prev => ({ ...prev, categories: [...prev.categories, data.data] }));
           setValues(prev => ({ ...prev, category: id }));
         }
-        const body = { category: id, branch: values.branch, title: values.title, amount: values.amount };
+        const body = { category: id, ...(!requesting && { branch: values.branch }), title: values.title, amount: values.amount };
         if (recurring) {
           await api.post(E.RECURRING_EXPENSES, { ...body, start_date: values.start_date,
             end_date: values.end_date || null, frequency: values.frequency });
@@ -79,7 +84,7 @@ export function ExpenseForm({ branchId, close, onSaved, report, row }) {
           await api.post(E.EXPENSES, payload);
         }
       }
-      toast({ title: "Saved successfully", status: "success" });
+      toast({ title: requesting ? "Request sent to the retailer owner" : "Saved successfully", status: "success" });
       onSaved();
       close();
     } catch (err) {
@@ -88,11 +93,11 @@ export function ExpenseForm({ branchId, close, onSaved, report, row }) {
     }
   }
 
-  return <AppModal isOpen title={report.action} size={{ base: "sm", md: entry ? "xl" : "md" }}
+  return <AppModal isOpen title={action} size={{ base: "sm", md: entry ? "xl" : "md" }}
     onClose={saving ? () => {} : close} footer={<>
       <Button variant="ghost" isDisabled={saving} onClick={close}>Close</Button>
       <AccentButton type="submit" form="expense-form" isLoading={saving}
-        isDisabled={entry && !options?.branches.length}>{report.action}</AccentButton>
+        isDisabled={entry && (!options || (!requesting && !options.branches.length))}>{action}</AccentButton>
     </>}>
     <Stack as="form" id="expense-form" spacing={4} onSubmit={submit}>
       {row && <Text>{row.title} · {row.branch_name} · ₹{pay ? row.remaining_amount : row.amount}</Text>}
@@ -101,13 +106,14 @@ export function ExpenseForm({ branchId, close, onSaved, report, row }) {
       {mode === "stop" && <Text>Future expenses will stop. Existing records will stay unchanged.</Text>}
       {entry && !options && !error && <Text>Loading branches and categories…</Text>}
       {entry && options && <>
-        {!options.branches.length && <Alert status="warning">An active branch is required.</Alert>}
+        {!requesting && !options.branches.length && <Alert status="warning">An active branch is required.</Alert>}
         <Text fontSize="sm">Enter operating costs here. Record medicine purchases in Purchases.</Text>
         <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+          {requesting ? <Alert status="info">Your assigned branch will be used. The retailer owner will be notified.</Alert> :
           <SelectInput label="Branch" {...field("branch")}>
             <option value="">Choose branch</option>
             {options.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </SelectInput>
+          </SelectInput>}
           <SelectInput label="Category" {...field("category")}>
             <option value="">Choose category</option>
             {options.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -126,7 +132,7 @@ export function ExpenseForm({ branchId, close, onSaved, report, row }) {
         </SimpleGrid>
         {recurring && <Text fontSize="sm">Each due date posts an approved expense awaiting payment.</Text>}
       </>}
-      {(pay || mode === "expense") && <>
+      {(pay || (mode === "expense" && !requesting)) && <>
         <SelectInput label="Payment" {...field("payment_method", pay)}>
           {!pay && <option value="">Pay later</option>}
           {Object.entries(methods).map(([id, label]) => <option key={id} value={id}>{label}</option>)}

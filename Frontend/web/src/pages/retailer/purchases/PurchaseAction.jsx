@@ -1,17 +1,23 @@
-import { useEffect, useState } from "react";
-import { Alert, Box, Button, Flex, SimpleGrid, Stack, Text, useToast } from "@chakra-ui/react";
-import { FaPlus } from "react-icons/fa";
+import { responsiveForm, fieldGrid, formActions } from "../../../styles/components/forms";
+import { AccentButton, OutlineButton } from "../../../components/common/buttons";
+import { formButton, choiceButton, removeButton } from "../../../styles/components/buttons";
+import { memo, useCallback, useMemo, useEffect, useRef, useState } from "react";
+import { Alert, Box, Checkbox, Flex, Grid, Stack, Text, useToast } from "@chakra-ui/react";
+import { useNavigate } from "react-router-dom";
+import { FaKeyboard, FaPlus, FaQrcode } from "react-icons/fa";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
-import { AccentButton, AppModal, SelectInput, TextInput } from "../../../components/common";
+import { AppModal, PageHeader, SelectInput, TextInput } from "../../../components/common";
 import { localDay } from "../../../utils/reporting";
 import { money } from "../../shared/reports/metrics";
 import { errorText } from "../../shared/records/errorText";
 import { allRecords } from "../inventory/inventoryApi";
 import { list } from "../masters/masterApi";
-import { purchaseTotal } from "./catalog";
+import MasterForm from "../masters/MasterForm";
+import InvoiceScanner from "./InvoiceScanner";
+import { invoiceLines, purchasePayload, purchaseTotal, suggestInvoiceRates, supplierForScan } from "./catalog";
 
-const blankLine = { qty: "1", free_qty: "0" };
+const blankLine = { qty: "1", free_qty: "0", discount: "0", gst: "0", loose_sale_allowed: "false", units_per_pack: "1" };
 const moneyField = { type: "number", step: "0.01", min: "0.01", max: "99999999.99" };
 
 async function loadOptions(endpoint, signal, branchId) {
@@ -39,72 +45,212 @@ function Method({ label, input }) {
   </SelectInput>;
 }
 
-function Invoice({ options, form, field, lines, setLines }) {
-  const [today] = useState(() => localDay(Date.now()));
-  const suppliers = options.suppliers.filter(s => s.branches.includes(Number(form.branch)));
+function StockInChoices({ onSelect }) {
+  return <Stack spacing={4}>
+    <Text>How would you like to receive stock?</Text>
+    <Grid {...fieldGrid}>
+      <OutlineButton type="button" sx={choiceButton}
+        onClick={() => onSelect("manual")}>
+        <Stack align="start" textAlign="left" whiteSpace="normal">
+          <FaKeyboard size={24} />
+          <Text fontSize="lg">Manual</Text>
+          <Text fontWeight="normal" lineHeight="tall">Enter supplier details and products in a form.</Text>
+        </Stack>
+      </OutlineButton>
+      <OutlineButton type="button" sx={choiceButton}
+        onClick={() => onSelect("automatic")}>
+        <Stack align="start" textAlign="left" whiteSpace="normal">
+          <FaQrcode size={24} />
+          <Text fontSize="lg">Automatic</Text>
+          <Text fontWeight="normal" lineHeight="tall">Scan a QR code with your phone and photograph the bill.</Text>
+        </Stack>
+      </OutlineButton>
+    </Grid>
+  </Stack>;
+}
+
+// Keep large catalogues out of the DOM until a product selector is opened.
+const ProductPicker = memo(function ProductPicker({ index, products, value, setLines }) {
+  const [focused, setFocused] = useState(false);
+  const selected = products.get(String(value));
+  const choices = focused ? products.values() : selected ? [selected] : [];
+  return (
+    <SelectInput label="Product" name={"product-" + index} isRequired value={value || ""}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      onChange={event => {
+        const product = event.target.value;
+        setLines(previous => previous.map((line, i) => i === index ? { ...line, product } : line));
+      }}>
+      <option value="">Choose product</option>
+      {Array.from(choices, product => <option key={product.id} value={product.id}>{product.label}</option>)}
+    </SelectInput>
+  );
+});
+
+// Editing one line leaves the other rows and their inputs untouched.
+const InvoiceLine = memo(function InvoiceLine({
+  line, index: i, canRemove, products, setLines, scan, today, setReviewed, createProduct,
+}) {
   function lineField(index, name) {
     return {
-      name: name + "-" + index, isRequired: true, value: lines[index][name] ?? "",
+      name: name + "-" + index, isRequired: true, value: line[name] ?? "",
       onChange: event => {
         const value = event.target.value;
-        setLines(previous => previous.map((line, i) => i === index ? { ...line, [name]: value } : line));
+        const changes = { [name]: value };
+        if (name === "loose_sale_allowed" && value === "false") changes.units_per_pack = "1";
+        setLines(previous => previous.map((line, i) => i === index ? { ...line, ...changes } : line));
       },
     };
   }
+  const missingFields = [["amount", "printed amount"], ["discount", "discount"], ["gst", "GST"]]
+    .filter(([field]) => line[field] == null || line[field] === "")
+    .map(([, label]) => label);
+  return (
+    <Box borderWidth="1px" borderRadius="lg" p={{ base: 3, md: scan ? 5 : 3 }} bg={scan ? "var(--chakra-colors-chakra-body-bg)" : undefined}>
+      <Flex justify="space-between" align="center" mb={3} wrap="wrap" gap={2}>
+        <Text fontWeight="bold">Item {i + 1} · {money(purchaseTotal([line]))}</Text>
+        {canRemove && <OutlineButton sx={removeButton}
+          onClick={() => { setReviewed(false); setLines(previous => previous.filter((_, index) => index !== i)); }}>Remove</OutlineButton>}
+      </Flex>
+      <Stack spacing={4}>
+        {line.name && <Text fontWeight="semibold">Invoice · {line.name} · {line.unit} · HSN {line.hsn || "—"}</Text>}
+        {scan && line.name && missingFields.length > 0 &&
+          <Alert status="warning">Check the bill for missing {missingFields.join(", ")}.</Alert>}
+        {line.expiry_date && line.expiry_date < today && <Alert status="error">Expired batch. Remove this line or correct the expiry date.</Alert>}
+        {line.name && !line.product && <Alert status="warning">No unique match. Select the correct product or create it in Masters.</Alert>}
+        {line.amount && Math.abs(Number(line.amount) - Number(line.purchase_price) * Number(line.qty)) > 0.01 &&
+          <Alert status="warning">Printed line amount {line.amount} differs from quantity × rate.</Alert>}
+        <Flex gap={3} align="center" wrap="wrap">
+          <Box flex="1 1 13rem" minW={0}>
+            <ProductPicker index={i} products={products} value={line.product} setLines={setLines} />
+          </Box>
+          {!line.product && <OutlineButton sx={formButton} type="button"
+            leftIcon={<FaPlus />} onClick={() => createProduct(line)}>Create Product</OutlineButton>}
+        </Flex>
+        <Grid {...fieldGrid}>
+          <TextInput label="Batch number" maxLength={50} {...lineField(i, "batch_no")} />
+          <TextInput label="Expiry date" type="date" min={today} {...lineField(i, "expiry_date")} />
+          <TextInput label="Packs received" type="number" min={1} step={1} {...lineField(i, "qty")} />
+          <TextInput label="Free packs" type="number" min={0} step={1} {...lineField(i, "free_qty")} />
+          <TextInput label="Pack rate (₹)" {...moneyField} {...lineField(i, "purchase_price")} />
+          <TextInput label="Pack MRP (₹)" {...moneyField} {...lineField(i, "mrp")} />
+          <TextInput label="Pack sale price (₹)" {...moneyField} min={0} max={line.mrp || moneyField.max} {...lineField(i, "sale_price")} />
+          <TextInput label="Discount %" type="number" min={0} max={100} step="0.01" {...lineField(i, "discount")} />
+          <TextInput label="GST %" type="number" min={0} max={100} step="0.01" {...lineField(i, "gst")} />
+          <SelectInput label="Allow loose sales?" {...lineField(i, "loose_sale_allowed")}>
+            <option value="">Choose</option>
+            <option value="false">No · full packs</option>
+            <option value="true">Yes · individual pieces</option>
+          </SelectInput>
+          {line.loose_sale_allowed === "true" &&
+            <TextInput label="Pieces per pack" type="number" min={2} max={10000} step={1} {...lineField(i, "units_per_pack")} />}
+        </Grid>
+        {line.loose_sale_allowed === "true" && Number(line.units_per_pack) >= 2 && <Text fontSize="sm">
+          Receive {(Number(line.qty) + Number(line.free_qty)) * Number(line.units_per_pack)} pieces
+          {line.sale_price && " · " + money(Math.floor(Math.round(Number(line.sale_price) * 100) / Number(line.units_per_pack)) / 100) + " per piece"}
+        </Text>}
+      </Stack>
+    </Box>
+  );
+});
+
+function Invoice({ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }) {
+  const navigate = useNavigate();
+  const [today] = useState(() => localDay(Date.now()));
+  const suppliers = options.suppliers.filter(s => s.branches.includes(Number(form.branch)));
+  const suggestion = scan && suggestInvoiceRates(lines, form.bill_total);
+  const totalDifference = Math.round((Number(form.bill_total) - purchaseTotal(lines)) * 100) / 100;
+
+  const products = useMemo(() => new Map(options.products.map(product => [
+    String(product.id),
+    { id: product.id, label: [product.name, product.strength, product.manufacturer_name].filter(Boolean).join(" · ") },
+  ])), [options.products]);
+  const branchField = (
+    <SelectInput label="Branch" {...field("branch")} isDisabled={Boolean(scan)}>
+      <option value="">Choose branch</option>
+      {options.branches.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+    </SelectInput>
+  );
+
+  if (mode === "automatic" && !scan) {
+    return <>
+      {branchField}
+      <InvoiceScanner key={form.branch} branch={form.branch} onResult={result => navigate("/inventory/stock-in/review/" + result.id)} />
+    </>;
+  }
+
   return <>
-    <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-      <SelectInput label="Branch" {...field("branch")}>
-        <option value="">Choose branch</option>
-        {options.branches.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </SelectInput>
+    <Grid {...fieldGrid}>
+      {branchField}
       <SelectInput label="Supplier" {...field("supplier")} isDisabled={!form.branch}>
         <option value="">Choose supplier</option>
+        {scan && <option value="new">+ Create supplier in Masters</option>}
         {suppliers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </SelectInput>
-      <TextInput label="Supplier invoice number" maxLength={50} {...field("reference_no")} />
+      {scan && <TextInput label="Generated invoice number" value={scan.invoice_number} isReadOnly />}
+      <TextInput label={scan ? "Printed supplier reference" : "Supplier invoice number"} maxLength={50}
+        {...field("reference_no")} isRequired={!scan} />
       <Method label="Planned payment method" input={field("payment_method")} />
-    </SimpleGrid>
-    {form.branch && !suppliers.length && <Alert status="warning">No active supplier is assigned to this branch.</Alert>}
-    {!options.products.length && <Alert status="warning">Add an active product before receiving stock.</Alert>}
-    {lines.map((line, i) => (
-      <Box key={i} borderWidth="1px" borderRadius="lg" p={3}>
-        <Flex justify="space-between" align="center" mb={3}>
-          <Text fontWeight="bold">Item {i + 1} · {money(purchaseTotal([line]))}</Text>
-          {lines.length > 1 && <Button size="sm" variant="ghost" colorScheme="red"
-            onClick={() => setLines(lines.filter((_, index) => index !== i))}>Remove</Button>}
-        </Flex>
-        <Stack spacing={4}>
-          <SelectInput label="Product" {...lineField(i, "product")}>
-            <option value="">Choose product</option>
-            {options.products.map(row => <option key={row.id} value={row.id}>
-              {[row.name, row.strength, row.manufacturer_name].filter(Boolean).join(" · ")}
-            </option>)}
-          </SelectInput>
-          <SimpleGrid columns={{ base: 1, sm: 2, md: 3 }} gap={4}>
-            <TextInput label="Batch number" maxLength={50} {...lineField(i, "batch_no")} />
-            <TextInput label="Expiry date" type="date" min={today} {...lineField(i, "expiry_date")} />
-            <TextInput label="Manufactured" type="date" max={today} {...lineField(i, "manufacture_date")} isRequired={false} />
-            <TextInput label="Quantity" type="number" min={1} step={1} {...lineField(i, "qty")} />
-            <TextInput label="Free units" type="number" min={0} step={1} {...lineField(i, "free_qty")} />
-            <TextInput label="Unit cost (₹)" {...moneyField} {...lineField(i, "purchase_price")} />
-            <TextInput label="MRP (₹)" {...moneyField} {...lineField(i, "mrp")} />
-            <TextInput label="Sale price (₹)" {...moneyField} min={0} max={line.mrp || moneyField.max} {...lineField(i, "sale_price")} />
-          </SimpleGrid>
-        </Stack>
-      </Box>
+    </Grid>
+    {scan && <>
+      {form.supplier === "new" && <Stack borderWidth="1px" borderRadius="md" spacing={3} p={3}>
+        <Text fontWeight="semibold">New supplier · saved to Masters on confirmation</Text>
+        <Grid {...fieldGrid}>
+          <TextInput label="Supplier name" maxLength={255} {...field("supplierName")} />
+          <TextInput label="Supplier phone" type="tel" maxLength={15} {...field("supplierPhone")} />
+        </Grid>
+      </Stack>}
+      <Text fontSize="sm">Confirmation saves the supplier, receives stock and attaches the original bill. Leave the printed reference blank to use the generated invoice number.</Text>
+      {scan.warning && <Alert status="warning">{scan.warning}</Alert>}
+      <Alert status="info">{scan.items.length
+        ? "Read " + scan.items.length + " rows from " + (scan.supplier || "an unidentified supplier") + ". Check for missing rows, incorrect values and product strengths."
+        : "No product rows recognized. Try another photo, use AI vision or enter the bill manually."}</Alert>
+      {scan.text && <details><summary>View extracted text</summary>
+        <Box as="pre" overflow="auto" maxH="240px" fontSize="xs">{scan.text}</Box></details>}
+      <Grid {...fieldGrid}>
+        <TextInput label="Invoice date" type="date" max={today} {...field("invoice_date")} />
+        <TextInput label="Printed bill total (₹)" {...moneyField} {...field("bill_total")} />
+      </Grid>
+    </>}
+    {suggestion && <Alert status="warning" flexWrap="wrap" gap={3}>
+      <Text flex="1 1 18rem">
+        Check {suggestion.count} incomplete rows against the bill. The other rows show {suggestion.discount}% discount
+        and {suggestion.gst}% GST. Filling the blanks would give {money(suggestion.total)}.
+      </Text>
+      <AccentButton type="button" sx={formButton} onClick={() => {
+        setReviewed(false);
+        setLines(suggestion.filled);
+      }}>Fill missing rates</AccentButton>
+    </Alert>}
+    {!scan && form.branch && !suppliers.length && <Alert status="warning">No active supplier is assigned to this branch.</Alert>}
+    {lines.map((line, index) => (
+      <InvoiceLine key={index} line={line} index={index} canRemove={lines.length > 1}
+        {...{ products, setLines, scan, today, setReviewed, createProduct }} />
     ))}
     <Flex align="center" justify="space-between" wrap="wrap" gap={2}>
-      <Button variant="outline" colorScheme="teal" leftIcon={<FaPlus />} onClick={() => setLines([...lines, blankLine])}>Add item</Button>
+      <OutlineButton sx={formButton} leftIcon={<FaPlus />} onClick={() => { setReviewed(false); setLines([...lines, { ...blankLine }]); }}>Add item</OutlineButton>
       <Text fontWeight="bold">Invoice total {money(purchaseTotal(lines))}</Text>
     </Flex>
+    {scan && <>
+      {form.bill_total && totalDifference !== 0 && <Alert status={Math.abs(totalDifference) > 1 ? "error" : "warning"}>
+        Difference {money(totalDifference)}. {Math.abs(totalDifference) > 1 ? "Correct the invoice before saving." : "This will be recorded as rounding."}
+      </Alert>}
+      <Checkbox isChecked={reviewed} onChange={event => setReviewed(event.target.checked)}>
+        I checked the supplier, all products, batches, expiries, quantities, prices, loose sales and final total against the bill.
+      </Checkbox>
+    </>}
     <Text fontSize="sm">Saving receives the stock and creates an unpaid bill in Purchase Payments.</Text>
   </>;
 }
 
-export function PurchaseForm({ branchId, report, onSaved, close }) {
+export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
   const purchase = report.endpoint === ENDPOINTS.PURCHASES;
   const payment = report.endpoint === ENDPOINTS.PAYMENTS;
   const [options, setOptions] = useState(null);
+  const [productEditor, setProductEditor] = useState(null);
+  const [scan, setScan] = useState(null);
+  const [reviewed, setReviewed] = useState(false);
+  const [mode, setMode] = useState(reviewId ? "automatic" : null);
   const [lines, setLines] = useState([blankLine]);
   const [form, setForm] = useState(payment || purchase ? { payment_method: "CASH" } : { return_condition: "GOOD" });
   const [error, setError] = useState("");
@@ -112,15 +258,49 @@ export function PurchaseForm({ branchId, report, onSaved, close }) {
   const toast = useToast();
   useEffect(() => {
     const controller = new AbortController();
-    loadOptions(report.endpoint, controller.signal, branchId).then(result => {
-      if (controller.signal.aborted) return;
-      setOptions(result);
-      if (result.branches?.length === 1) setForm(prev => ({ ...prev, branch: String(result.branches[0].id) }));
-    }).catch(err => {
-      if (!controller.signal.aborted) setError(errorText(err));
+    const { signal } = controller;
+    async function loadEntry() {
+      // Read the private scan again so a refresh can restore the original invoice.
+      let result;
+      if (reviewId) {
+        const { data } = await api.get(ENDPOINTS.INVOICE_SCANS + reviewId + "/", { signal, params: { review: 1 } });
+        result = data.result;
+        if (!result?.items) throw new Error("Invoice unavailable");
+      }
+      const branch = result ? String(result.branch) : branchId;
+      const choices = result?.products ? {
+        branches: [{ id: result.branch, name: result.branch_name }],
+        products: result.products,
+        suppliers: result.suppliers,
+      } : await loadOptions(report.endpoint, signal, branch);
+      if (signal.aborted) return;
+      if (result) {
+        const suppliers = result.suppliers || choices.suppliers.filter(row => row.branches.includes(Number(branch)));
+        choices.suppliers = suppliers.map(row => ({ ...row, branches: [Number(branch)] }));
+        setScan(result);
+        setForm({
+          branch, payment_method: "CASH",
+          supplier: supplierForScan(result, suppliers),
+          supplierName: result.supplier,
+          supplierPhone: result.supplier_phone || "",
+          reference_no: result.reference_no,
+          invoice_date: result.invoice_date,
+          bill_total: result.bill_total,
+        });
+        setLines(result.items.length ? invoiceLines(result.items, choices.products) : [blankLine]);
+      } else if (choices.branches?.length === 1) {
+        setForm(previous => ({ ...previous, branch: String(choices.branches[0].id) }));
+      }
+      setOptions(choices);
+    }
+    loadEntry().catch(err => {
+      if (signal.aborted) return;
+      setError(reviewId && err.response?.status === 404
+        ? "This scan has expired, was discarded or has already been saved. Start a new scan from Stock In."
+        : errorText(err));
     });
     return () => controller.abort();
-  }, [report, branchId]);
+  }, [report, branchId, reviewId]);
 
   const field = name => ({
     name, isRequired: true, value: form[name] ?? "",
@@ -133,7 +313,11 @@ export function PurchaseForm({ branchId, report, onSaved, close }) {
   });
   const bill = options?.bills?.find(row => String(row.id) === form.payment);
   const batch = options?.batches?.find(row => String(row.id) === form.batch);
-  const blocked = !options || (purchase ? !form.supplier : payment ? !bill : !batch);
+  const requiresReview = Boolean(reviewId);
+  const mismatch = Math.abs(Math.round((Number(form.bill_total) - purchaseTotal(lines)) * 100)) > 100;
+  const waitingForInvoice = purchase && mode === "automatic" && !scan;
+  const choosingMode = purchase && !mode;
+  const blocked = choosingMode || waitingForInvoice || !options || (requiresReview && (!reviewed || mismatch)) || (purchase ? !form.supplier : payment ? !bill : !batch);
 
   async function submit(event) {
     event.preventDefault();
@@ -142,12 +326,10 @@ export function PurchaseForm({ branchId, report, onSaved, close }) {
     setError("");
     try {
       const endpoint = purchase ? report.endpoint : payment ? ENDPOINTS.PAYMENT_TRANSACTIONS : ENDPOINTS.POST_PURCHASE_RETURN;
-      const data = purchase ? { ...form, items: lines.map(line => ({
-        ...line, manufacture_date: line.manufacture_date || null,
-      })) } : form;
+      const data = purchase ? purchasePayload(form, lines, reviewId, reviewed) : form;
       await api.post(endpoint, data);
       toast({ status: "success", title: purchase ? "Stock received" : payment ? "Payment recorded" : "Stock returned" });
-      onSaved();
+      onSaved?.();
       close();
     } catch (err) {
       const items = err.response?.data?.items;
@@ -160,15 +342,92 @@ export function PurchaseForm({ branchId, report, onSaved, close }) {
     }
   }
 
+  const createProduct = useCallback(async (line) => {
+    try {
+      const { data } = await api.get(ENDPOINTS.PURCHASES, { params: { product_options: 1 } });
+      // Move focus off the invoice before Chakra hides it behind the editor.
+      document.activeElement?.blur();
+      setProductEditor({ line, choices: data });
+    } catch (err) {
+      toast({ status: "error", title: errorText(err) });
+    }
+  }, [toast]);
+
+  function selectSavedProduct(product) {
+    setOptions(previous => ({ ...previous, products: [...previous.products, product] }));
+    setLines(previous => previous.map(line =>
+      line === productEditor.line ? { ...line, product: String(product.id) } : line
+    ));
+    setReviewed(false);
+    setProductEditor(null);
+    toast({ status: "success", title: product.name + " saved to Product Master" });
+  }
+
+  const productForm = productEditor && (
+    <MasterForm section="products" row={{ name: productEditor.line.name || "" }}
+      lookupOptions={productEditor.choices} onClose={() => setProductEditor(null)} onSaved={selectSavedProduct} />
+  );
+
+  async function discardInvoice() {
+    if (!window.confirm("Discard this invoice and its uploaded pages?")) return;
+    setSaving(true);
+    try {
+      await api.delete(ENDPOINTS.INVOICE_SCANS + reviewId + "/");
+      close();
+    } catch (err) {
+      setError(errorText(err));
+      setSaving(false);
+    }
+  }
+
+  if (reviewId) {
+    return <Box minW={0}>
+      {productForm}
+      <PageHeader title="Review scanned invoice" subtitle="Check each product against the supplier bill before receiving stock.">
+        <OutlineButton sx={formButton} onClick={close} isDisabled={saving}>Stock overview</OutlineButton>
+      </PageHeader>
+      {!options && !error && <Text role="status">Loading invoice…</Text>}
+      {options && <Stack sx={responsiveForm} as="form" spacing={5} onSubmit={submit} onChangeCapture={() => setReviewed(false)}>
+        <Invoice {...{ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }} />
+        <Flex sx={formActions}>
+          <Box flex="1 1 14rem" minW={0}>
+            <Text fontWeight="bold">{lines.length} items · {money(purchaseTotal(lines))}</Text>
+            {form.bill_total && <Text fontSize="sm" color={mismatch ? "orange.500" : undefined}>
+              Printed {money(form.bill_total)} · Difference {money(Number(form.bill_total) - purchaseTotal(lines))}
+            </Text>}
+          </Box>
+          <OutlineButton sx={removeButton} type="button" onClick={discardInvoice} isDisabled={saving}>Discard</OutlineButton>
+          <AccentButton sx={formButton} type="submit" isLoading={saving} isDisabled={blocked}>Confirm stock in</AccentButton>
+        </Flex>
+      </Stack>}
+      {error && <Alert status="error" role="alert">{error}</Alert>}
+    </Box>;
+  }
+
+  if (productForm) return productForm;
+
+  const title = {
+    manual: "Manual stock in",
+    automatic: "Automatic stock in",
+  }[mode] || "Stock In";
+
   return (
-    <AppModal isOpen title={report.action} size={{ base: "sm", md: purchase ? "3xl" : "xl" }}
+    <AppModal isOpen title={purchase ? title : report.action} size={purchase ? "3xl" : "xl"}
       onClose={saving ? () => {} : close} footer={<>
-        <Button variant="ghost" onClick={close} isDisabled={saving}>Cancel</Button>
-        <Button type="submit" form="purchase-entry" colorScheme="teal" isLoading={saving} isDisabled={blocked}>{report.action}</Button>
+        <OutlineButton sx={formButton} onClick={close} isDisabled={saving}>Cancel</OutlineButton>
+        {waitingForInvoice && <OutlineButton sx={formButton} onClick={() => setMode(null)}>Back</OutlineButton>}
+        {!choosingMode && !waitingForInvoice &&
+          <AccentButton sx={formButton} type="submit" form="purchase-entry" isLoading={saving} isDisabled={blocked}>
+            {purchase ? "Confirm stock in" : report.action}
+          </AccentButton>}
       </>}>
-      <Stack as="form" id="purchase-entry" onSubmit={submit} spacing={4}>
+      <Stack sx={responsiveForm} as="form" id="purchase-entry" onSubmit={submit}
+        onChangeCapture={() => setReviewed(false)} spacing={4}>
         {!error && !options && <Text>Loading options…</Text>}
-        {options && purchase && <Invoice {...{ options, form, field, lines, setLines }} />}
+        {options && choosingMode && <StockInChoices onSelect={setMode} />}
+        {options && purchase && mode && <Invoice {...{
+          mode, options, form, field, lines, setLines, reviewed, setReviewed, createProduct,
+        }} />}
         {options?.bills && (options.bills.length ? <>
           <SelectInput label="Outstanding bill" {...field("payment")}>
             <option value="">Choose bill</option>
@@ -205,8 +464,24 @@ export function PurchaseForm({ branchId, report, onSaved, close }) {
 
 export default function PurchaseAction({ report, onSaved, disabled }) {
   const [open, setOpen] = useState(false);
+  const opener = useRef(null);
+
+  function openForm(event) {
+    // Chakra hides the background before its portal finishes moving focus.
+    opener.current = event.currentTarget;
+    opener.current.blur();
+    setOpen(true);
+  }
+
+  useEffect(() => {
+    // Wait for the modal to unmount and for any inventory refresh to finish.
+    if (open || disabled || !opener.current) return;
+    if (document.activeElement === document.body) opener.current.focus();
+    opener.current = null;
+  }, [open, disabled]);
+
   return <>
-    <AccentButton isDisabled={disabled} leftIcon={<FaPlus />} onClick={() => setOpen(true)}>{report.action}</AccentButton>
+    <AccentButton isDisabled={disabled} leftIcon={<FaPlus />} onClick={openForm}>{report.action}</AccentButton>
     {open && <PurchaseForm report={report} close={() => setOpen(false)} onSaved={onSaved} />}
   </>;
 }

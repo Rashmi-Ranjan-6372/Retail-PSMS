@@ -193,9 +193,9 @@ class StockTransactionItem(models.Model):
                 {"available_after": "Available stock cannot be negative."}
             )
 
-        self.total_amount = (
-            Decimal(self.qty) * self.purchase_price
-        )
+        # Purchase totals are calculated before rounding the cost of a loose piece.
+        if not (self.transaction_id and self.transaction.transaction_type == "PURCHASE" and self.total_amount):
+            self.total_amount = Decimal(self.qty) * self.purchase_price
 
         update_fields = kwargs.get("update_fields")
 

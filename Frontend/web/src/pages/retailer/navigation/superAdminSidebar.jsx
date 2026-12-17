@@ -1,6 +1,6 @@
 import adminSidebar, { inventoryMenu, purchaseMenu, salesMenu, reportMenu } from "./adminSidebar";
 import { settingsMenu, backupMenu, backups } from "../settings/menu";
-import { userMenu } from "../user-management/menu";
+import { userMenu, retailerAuditMenu } from "../user-management/menu";
 import { catalog } from "../masters/catalog";
 import { retailerPages } from "./retailerPages";
 
@@ -16,6 +16,7 @@ import {
   FaChartBar,
   FaMapMarkedAlt,
   FaUsers,
+  FaShieldAlt,
   FaCog,
   FaPercentage,
 } from "react-icons/fa";
@@ -32,7 +33,7 @@ export const masterMenu = Object.entries(catalog).map(([id, section]) => ({
 const retailerReports = reportMenu;
 const expenses = adminSidebar.find(item => item.id === "expenses");
 export const expenseMenu = expenses.children.filter(item =>
-  ["expenses-dashboard", "expenses-list", "expense-categories", "expense-payments", "recurring-expenses"].includes(item.id)
+  ["expenses-dashboard", "expenses-list", "expense-approvals", "expense-categories", "expense-payments", "recurring-expenses"].includes(item.id)
 ).map(item => ({ ...item, label: ({
   "expenses-dashboard": "Expense Overview", "expenses-list": "All Expenses", "expense-payments": "Expense Payments",
 })[item.id] || item.label }));
@@ -124,7 +125,13 @@ const superAdminSidebar = [
     id: "users",
     label: "User Management",
     icon: FaUsers,
-    children: userMenu,
+    children: userMenu.filter(item => item.id === "users-list"),
+  },
+  {
+    id: "audit-security",
+    label: "Audit & Security",
+    icon: FaShieldAlt,
+    children: retailerAuditMenu,
   },
 
   // ===========================

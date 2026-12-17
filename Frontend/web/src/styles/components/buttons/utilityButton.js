@@ -33,3 +33,30 @@ export default {
   largeButton,
   linkButton,
 };
+export const formButton = {
+  width: { base: "100%", sm: "auto" },
+  minW: 0,
+  maxW: "100%",
+  minH: "40px",
+  h: "auto",
+  py: 2,
+  px: 4,
+  fontSize: "13px",
+  whiteSpace: "normal",
+  lineHeight: "short",
+};
+
+export const choiceButton = {
+  ...formButton,
+  width: "100%",
+  p: { base: 3, md: 5 },
+  justifyContent: "flex-start",
+  whiteSpace: "normal",
+};
+
+export const removeButton = {
+  ...formButton,
+  width: "auto",
+  color: colors.danger,
+  borderColor: colors.danger,
+};

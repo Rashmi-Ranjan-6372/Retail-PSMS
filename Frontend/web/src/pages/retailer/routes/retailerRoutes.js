@@ -27,7 +27,8 @@ const RetailerAnalytics = lazy(() => import("../management/retailer-analytics/Re
 export const retailerRoutes = [
   ...masterRoutes,
   ...expenseMenu.map(({ path, label, id }) => ({
-    path, component: Expenses, props: { section: id, title: label }, roles: [ROLES.SUPER_ADMIN],
+    path, component: Expenses, props: { section: id, title: label },
+    roles: id === "expenses-list" ? [ROLES.ADMIN, ROLES.SUPER_ADMIN] : [ROLES.SUPER_ADMIN],
   })),
   ...reportMenu.map(({ path, label }) => ({
     path, component: RetailerReports,
@@ -36,7 +37,8 @@ export const retailerRoutes = [
   })),
   ...userMenu.map(({ path, id }) => ({
     path, component: id === "users-list" ? Users : UserActivity,
-    props: { section: id }, roles: [ROLES.SUPER_ADMIN],
+    props: { section: id },
+    roles: id === "audit-logs" ? [ROLES.SUPER_ADMIN, ROLES.ADMIN] : [ROLES.SUPER_ADMIN],
   })),
   { path: retailerPages.branches.path, component: Branches, roles: [ROLES.SUPER_ADMIN] },
   { path: retailerPages.branches.path + "/:branchId", component: BranchDetails, roles: [ROLES.SUPER_ADMIN] },

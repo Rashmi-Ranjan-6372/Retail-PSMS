@@ -10,6 +10,9 @@ from accounts.models import Retailer
 from branches.models import Branch
 
 class StockBatch(models.Model):
+    # Quantities and prices refer to pieces when loose sales are enabled, packs otherwise.
+    loose_sale_allowed = models.BooleanField(default=False)
+    units_per_pack = models.PositiveIntegerField(default=1)
 
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="stock_batches")
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="stock_batches")

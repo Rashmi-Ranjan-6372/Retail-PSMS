@@ -337,3 +337,8 @@ CELERY_BEAT_SCHEDULE = {
         "options": {"expires": 60},
     },
 }
+
+# Production requires HTTPS. Local HTTP testing requires DEBUG and an explicit private IP.
+INVOICE_UPLOAD_ORIGIN = config("INVOICE_UPLOAD_ORIGIN", default="").rstrip("/")
+OPENAI_API_KEY = config("OPENAI_API_KEY", default="")
+INVOICE_VISION_MODEL = config("INVOICE_VISION_MODEL", default="gpt-4.1-mini")

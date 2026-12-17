@@ -9,7 +9,10 @@ import storeManagerSidebar from "../../pages/retailer/navigation/storeManagerSid
 import superAdminSidebar from "../../pages/retailer/navigation/superAdminSidebar";
 
 const sidebarMap = {
-  [ROLES.ADMIN]: adminSidebar,
+  [ROLES.ADMIN]: adminSidebar.map(item => item.id === "expenses" ? {
+    ...item,
+    children: item.children.filter(child => child.id === "expenses-list"),
+  } : item),
   [ROLES.CASHIER]: cashierSidebar,
   [ROLES.PHARMACIST]: pharmacistSidebar,
   [ROLES.PLATFORM_OWNER]: platformOwnerSidebar,

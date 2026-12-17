@@ -195,6 +195,8 @@ def process_stock_transfer(stock_transfer, request=None):
 
     destination_defaults = {
         "supplier": source_batch.supplier,
+        "units_per_pack": source_batch.units_per_pack,
+        "loose_sale_allowed": source_batch.loose_sale_allowed,
         "quantity": 0,
         "available_qty": 0,
         "reserved_qty": 0,
@@ -242,6 +244,10 @@ def process_stock_transfer(stock_transfer, request=None):
 
     if destination_batch.batch_no != source_batch.batch_no:
         raise ValueError("Destination batch number does not match source batch.")
+
+    if (destination_batch.units_per_pack != source_batch.units_per_pack
+            or destination_batch.loose_sale_allowed != source_batch.loose_sale_allowed):
+        raise ValueError("Source and destination batches use different pack settings.")
 
     if destination_batch.supplier_id != source_batch.supplier_id:
         raise ValueError("Destination batch supplier does not match source batch.")

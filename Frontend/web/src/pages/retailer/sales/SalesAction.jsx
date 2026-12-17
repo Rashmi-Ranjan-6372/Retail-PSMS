@@ -1,17 +1,20 @@
+import { useNavigate } from "react-router-dom";
+import { formButton } from "../../../styles/components/buttons";
+import { fieldGrid, responsiveForm } from "../../../styles/components/forms";
 import PreviousDues from "./PreviousDues";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button, Checkbox, Flex, SimpleGrid, Stack, Text, useToast } from "@chakra-ui/react";
+import { Alert, AlertIcon, Box, Button, Checkbox, Flex, Grid, Input, Stack, Text, useToast } from "@chakra-ui/react";
 import { FaPlus } from "react-icons/fa";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
-import { AccentButton, AppModal, SelectInput, TextInput } from "../../../components/common";
+import { AccentButton, AppModal, OutlineButton, PageHeader, SelectInput, TextInput } from "../../../components/common";
 import { localDay } from "../../../utils/reporting";
 import { money } from "../../shared/reports/metrics";
 import { errorText } from "../../shared/records/errorText";
 import { allRecords } from "../inventory/inventoryApi";
 import { list } from "../masters/masterApi";
 import CustomerSearch, { ProductSearch } from "./SaleSearch";
-import { addProduct, allocateLine, checkoutItems, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, stockByProduct } from "./catalog";
+import { addProduct, allocateLine, checkoutItems, checkoutMobile, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, quantityLimit, stockByProduct } from "./catalog";
 
 const byId = (rows, id) => rows?.find(row => String(row.id) === id);
 const price = { type: "number", min: 0, step: "0.01" };
@@ -38,73 +41,129 @@ function PaymentMethod({ field }) {
   </SelectInput>;
 }
 
-function Checkout({ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude }) {
+function Checkout({ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, children }) {
   const choices = useMemo(() => [...products.values()].sort((a, b) => a.name.localeCompare(b.name)), [products]);
   const update = (index, change) => setLines(rows => rows.map((row, i) => i === index ? { ...row, ...change } : row));
-  return <>
-    <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
-      <SelectInput label="Branch" {...field("branch")}>
-        <option value="">Choose branch</option>
-        {options.branches.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </SelectInput>
-      <CustomerSearch key={form.branch} customers={options.customers} branch={form.branch}
-        query={form.search || ""} onChange={onCustomer} />
-    </SimpleGrid>
-    {form.customer && form.branch && <PreviousDues key={form.branch + "-" + form.customer}
-      customer={form.customer} branch={form.branch} included={!!form.dues} onInclude={onInclude}
-      currentDue={form.partial ? total - Number(form.paid_amount) : 0} />}
-    {form.search?.trim() && !form.customer && <Text fontSize="sm">Select a customer or clear the search for a walk-in sale.</Text>}
-    {form.branch && !choices.length && <Alert status="info">No unexpired stock is available at this branch.</Alert>}
-    {form.branch && choices.length > 0 && <>
-      <ProductSearch key={form.branch} choices={choices} lines={lines} query={query}
-        onChange={(text, id) => {
-          setQuery(id ? "" : text);
-          if (id) setLines(rows => addProduct(rows, products.get(id)));
-        }} />
-      <Text fontSize="xs">Select again to add one more. Use ↑ ↓ to choose and Enter to add.</Text>
-    </>}
-    {lines.map((line, index) => {
-      const { product, parts, paise, qty } = allocations[index];
-      const change = value => update(index, { qty: String(value) });
-      return <Box key={line.product} borderBottomWidth="1px" pb={2}>
-        <Flex gap={2} align="center" wrap="wrap">
-          <Box flex="1" minW="120px">
-            <Text fontWeight="semibold">{product.name}</Text>
-            <Text fontSize="xs">{product.available} available · FIFO</Text>
-          </Box>
-          <Flex align="center" gap={1}>
-            <Button size="sm" aria-label={"Decrease " + product.name} isDisabled={qty <= 1}
-              onClick={() => change(qty - 1)}>−</Button>
-            <Box w="78px"><TextInput label="Qty" name={"qty-" + index} value={line.qty} isRequired
-              type="number" step={1} min={1} max={product.available}
-              onFocus={event => event.target.select()} onChange={event => change(event.target.value)} /></Box>
-            <Button size="sm" aria-label={"Increase " + product.name} isDisabled={qty >= product.available}
-              onClick={() => change(qty + 1)}>+</Button>
-          </Flex>
-          <Text fontWeight="bold" minW="72px" textAlign="right">{parts.length ? money(paise / 100) : "—"}</Text>
-          <Button variant="ghost" size="sm" colorScheme="red"
-            onClick={() => setLines(lines.filter((_, i) => i !== index))}>Remove</Button>
+  return (
+    <Grid gap={5} alignItems="start" templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 21rem" }}>
+      <Stack spacing={4} minW={0}>
+        <Grid {...fieldGrid}>
+          <SelectInput label="Branch" {...field("branch")}>
+            <option value="">Choose branch</option>
+            {options.branches.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </SelectInput>
+          <CustomerSearch key={form.branch} customers={options.customers} branch={form.branch}
+            query={form.search || ""} onChange={onCustomer} />
+        </Grid>
+        {form.customer && form.branch && <PreviousDues key={form.branch + "-" + form.customer}
+          customer={form.customer} branch={form.branch} included={!!form.dues} onInclude={onInclude}
+          currentDue={form.partial ? total - Number(form.paid_amount) : 0} />}
+        {newMobile ? (
+          <Stack spacing={3} borderWidth="1px" borderRadius="lg" p={3}>
+            <Text role="status" fontSize="sm">Completing this sale will save {newMobile} as a new customer at this branch.</Text>
+            <TextInput label="Customer name (optional)" {...field("customer_name")} isRequired={false} maxLength={150} />
+          </Stack>
+        ) : form.search?.trim() && !form.customer && (
+          <Text fontSize="sm">Select a customer, enter a new 10-digit mobile number or clear the field for a walk-in sale.</Text>
+        )}
+        {form.branch && !choices.length && <Alert status="info">No unexpired stock is available at this branch.</Alert>}
+        {form.branch && choices.length > 0 && <>
+          <ProductSearch key={form.branch} choices={choices} lines={lines} query={query}
+            onChange={(text, id) => {
+              setQuery(id ? "" : text);
+              if (id) setLines(rows => addProduct(rows, products.get(id)));
+            }} />
+          <Text fontSize="xs">Select again to add one more. Use ↑ ↓ to choose and Enter to add.</Text>
+        </>}
+        {lines.map((line, index) => {
+          const { product, parts, paise, qty: unitsSold } = allocations[index];
+          const qty = Number(line.qty);
+          const limit = quantityLimit(product, line);
+          const strip = line.sellAs === "strip";
+          const unit = strip ? "strip" : product.stripSize ? "tablet" : product.batches[0].loose_sale_allowed ? "piece" : "pack";
+          const change = value => update(index, { qty: String(value) });
+          return <Stack key={line.product} spacing={3} borderWidth="1px" borderRadius="lg" p={{ base: 3, md: 4 }}>
+            <Flex align="baseline" justify="space-between" gap={2} wrap="wrap">
+              <Text fontSize="md" fontWeight="bold" overflowWrap="anywhere">{product.name}</Text>
+              <Text fontSize="lg" fontWeight="bold">{parts.length ? money(paise / 100) : "—"}</Text>
+            </Flex>
+            {product.prescriptionRequired && (
+              <Alert status="warning" role="alert" borderRadius="md" px={3} py={2} fontSize="sm">
+                <AlertIcon />
+                <Box>
+                  <Text fontWeight="bold">Prescription required</Text>
+                  <Text>Check the prescription before completing this sale.</Text>
+                </Box>
+              </Alert>
+            )}
+            {product.stripSize && (
+              <Stack spacing={2}>
+                <Flex align="center" gap={3} wrap="wrap">
+                  <Box flex="1 1 10rem" minW={0}>
+                    <SelectInput label="Sell as" name={"unit-" + index} value={line.sellAs || "tablet"}
+                      onChange={event => update(index, { sellAs: event.target.value, qty: "1" })}>
+                      <option value="tablet">Tablet</option>
+                      <option value="strip" disabled={!product.fullStrips}>Strip ({product.stripSize} tablets)</option>
+                    </SelectInput>
+                  </Box>
+                  <Text fontSize="sm">1 strip = {product.stripSize} tablets</Text>
+                </Flex>
+                {!product.fullStrips && <Text fontSize="sm">No whole strip available in the next batch.</Text>}
+              </Stack>
+            )}
+            <Flex justify="space-between" align="center" wrap="wrap" gap={2}>
+              <Flex align="center" wrap="wrap" gap={2}>
+                <Text as="label" htmlFor={"sale-qty-" + index} fontSize="sm" fontWeight="semibold">Quantity ({unit}s)</Text>
+                <Flex align="center" gap={1}>
+                  <Button type="button" aria-label={"Decrease " + product.name} isDisabled={qty <= 1}
+                    onClick={() => change(qty - 1)}>−</Button>
+                  <Input id={"sale-qty-" + index} name={"qty-" + index} value={line.qty} isRequired
+                    w="5rem" px={1} textAlign="center" type="number" step={1} min={1} max={limit}
+                    onFocus={event => event.target.select()} onChange={event => change(event.target.value)} />
+                  <Button type="button" aria-label={"Increase " + product.name} isDisabled={qty >= limit}
+                    onClick={() => change(qty + 1)}>+</Button>
+                </Flex>
+              </Flex>
+              <Button type="button" variant="ghost" size="sm" colorScheme="red"
+                onClick={() => setLines(lines.filter((_, i) => i !== index))}>Remove</Button>
+            </Flex>
+            <Stack spacing={1} borderTopWidth="1px" pt={2} fontSize="sm">
+              <Text>{product.available} {product.stripSize ? "tablets" : unit + "s"} available · FIFO</Text>
+              {product.stripSize && parts.length > 0 && (
+                <Text fontWeight="semibold" aria-live="polite">
+                  Selling {unitsSold} tablets · Remaining after sale {product.available - unitsSold} tablets
+                </Text>
+              )}
+              {parts.map(({ batch, units }) => <Flex key={batch.id} wrap="wrap" justify="space-between" columnGap={3}>
+                <Text>Batch {batch.batch_no}</Text>
+                <Text>Expires {batch.expiry_date}</Text>
+                <Text fontWeight="semibold">{strip ? units / product.stripSize : units} × {money(strip ? Math.round(Number(batch.sale_price) * 100) * product.stripSize / 100 : batch.sale_price)} per {unit}</Text>
+              </Flex>)}
+              {!parts.length && <Alert status="error">Enter a whole quantity from 1 to {limit}.</Alert>}
+            </Stack>
+          </Stack>;
+        })}
+      </Stack>
+      <Stack as="section" aria-label="Payment" spacing={4} borderWidth="1px" borderRadius="lg"
+        p={{ base: 3, md: 5 }} minW={0} sx={{ "@media (min-width: 62em) and (min-height: 48em)": { position: "sticky", top: "5rem" } }}>
+        <Text as="h2" fontSize="lg" fontWeight="bold">Payment</Text>
+        <Grid {...fieldGrid}>
+          <TextInput label="Invoice discount (₹)" {...price} max={checkoutTotal(allocations, 0)} {...field("discount")} />
+          <PaymentMethod field={field} />
+        </Grid>
+        {(form.customer || newMobile) && <>
+          <Checkbox {...field("partial")} isRequired={false}>Leave an outstanding balance</Checkbox>
+          {form.partial && <TextInput label="Collected now (₹)" {...price} max={payable} {...field("paid_amount")} />}
+        </>}
+        <Flex direction="column" gap={2} borderTopWidth="1px" pt={3} fontWeight="bold">
+          <Text>Invoice total {money(total)}</Text>
+          {form.dues && <Text>Combined total {money(payable)}</Text>}
+          <Text>{form.dues ? "Remaining balance" : "Due on this invoice"} {money(form.partial ? payable - Number(form.paid_amount) : 0)}</Text>
         </Flex>
-        {parts.map(({ batch, units }) => <Text key={batch.id} fontSize="xs">
-          {batch.batch_no} · {units} × {money(batch.sale_price)} · Expires {batch.expiry_date}
-        </Text>)}
-        {!parts.length && <Text color="red.600">Enter a whole quantity from 1 to {product.available}.</Text>}
-      </Box>;
-    })}
-    <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
-      <TextInput label="Invoice discount (₹)" {...price} max={checkoutTotal(allocations, 0)} {...field("discount")} />
-      <PaymentMethod field={field} />
-    </SimpleGrid>
-    {form.customer && <>
-      <Checkbox {...field("partial")} isRequired={false}>Leave an outstanding balance</Checkbox>
-      {form.partial && <TextInput label="Collected now (₹)" {...price} max={payable} {...field("paid_amount")} />}
-    </>}
-    <Flex justify="space-between" gap={3} wrap="wrap" fontWeight="bold">
-      <Text>Invoice total {money(total)}</Text>
-      {form.dues && <Text>Combined total {money(payable)}</Text>}
-      <Text>{form.dues ? "Remaining balance" : "Due on this invoice"} {money(form.customer && form.partial ? payable - Number(form.paid_amount) : 0)}</Text>
-    </Flex>
-  </>;
+        {children}
+      </Stack>
+    </Grid>
+  );
 }
 
 function Settlement({ options, form, field, receipt }) {
@@ -174,7 +233,7 @@ export function Entry({ branchId, report, close, onSaved }) {
       if (name === "branch") { setLines([]); setQuery(""); }
       setForm(prev => ({
         ...prev, [name]: value,
-        ...(name === "branch" && { customer: "", search: "", partial: false, dues: null }),
+        ...(name === "branch" && { customer: "", search: "", customer_name: "", partial: false, dues: null }),
         ...(name === "sales" && { item: "", qty: "1", restock: false, paid_amount: byId(options.invoices, value)?.outstanding ?? "" }),
         ...(name === "item" && { qty: "1", restock: false }),
       }));
@@ -182,7 +241,7 @@ export function Entry({ branchId, report, close, onSaved }) {
   });
   function onCustomer(search, customer) {
     setError("");
-    setForm(prev => ({ ...prev, search, customer, dues: null, partial: false, paid_amount: "0" }));
+    setForm(prev => ({ ...prev, search, customer, customer_name: "", dues: null, partial: false, paid_amount: "0" }));
   }
   function onInclude(dues) {
     setForm(prev => ({ ...prev, dues }));
@@ -191,8 +250,9 @@ export function Entry({ branchId, report, close, onSaved }) {
   const allocations = lines.map(line => allocateLine(line, products));
   const total = checkoutTotal(allocations, form.discount);
   const payable = Number((total + previousTotal(form.dues || [])).toFixed(2));
+  const newMobile = checkout && form.branch && !form.customer ? checkoutMobile(form.search) : "";
   const blocked = !options || (checkout ? !lines.length || !!query.trim() || !form.branch || allocations.some(row => !row.parts.length) || total < 0
-    || Boolean(form.search?.trim() && !form.customer)
+    || Boolean(form.search?.trim() && !form.customer && !newMobile)
     : !form.sales || (!receipt && !form.item));
 
   async function submit(event) {
@@ -204,39 +264,76 @@ export function Entry({ branchId, report, close, onSaved }) {
     try {
       const payload = checkout ? {
         branch, customer: customer || null, payment_method, items: checkoutItems(allocations), discount,
+        ...(newMobile && { customer_mobile: newMobile, customer_name: form.customer_name || "" }),
         ...(form.dues && { include_dues: form.dues.map(({ invoice_no, outstanding }) => ({ invoice_no, outstanding })) }),
-        paid_amount: customer && form.partial ? paid_amount : payable.toFixed(2),
+        paid_amount: (customer || newMobile) && form.partial ? paid_amount : payable.toFixed(2),
       } : receipt ? { sales, paid_amount, payment_method, remarks } : { sales, item, qty, reason, restock: Boolean(restock) };
       const { data } = await api.post(checkout ? ENDPOINTS.SALES : receipt ? ENDPOINTS.COLLECT_RECEIPT : ENDPOINTS.POST_SALES_RETURN, payload);
       toast({ status: "success", title: checkout ? "Sale saved · " + data.data.invoice_no
         : receipt ? "Receipt saved · " + data.receipt_no : "Return saved · Refund " + money(data.refund_amount) });
-      onSaved();
+      if (checkout) {
+        onSaved(data.data);
+        return;
+      }
+      onSaved?.();
       close();
     } catch (err) {
       setError(errorText(err));
       setSaving(false);
     }
   }
-  return <AppModal isOpen title={report.action} size={{ base: "sm", md: checkout ? "2xl" : "xl" }}
+  if (checkout) {
+    return <Box minW={0}>
+      <PageHeader title="New sale">
+        <OutlineButton sx={formButton} onClick={close} isDisabled={saving}>Cancel</OutlineButton>
+      </PageHeader>
+      {!options && !error && <Text role="status">Loading options…</Text>}
+      {!options && error && <Alert status="error">{error}</Alert>}
+      {options && <Box as="form" sx={responsiveForm} onSubmit={submit}>
+        <Checkout {...{ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile }}>
+          {error && <Alert status="error">{error}</Alert>}
+          <AccentButton type="submit" sx={{ ...formButton, width: "100%" }} isDisabled={blocked} isLoading={saving}>
+            Complete sale · {money(payable)}
+          </AccentButton>
+        </Checkout>
+      </Box>}
+    </Box>;
+  }
+
+  return <AppModal isOpen title={report.action} size="xl"
     onClose={saving ? () => {} : close} footer={<>
       <Button variant="ghost" onClick={close} isDisabled={saving}>Cancel</Button>
       <Button type="submit" form="sales-entry" colorScheme="teal" isDisabled={blocked} isLoading={saving}>
-        {checkout ? "Complete sale · " + money(payable) : receipt ? "Record receipt" : "Save return"}
+        {receipt ? "Record receipt" : "Save return"}
       </Button>
     </>}>
     <Stack as="form" id="sales-entry" onSubmit={submit} spacing={4}>
       {!options && !error && <Text>Loading options…</Text>}
-      {options && (checkout ? <Checkout {...{ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude }} />
-        : <Settlement {...{ options, form, field, receipt }} />)}
+      {options && <Settlement {...{ options, form, field, receipt }} />}
       {error && <Alert status="error">{error}</Alert>}
     </Stack>
   </AppModal>;
 }
 
 export default function SalesAction({ report, onSaved, disabled }) {
-  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const [opener, setOpener] = useState(null);
+
+  function openForm(event) {
+    if (report.endpoint === ENDPOINTS.SALES) return navigate("/sales/new");
+    event.currentTarget.blur();
+    setOpener(event.currentTarget);
+  }
+
+  function closeForm() {
+    setOpener(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) opener.focus();
+    });
+  }
+
   return <>
-    <AccentButton isDisabled={disabled} leftIcon={<FaPlus />} onClick={() => setOpen(true)}>{report.action}</AccentButton>
-    {open && <Entry report={report} close={() => setOpen(false)} onSaved={onSaved} />}
+    <AccentButton isDisabled={disabled} leftIcon={<FaPlus />} onClick={openForm}>{report.action}</AccentButton>
+    {opener && <Entry report={report} close={closeForm} onSaved={onSaved} />}
   </>;
 }

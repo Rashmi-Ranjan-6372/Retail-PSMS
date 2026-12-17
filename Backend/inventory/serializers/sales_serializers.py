@@ -128,6 +128,7 @@ class BatchPreview(serializers.Serializer):
 
 
 class CheckoutLine(serializers.Serializer):
+    loose_sale_allowed = serializers.BooleanField(default=False)
     batch = serializers.IntegerField(min_value=1, required=False)
     product = serializers.IntegerField(min_value=1, required=False)
     expected = BatchPreview(many=True, required=False, allow_empty=False)
@@ -151,6 +152,8 @@ class DuePreview(serializers.Serializer):
 
 
 class CheckoutInput(serializers.Serializer):
+    customer_mobile = serializers.RegexField(r"^[0-9]{10}$", required=False)
+    customer_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     include_dues = DuePreview(many=True, required=False, allow_empty=False)
     customer = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     items = CheckoutLine(many=True, allow_empty=False)

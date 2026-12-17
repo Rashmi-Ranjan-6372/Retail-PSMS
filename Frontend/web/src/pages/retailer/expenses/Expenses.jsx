@@ -1,6 +1,12 @@
 import { useState } from "react";
-import { Alert, Button, Flex, Stack, Text, useToast } from "@chakra-ui/react";
-import { FaPlus } from "react-icons/fa";
+import { useLocation } from "react-router-dom";
+import { Alert, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal, Stack, Text, useToast } from "@chakra-ui/react";
+import { FaBan, FaCheck, FaCreditCard, FaDownload, FaEllipsisV, FaPlus, FaStopCircle } from "react-icons/fa";
+import { colors } from "../../../styles/common/colors";
+import navbarStyles from "../../../styles/components/layout/navbar";
+import { tableActionButton } from "../../../styles/components/buttons/iconButton";
+import useAuth from "../../../hooks/useAuth";
+import { ROLES } from "../../../config/roles";
 import api from "../../../api/api";
 import { ENDPOINTS as E } from "../../../api/endpoints";
 import { AccentButton, DashboardPanel, PanelRow } from "../../../components/common";
@@ -25,16 +31,38 @@ function RowActions({ row, disabled, onSaved }) {
       toast({ status: "error", title: "Could not download the bill." });
     }
   }
-  const button = (action, mode) => <Button colorScheme={mode === "cancel" ? "red" : "teal"} variant="outline"
-    size="sm" isDisabled={disabled} onClick={() => open({ action, mode })}>{action}</Button>;
-  return <Flex wrap="wrap" gap={2}>
-    {row.bill && <Button size="sm" variant="link" onClick={download}>Bill</Button>}
-    {actions.includes("approve") && button("Approve", "approve")}
-    {actions.includes("pay") && button("Record payment", "pay")}
-    {actions.includes("cancel") && button("Cancel expense", "cancel")}
-    {row.status === "Active" && row.frequency && button("Stop schedule", "stop")}
+  const items = [
+    { mode: "approve", action: "Approve", icon: FaCheck },
+    { mode: "pay", action: "Record payment", icon: FaCreditCard },
+    { mode: "cancel", action: "Cancel expense", icon: FaBan, danger: true },
+  ].filter(item => actions.includes(item.mode));
+  if (row.status === "Active" && row.frequency) {
+    items.push({ mode: "stop", action: "Stop schedule", icon: FaStopCircle, danger: true });
+  }
+  if (!row.bill && !items.length) return "—";
+
+  return <>
+    <Menu placement="bottom-end">
+      <MenuButton as={IconButton} icon={<FaEllipsisV />}
+        aria-label={`Actions for ${row.title || row.expense_number || "expense"}`}
+        sx={{ ...tableActionButton, color: colors.textSecondary }} />
+      <Portal>
+        <MenuList sx={{ ...navbarStyles.menuList, minW: "190px", p: 2 }} zIndex="dropdown">
+          {row.bill && <MenuItem icon={<FaDownload />} sx={navbarStyles.menuItem} onClick={download}>
+            Download bill
+          </MenuItem>}
+          {items.map(({ action, mode, icon: Icon, danger }) => (
+            <MenuItem key={mode} icon={<Icon />} sx={navbarStyles.menuItem}
+              color={danger ? colors.textDanger : colors.textPrimary}
+              isDisabled={disabled} onClick={() => open({ action, mode })}>
+              {action}
+            </MenuItem>
+          ))}
+        </MenuList>
+      </Portal>
+    </Menu>
     {dialog && <ExpenseForm report={dialog} row={row} onSaved={onSaved} close={() => open(null)} />}
-  </Flex>;
+  </>;
 }
 
 function AddAction({ report, disabled, onSaved }) {
@@ -63,6 +91,13 @@ const common = {
 const pages = {
   "expenses-dashboard": { ...common, overview: true },
   "expenses-list": { ...common, columns: { ...common.columns, expense_number: "Reference", notes: "Notes" } },
+  "expense-approvals": {
+    ...common, approvals: true, filename: "expense-requests",
+    subtitle: "Review pending requests from all branches. Use the three-dot menu to approve or cancel.",
+    columns: { date: "Expense date", branch_name: "Branch", title: "Expense", amount: "Requested",
+      category_name: "Category", notes: "Notes", expense_number: "Reference", actions: "Actions" },
+    stats: rows => [["Pending requests", rows.length], ["Requested amount", sum(rows, "amount")]],
+  },
   "expense-payments": { ...common, payments: true, filename: "expense-payments",
     subtitle: "Select Record payment to settle an approved expense in full.",
     columns: { date: "Payment or expense date", title: "Expense", branch_name: "Branch", status: "Status",
@@ -95,7 +130,7 @@ function displayDate(row, report) {
 
 async function loadExpenses(report, signal) {
   const [response, access] = await Promise.all([
-    api.get(report.endpoint, { signal }),
+    api.get(report.endpoint, { signal, params: report.approvals ? { status: "pending_approval" } : undefined }),
     api.get(E.INVENTORY_ACCESS, { signal }).catch(() => null),
   ]);
 
@@ -144,10 +179,18 @@ function Breakdown({ rows }) {
   </DashboardPanel>;
 }
 
+const branchRequests = {
+  ...pages["expenses-list"], action: "Request expense",
+  columns: { ...pages["expenses-list"].columns, cancellation_reason: "Cancellation reason" },
+  subtitle: "Submit expenses for your branch and track the retailer owner’s decision.",
+};
+
 export default function Expenses({ section, title }) {
-  const report = pages[section];
-  return <ReportPage report={report} title={title} loadReport={loadExpenses}
-    Action={report.payments ? undefined : AddAction} fallback="/dashboard">
+  const { role } = useAuth();
+  const location = useLocation();
+  const report = role === ROLES.ADMIN && section === "expenses-list" ? branchRequests : pages[section];
+  return <ReportPage key={location.key} report={report} title={title} loadReport={loadExpenses}
+    Action={report.payments || report.approvals ? undefined : AddAction} fallback="/dashboard">
     {({ notice, matches }) => <Stack mb={4}>
       {notice && <Alert status="info">{notice}</Alert>}
       {report.overview && <Breakdown rows={matches} />}

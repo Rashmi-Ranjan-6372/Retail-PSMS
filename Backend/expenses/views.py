@@ -91,9 +91,7 @@ def get_expense_queryset(user):
 
     role = getattr(user, "role", None)
 
-    # Retailer Admin and Superadmin:
-    # All branches and retailer-wide expenses.
-    if role in ("superadmin", "admin"):
+    if role == "superadmin":
         return queryset
 
     # Other users:
@@ -165,6 +163,9 @@ class ExpenseListCreateView(ExpenseView):
             "-expense_date",
             "-created_at",
         )
+
+        if request.query_params.get("status") == "pending_approval":
+            expenses = expenses.filter(status="pending_approval")
 
         serializer = ExpenseSerializer(
             expenses,

@@ -1,14 +1,22 @@
 import { useId, useState } from "react";
 import { Box, Text } from "@chakra-ui/react";
 import { TextInput } from "../../../components/common";
-import { customerMatches, productMatches } from "./catalog";
+import { checkoutMobile, customerMatches, productMatches } from "./catalog";
 
 export default function CustomerSearch({ customers, branch, query, onChange }) {
+  const mobile = checkoutMobile(query);
   const matches = customerMatches(customers, branch, query).slice(0, 20);
   const rows = query.trim() ? matches : [null, ...matches];
   const title = row => row ? row.name + " · " + row.mobile : "Walk-in · full payment";
+  function changeCustomer(text, selectedId) {
+    const number = checkoutMobile(text);
+    const existing = number && customerMatches(customers, branch, number)
+      .find(row => checkoutMobile(row.mobile) === number);
+    if (existing) onChange(title(existing), String(existing.customer.id));
+    else onChange(text, selectedId);
+  }
   return <SaleSearch name="customer" label="Customer name or mobile" placeholder="Walk-in · full payment"
-    rows={rows} title={title} query={query} onChange={onChange} noun="customers"
+    rows={rows} title={title} query={query} onChange={changeCustomer} noun="customers" emptyText={mobile && "New customer"}
     getValue={row => row ? String(row.customer.id) : ""} />;
 }
 
@@ -19,7 +27,7 @@ export function ProductSearch({ choices, lines, query, onChange }) {
     query={query} onChange={onChange} noun="products" getValue={row => row.id} quickAdd />;
 }
 
-function SaleSearch({ name, label, placeholder, rows, title, query, onChange, noun, getValue, quickAdd }) {
+function SaleSearch({ name, label, placeholder, rows, title, query, onChange, noun, getValue, quickAdd, emptyText }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(-1);
@@ -66,7 +74,7 @@ function SaleSearch({ name, label, placeholder, rows, title, query, onChange, no
         onMouseDown={event => event.preventDefault()} onClick={() => select(row)}>
         {title(row)}
       </Box>)}
-      {!rows.length && <Text p={2} role="status" fontSize="sm">No matching {noun}</Text>}
+      {!rows.length && <Text p={2} role="status" fontSize="sm">{emptyText || "No matching " + noun}</Text>}
     </Box>}
     {!quickAdd && !open && !query && <Text mt={1} fontSize="xs">Walk-in · full payment</Text>}
   </Box>;

@@ -470,7 +470,6 @@ class IsManagerOrAdmin(BasePermission):
             ["admin", "store_manager"]
         )
 
-
 # =====================================================
 # ADMIN / MANAGER / PHARMACIST
 # =====================================================

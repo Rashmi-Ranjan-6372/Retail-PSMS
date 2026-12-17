@@ -48,7 +48,7 @@ function exportRows(section, rows, columns) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function Details({ item, row, onClose }) {
+function Details({ item, row, onClose, DetailSection }) {
   return (
     <AppModal isOpen onClose={onClose} title={item.singular + " details"}
       footer={<Button onClick={onClose}>Close</Button>}>
@@ -69,11 +69,12 @@ function Details({ item, row, onClose }) {
           {row.is_active ? "Active" : "Inactive"}
         </StatusBadge>
       </SimpleGrid>
+      {DetailSection && <DetailSection row={row} />}
     </AppModal>
   );
 }
 
-export default function RecordList({ section, item, subtitle, icon, loadRows, changeActive, Editor, onView, canManage = () => true }) {
+export default function RecordList({ section, item, subtitle, icon, loadRows, changeActive, Editor, onView, DetailSection, canManage = () => true }) {
   const { title, singular, columns } = item;
   const toast = useToast();
   const [rows, setRows] = useState([]);
@@ -195,7 +196,7 @@ export default function RecordList({ section, item, subtitle, icon, loadRows, ch
           <Pagination page={current} totalPages={pages} onPageChange={setPage} />
         </Flex>
       )}
-      {details && <Details item={item} row={details} onClose={() => setDetails(null)} />}
+      {details && <Details DetailSection={DetailSection} item={item} row={details} onClose={() => setDetails(null)} />}
       {editor && <Editor section={section} row={editor} onClose={() => setEditor(null)} onSaved={saved} />}
       {target && <ConfirmModal isOpen title={action + " " + singular} confirmText={action}
         message={`${action} “${target.name || target.variant_name}”?`}

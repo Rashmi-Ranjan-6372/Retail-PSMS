@@ -34,9 +34,11 @@ export const ENDPOINTS = {
     USERS_FILTER: "/auth/users/filter/",
     UPDATE_USER: (id) => `/auth/users/${id}/`,
     END_USER_SESSIONS: (id) => `/auth/users/${id}/end-sessions/`,
+    UNLOCK_USER: (id) => `/auth/users/${id}/unlock/`,
     USER_SESSIONS: "/auth/users/sessions/",
     USER_LOGIN_LOGS: "/auth/users/login-logs/",
     USER_AUDIT_LOGS: "/auth/users/audit-logs/",
+    USER_LOCKED_ACCOUNTS: "/auth/users/locked-accounts/",
 
     // Branches
     CREATE_BRANCH: "/branches/create/",
@@ -97,6 +99,8 @@ export const ENDPOINTS = {
     PAYMENTS: "/inventory/payments/",
     PAYMENT: (id) => `/inventory/payments/${id}/`,
     PURCHASES: "/inventory/purchases/",
+    SUPPLIER_INVOICES: (id) => `/inventory/suppliers/${id}/invoices/`,
+    INVOICE_SCANS: "/inventory/invoice-scans/",
     POST_PURCHASE_RETURN: "/inventory/purchase-returns/post/",
     PURCHASE_RETURNS: "/inventory/purchase-returns/",
     PURCHASE_RETURN: (id) => `/inventory/purchase-returns/${id}/`,

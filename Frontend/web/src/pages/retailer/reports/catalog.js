@@ -10,8 +10,10 @@ const definitions = {
   sales: {
     endpoint: ENDPOINTS.REPORT_SALES,
     subtitle: "Review invoices, payments and outstanding balances.",
-    columns: { date: "Invoice date", invoice_no: "Invoice", customer: "Customer", branch: "Branch",
-      status: "Payment status", total_amount: "Gross", discount: "Discount", net_amount: "Net sales", ...balances },
+    columns: {
+      date: "Invoice date", invoice_no: "Invoice", customer: "Customer", branch: "Branch",
+      status: "Payment status", total_amount: "Gross", discount: "Discount", net_amount: "Net sales", ...balances
+    },
     statusField: "payment_status",
     currency: ["total_amount", "discount", "net_amount", "paid_amount", "due_amount"],
     totals: ["net_amount", "paid_amount", "due_amount"],
@@ -66,8 +68,10 @@ const definitions = {
   expenses: {
     endpoint: ENDPOINTS.EXPENSES,
     subtitle: "Totals include approved, partially paid and paid expenses. Filter by expense date or branch.",
-    columns: { date: "Expense date", expense_number: "Expense", title: "Title", category_name: "Category",
-      branch_name: "Branch", status: "Status", net_payable_amount: "Payable", paid_amount: "Paid", remaining_amount: "Remaining" },
+    columns: {
+      date: "Expense date", expense_number: "Expense", title: "Title", category_name: "Category",
+      branch_name: "Branch", status: "Status", net_payable_amount: "Payable", paid_amount: "Paid", remaining_amount: "Remaining"
+    },
     dateField: "expense_date", currency: ["net_payable_amount", "paid_amount", "remaining_amount"],
   },
 };

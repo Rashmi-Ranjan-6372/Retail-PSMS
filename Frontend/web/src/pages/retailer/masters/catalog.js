@@ -32,7 +32,7 @@ export const catalog = {
   products: {
     singular: "Product", title: "Products",
     fields: [name(), text("strength", "Strength", 100), category, manufacturer,
-      { key: "prescription_required", label: "Prescription required", type: "checkbox" }],
+    { key: "prescription_required", label: "Prescription required", type: "checkbox" }],
     columns: { name: "Product", strength: "Strength", category_name: "Category", manufacturer_name: "Manufacturer", prescription_required: "Prescription" },
   },
   variants: {
@@ -55,9 +55,9 @@ export const catalog = {
   suppliers: {
     singular: "Supplier", title: "Suppliers",
     fields: [name(), text("contact_person", "Contact person", 255), phone("phone", "Phone"),
-      phone("alternate_phone", "Alternate phone", false), email, gst, text("drug_license_no", "Drug license number", 50),
-      { ...amount("opening_balance", "Opening balance (₹)"), initial: 0, min: 0 },
-      text("city", "City", 100), text("state", "State", 100), text("pincode", "PIN code", 10), address],
+    phone("alternate_phone", "Alternate phone", false), email, gst, text("drug_license_no", "Drug license number", 50),
+    { ...amount("opening_balance", "Opening balance (₹)"), initial: 0, min: 0 },
+    text("city", "City", 100), text("state", "State", 100), text("pincode", "PIN code", 10), address],
     columns: { name: "Supplier", phone: "Phone", contact_person: "Contact", city: "City", branch_names: "Branches" },
   },
   customers: {

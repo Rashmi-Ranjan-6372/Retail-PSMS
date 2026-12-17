@@ -1,6 +1,7 @@
+import { Link } from "react-router-dom";
 import { Box, Button, Flex, Spinner, Stack, Text } from "@chakra-ui/react";
 
-export default function NotificationList({ notifications, limit }) {
+export default function NotificationList({ notifications, limit, onNavigate }) {
   const { items, unreadCount, loading, updating, error, markRead } = notifications;
   const visibleItems = limit ? items.slice(0, limit) : items;
 
@@ -28,6 +29,15 @@ export default function NotificationList({ notifications, limit }) {
             )}
           </Flex>
           <Text fontSize="sm" overflowWrap="anywhere">{item.message}</Text>
+          {item.notification_type === "expense_request" && (
+            <Button as={Link} to="/expenses/approvals" size="sm" variant="link" colorScheme="teal"
+              onClick={() => {
+                if (!item.is_read) markRead(item.id);
+                onNavigate?.();
+              }}>
+              Review pending expenses
+            </Button>
+          )}
           <Text fontSize="xs" mt={1} color="gray.500" _dark={{ color: "var(--app-text-muted)" }}>
             {new Date(item.created_at).toLocaleString()}
           </Text>

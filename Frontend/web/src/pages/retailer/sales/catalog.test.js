@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addProduct, allocateLine, checkoutItems, checkoutTotal, customerMatches, invoiceDateTime, previousTotal, productMatches, remainingInvoices, salesPages, stockByProduct } from "./catalog.js";
+import { addProduct, allocateLine, checkoutMobile, checkoutItems, checkoutTotal, customerMatches, invoiceDateTime, previousTotal, productMatches, remainingInvoices, salesPages, stockByProduct } from "./catalog.js";
 import { inventoryRows } from "../inventory/catalog.js";
 import { money } from "../../shared/reports/metrics.js";
 
@@ -73,4 +73,54 @@ test("previous dues sum in paise separately from this invoice", () => {
   assert.deepEqual(row.previous_dues, dues);
   assert.equal(row.net_amount, 20);
   assert.equal(row.outstanding, 0);
+});
+
+test("checkout keeps loose pieces separate from sealed packs", () => {
+  const batch = { product: 9, branch: 2, available_qty: 3, expiry_date: "2028-04-01", sale_price: "5.00" };
+  const products = stockByProduct([{ ...batch, id: 1 }, { ...batch, id: 2, loose_sale_allowed: true }], "2", "2026-12-16");
+  assert.equal(products.get("9").available, 3);
+  const [item] = checkoutItems([allocateLine({ product: "9:piece", qty: "2" }, products)]);
+  assert.equal(item.product, "9");
+  assert.equal(item.loose_sale_allowed, true);
+  assert.equal(item.expected[0].batch, 2);
+});
+
+test("prescription reminders follow the selected medicine for both packs and pieces", () => {
+  const batch = { product: 9, branch: 2, available_qty: 3, expiry_date: "2027-04-01", prescription_required: true };
+  const products = stockByProduct([
+    { ...batch, id: 1 },
+    { ...batch, id: 2, loose_sale_allowed: true },
+    { ...batch, id: 3, product: 10, prescription_required: false },
+  ], "2", "2026-12-16");
+  assert.equal(products.get("9").prescriptionRequired, true);
+  assert.equal(products.get("9:piece").prescriptionRequired, true);
+  assert.equal(products.get("10").prescriptionRequired, false);
+});
+
+test("three tablets cost ₹30 and a full strip submits ten individual units", () => {
+  const batch = { id: 1, product: 9, branch: 2, available_qty: 10, expiry_date: "2029-01-01",
+    sale_price: "10.00", loose_sale_allowed: true, units_per_pack: 10 };
+  const products = stockByProduct([batch], "2", "2026-12-17");
+  const tablets = allocateLine({ product: "9:piece", qty: "3" }, products);
+  assert.equal(tablets.paise, 3000);
+  assert.equal(tablets.product.available - tablets.qty, 7);
+  const line = { product: "9:piece", qty: "1", sellAs: "strip" };
+  const strip = allocateLine(line, products);
+  assert.equal(strip.paise, 10000);
+  assert.equal(checkoutItems([strip])[0].qty, 10);
+  assert.equal(checkoutItems([strip])[0].expected[0].qty, 10);
+  assert.equal(allocateLine({ ...line, qty: "0.5" }, products).parts.length, 0);
+  assert.deepEqual(addProduct([line], strip.product), [line]);
+  assert.deepEqual(productMatches([strip.product], [line], ""), []);
+  const partial = stockByProduct([{ ...batch, available_qty: 7 }, { ...batch, id: 2 }], "2", "2026-12-17");
+  assert.equal(allocateLine(line, partial).parts.length, 0);
+  const mixed = stockByProduct([batch, { ...batch, id: 2, units_per_pack: 5 }], "2", "2026-12-17");
+  assert.equal(allocateLine(line, mixed).parts.length, 0);
+});
+
+test("checkout accepts a full mobile number and keeps searches and walk-ins separate", () => {
+  assert.equal(checkoutMobile("98765 43210"), "9876543210");
+  assert.equal(checkoutMobile("98765"), "");
+  assert.equal(checkoutMobile("Riya 9876543210"), "");
+  assert.equal(checkoutMobile(), "");
 });

@@ -23,6 +23,7 @@ class StockTransactionSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
         read_only_fields = [
+            "invoice_details",
             "retailer",
             "transaction_no",
             "total_amount",

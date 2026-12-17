@@ -8,9 +8,9 @@ const lines = row => row.items.map(item =>
 
 export const salesPages = {
   "sales-list": {
-    extraFields: ["previous_dues", "combined_paid_at_checkout"],
+    extraFields: ["id", "previous_dues", "combined_paid_at_checkout"],
     endpoint: ENDPOINTS.SALES, filename: "sales", action: "New sale",
-    subtitle: "Select an invoice number to print an individual bill. Outstanding balances include return credits.",
+    subtitle: "Select an invoice number to view or print the bill. Outstanding balances include return credits.",
     columns: { date: "Invoice date", invoice_no: "Invoice", retailer_name: "Retailer", customer_name: "Customer", branch_name: "Branch",
       lines: "Items and batches", discount: "Discount", net_amount: "Invoice total", paid_amount: "Collected",
       outstanding: "Due", status: "Payment status" },
@@ -48,6 +48,11 @@ export const salesPages = {
   },
 };
 
+export function checkoutMobile(search = "") {
+  const digits = search.replace(/[\s()-]/g, "");
+  return /^[0-9]{10}$/.test(digits) ? digits : "";
+}
+
 export function customerMatches(customers, branch, query) {
   const term = query.trim().toLowerCase();
   const digits = term.replace(/\D/g, "");
@@ -66,22 +71,49 @@ export function stockByProduct(batches, branch, today) {
     && !row.is_expired && row.expiry_date >= today && row.product_active !== false);
   eligible.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   for (const batch of eligible) {
-    const key = String(batch.product);
-    if (!products.has(key)) products.set(key, { id: key, name: batch.product_name, available: 0, batches: [] });
+    const key = String(batch.product) + (batch.loose_sale_allowed ? ":piece" : "");
+    const unit = batch.loose_sale_allowed ? "piece" : "pack";
+    if (!products.has(key)) products.set(key, {
+      id: key,
+      name: batch.product_name + " · " + unit,
+      prescriptionRequired: batch.prescription_required === true,
+      available: 0,
+      batches: [],
+    });
     const product = products.get(key);
     product.available += batch.available_qty;
     product.batches.push(batch);
   }
+  for (const product of products.values()) {
+    const first = product.batches[0];
+    if (!first.loose_sale_allowed) continue;
+    product.name = first.product_name + " · loose";
+    const size = first.units_per_pack;
+    if (!(size > 1) || product.batches.some(batch => batch.units_per_pack !== size)) continue;
+    product.stripSize = size;
+    product.fullStrips = 0;
+    // FIFO must never combine partial batches to make a whole strip.
+    for (const batch of product.batches) {
+      product.fullStrips += Math.floor(batch.available_qty / size);
+      if (batch.available_qty % size) break;
+    }
+  }
   return products;
+}
+
+export function quantityLimit(product, line) {
+  return line?.sellAs === "strip" ? product.fullStrips || 0 : product.available;
 }
 
 export function allocateLine(line, products) {
   const product = products.get(line.product);
-  const qty = Number(line.qty);
+  const quantity = Number(line.qty);
+  const multiplier = line.sellAs === "strip" ? product?.stripSize : 1;
+  const qty = quantity * multiplier;
   let remaining = qty;
   const parts = [];
   let paise = 0;
-  if (product && Number.isInteger(qty) && qty > 0 && qty <= product.available) {
+  if (product && Number.isInteger(quantity) && quantity > 0 && quantity <= quantityLimit(product, line) && qty > 0) {
     for (const batch of product.batches) {
       const units = Math.min(remaining, batch.available_qty);
       parts.push({ batch, units });
@@ -99,7 +131,7 @@ export function checkoutTotal(allocations, discount) {
 
 export function checkoutItems(allocations) {
   return allocations.map(({ product, qty, parts }) => ({
-    product: product.id, qty,
+    product: String(product.id).split(":")[0], qty, loose_sale_allowed: Boolean(product.batches[0].loose_sale_allowed),
     expected: parts.map(({ batch, units }) => ({ batch: batch.id, qty: units, sale_price: batch.sale_price })),
   }));
 }
@@ -121,8 +153,8 @@ export function remainingInvoices(sales, returns) {
 
 export function productMatches(choices, lines, query) {
   const term = query.trim().toLowerCase();
-  const quantities = new Map(lines.map(line => [line.product, Number(line.qty)]));
-  return choices.filter(row => (quantities.get(row.id) || 0) < row.available
+  const selected = new Map(lines.map(line => [line.product, line]));
+  return choices.filter(row => Number(selected.get(row.id)?.qty || 0) < quantityLimit(row, selected.get(row.id))
     && row.name.toLowerCase().includes(term));
 }
 
@@ -130,7 +162,7 @@ export function addProduct(lines, product) {
   const existing = lines.find(line => line.product === product.id);
   if (!existing) return [{ product: product.id, qty: "1" }, ...lines];
   const qty = Number(existing.qty) + 1;
-  if (qty > product.available) return lines;
+  if (qty > quantityLimit(product, existing)) return lines;
   return [{ ...existing, qty: String(qty) }, ...lines.filter(line => line !== existing)];
 }
 

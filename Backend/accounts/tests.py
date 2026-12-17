@@ -5,7 +5,11 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.serializers import ValidationError
 
-from .models import User
+from rest_framework.test import APIClient
+
+from branches.models import Branch
+from subscriptions.models import RetailerSubscription, SubscriptionPlan
+from .models import AuditLog, LoginLog, Retailer, User, UserSession
 from .serializers import LoginSerializer
 
 
@@ -165,9 +169,13 @@ class RetailerListQueryTests(TestCase):
         shop = Retailer.objects.create(name="Shop", email="shop@example.test")
         empty = Retailer.objects.create(name="Empty", email="empty@example.test")
         for index in range(3):
-            User.objects.create(username=f"staff{index}", retailer=shop, is_deleted=index == 2)
+            User.objects.create(
+                username=f"staff{index}", retailer=shop, is_deleted=index == 2
+            )
             Branch.objects.create(
-                retailer=shop, name=f"Branch {index}", code=f"B{index}",
+                retailer=shop,
+                name=f"Branch {index}",
+                code=f"B{index}",
                 deleted_at=timezone.now() if index == 2 else None,
             )
 
@@ -176,7 +184,9 @@ class RetailerListQueryTests(TestCase):
         view.format_kwarg = None
         with self.assertNumQueries(1):
             result = view.list(view.request).data
-        counts = {r["id"]: (r["current_users"], r["current_branches"]) for r in result["data"]}
+        counts = {
+            r["id"]: (r["current_users"], r["current_branches"]) for r in result["data"]
+        }
         self.assertEqual(result["count"], 2)
         self.assertEqual(counts, {shop.pk: (2, 2), empty.pk: (0, 0)})
 
@@ -212,7 +222,9 @@ class LoginEmailTests(TestCase):
         self.user.is_superuser = False
         self.user.role = "admin"
         validate.return_value = self.user
-        response = self.client.post("/auth/login/", {"username": "otp-test", "password": "test"})
+        response = self.client.post(
+            "/auth/login/", {"username": "otp-test", "password": "test"}
+        )
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("smtp_recovery_available", response.json())
 
@@ -228,16 +240,22 @@ class PurgeTests(TestCase):
         ]
         self.category = Category.objects.create(retailer=self.first, name="category")
         self.product = Product.objects.create(
-            retailer=self.first, name="product", category=self.category,
+            retailer=self.first,
+            name="product",
+            category=self.category,
             manufacturer=Manufacturer.objects.create(retailer=self.first, name="maker"),
         )
-        self.variant = ProductVariant.objects.create(product=self.product, variant_name="box")
+        self.variant = ProductVariant.objects.create(
+            product=self.product, variant_name="box"
+        )
 
     def test_nested_dependencies(self):
         from .retailer_purge import purge_retailer
         from support.models import SupportTicket
 
-        ticket = SupportTicket.objects.create(retailer=self.first, subject="test", description="test")
+        ticket = SupportTicket.objects.create(
+            retailer=self.first, subject="test", description="test"
+        )
         purge_retailer(self.first)
         for obj in (self.variant, self.product, ticket, self.category):
             self.assertFalse(type(obj).objects.filter(pk=obj.pk).exists())
@@ -246,7 +264,9 @@ class PurgeTests(TestCase):
     def test_cross_retailer_protection(self):
         from .retailer_purge import RetailerPurgeConflict, purge_retailer
 
-        type(self.product).objects.filter(pk=self.product.pk).update(retailer=self.other)
+        type(self.product).objects.filter(pk=self.product.pk).update(
+            retailer=self.other
+        )
         with self.assertRaises(RetailerPurgeConflict):
             purge_retailer(self.first)
         self.first.refresh_from_db()
@@ -265,7 +285,9 @@ class RetailerBrandingTests(TestCase):
         self.addCleanup(directory.cleanup)
         self.enterContext(self.settings(MEDIA_ROOT=directory.name))
         self.shop = Retailer.objects.create(name="Shop", email="shop@example.org")
-        self.owner = User.objects.create(username="owner", role="superadmin", retailer=self.shop)
+        self.owner = User.objects.create(
+            username="owner", role="superadmin", retailer=self.shop
+        )
         self.client = APIClient()
         self.client.force_authenticate(self.owner)
 
@@ -276,11 +298,15 @@ class RetailerBrandingTests(TestCase):
 
         stream = BytesIO()
         Image.new("RGB", (300, 150), "green").save(stream, "PNG")
-        file = SimpleUploadedFile("logo.png", stream.getvalue(), content_type="image/png")
+        file = SimpleUploadedFile(
+            "logo.png", stream.getvalue(), content_type="image/png"
+        )
         response = self.client.put(self.url, {"logo": file}, format="multipart")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(response.data["logo"].startswith("data:image/png;base64,"))
-        staff = User.objects.create(username="staff", role="staff", retailer_id=self.shop.pk)
+        staff = User.objects.create(
+            username="staff", role="staff", retailer_id=self.shop.pk
+        )
         self.client.force_authenticate(staff)
         self.assertEqual(self.client.get(self.url).data, response.data)
         self.assertEqual(self.client.delete(self.url).status_code, 403)
@@ -290,10 +316,12 @@ class RetailerBrandingTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.assertIsNone(self.client.delete(self.url).data["logo"])
         from pathlib import Path
+
         self.assertFalse(Path(previous).exists())
 
     def test_scoped_to_current_retailer(self):
         from .models import Retailer
+
         other = Retailer.objects.create(name="Other", email="other@example.org")
         response = self.client.get(self.url, {"retailer_id": other.pk})
         self.assertEqual(response.data, {"name": "Shop", "logo": None})
@@ -303,8 +331,12 @@ class RetailerBrandingTests(TestCase):
 
     def test_invalid_image(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
+
         upload = SimpleUploadedFile("logo.png", b"invalid")
-        self.assertEqual(self.client.put(self.url, {"logo": upload}, format="multipart").status_code, 400)
+        self.assertEqual(
+            self.client.put(self.url, {"logo": upload}, format="multipart").status_code,
+            400,
+        )
 
 
 class RetailerInvitationTests(TestCase):
@@ -318,18 +350,27 @@ class RetailerInvitationTests(TestCase):
         plan = SubscriptionPlan.objects.create(name="Starter", plan_type="starter")
         api = APIClient()
         api.force_authenticate(User.objects.create(username="owner", is_superuser=True))
-        response = api.post("/auth/create-retailer/", {
-            "retailer_name": "Sample Pharmacy", "mobile": "9876543210",
-            "email": "shop@example.org", "owner_name": "Sample Owner",
-            "branch_name": "Main", "plan_id": plan.pk, "billing_cycle": "monthly",
-            "start_date": timezone.localdate().isoformat(),
-        })
+        response = api.post(
+            "/auth/create-retailer/",
+            {
+                "retailer_name": "Sample Pharmacy",
+                "mobile": "9876543210",
+                "email": "shop@example.org",
+                "owner_name": "Sample Owner",
+                "branch_name": "Main",
+                "plan_id": plan.pk,
+                "billing_cycle": "monthly",
+                "start_date": timezone.localdate().isoformat(),
+            },
+        )
         self.assertEqual(response.status_code, 201, response.content)
         user = User.objects.get(email="shop@example.org")
         invitation = user.password_setup_tokens.get()
         self.assertEqual(welcome.call_args.kwargs["recipient_list"], [user.email])
         message = welcome.call_args.kwargs["message"]
-        self.assertIn(f"{settings.PASSWORD_SETUP_URL.rstrip('/')}/{invitation.token}", message)
+        self.assertIn(
+            f"{settings.PASSWORD_SETUP_URL.rstrip('/')}/{invitation.token}", message
+        )
         self.assertIsNone(invitation.otp)
         self.assertIsNone(invitation.otp_expires_at)
         self.assertNotIn("OTP", message)
@@ -341,18 +382,231 @@ class RetailerInvitationTests(TestCase):
         payload = {"token": token, "password": password, "confirm_password": password}
         self.assertEqual(api.post("/auth/set-password/", payload).status_code, 200)
         self.assertEqual(api.post("/auth/set-password/", payload).status_code, 400)
-        login = api.post("/auth/login/", {"username": user.username, "password": password})
+        login = api.post(
+            "/auth/login/", {"username": user.username, "password": password}
+        )
         self.assertTrue(login.data["otp_required"])
         login_email.assert_called_once()
 
     def test_forgot_password_still_requires_otp(self):
         user = User.objects.create(username="reset-owner")
         token = user.password_setup_tokens.create(
-            purpose="password_reset", expires_at=timezone.now() + timedelta(hours=1),
-            otp="123456", otp_expires_at=timezone.now() + timedelta(minutes=10),
+            purpose="password_reset",
+            expires_at=timezone.now() + timedelta(hours=1),
+            otp="123456",
+            otp_expires_at=timezone.now() + timedelta(minutes=10),
         )
-        data = {"token": str(token.token), "password": "Sample-123", "confirm_password": "Sample-123"}
+        data = {
+            "token": str(token.token),
+            "password": "Sample-123",
+            "confirm_password": "Sample-123",
+        }
         self.assertEqual(self.client.post("/auth/set-password/", data).status_code, 403)
-        verify = self.client.post("/auth/verify-password-setup-otp/", {"token": data["token"], "otp": token.otp})
+        verify = self.client.post(
+            "/auth/verify-password-setup-otp/",
+            {"token": data["token"], "otp": token.otp},
+        )
         self.assertEqual(verify.status_code, 200)
         self.assertEqual(self.client.post("/auth/set-password/", data).status_code, 200)
+
+
+class UserManagementTests(TestCase):
+    def setUp(self):
+        self.shop = Retailer.objects.create(name="Shop", email="shop@example.org")
+        other = Retailer.objects.create(name="Other", email="other@example.org")
+        self.foreign = Branch.objects.create(retailer=other, name="Other")
+        self.main = Branch.objects.create(retailer=self.shop, name="Main")
+        self.owner = User.objects.create(
+            username="owner", role="superadmin", retailer=self.shop, branch=self.main
+        )
+        plan = SubscriptionPlan.objects.create(
+            name="Starter", plan_type="starter", max_users=5
+        )
+        today = timezone.localdate()
+        RetailerSubscription.objects.create(
+            retailer=self.shop,
+            plan=plan,
+            billing_cycle="monthly",
+            status="active",
+            start_date=today,
+            expiry_date=today + timedelta(days=30),
+        )
+        self.api = APIClient()
+        self.api.force_authenticate(self.owner)
+
+    def test_create_and_edit(self):
+        payload = dict(
+            username="worker",
+            email="worker@example.org",
+            password="Strong-Example234",
+            role="cashier",
+            branch=self.main.pk,
+        )
+        url = "/auth/create-staff/"
+        for changes in [{"role": "superadmin"}, {"branch": self.foreign.pk}]:
+            self.assertEqual(self.api.post(url, payload | changes).status_code, 400)
+        result = self.api.post(url, payload)
+        self.assertEqual(result.status_code, 201, result.content)
+        pk = result.data["data"]["id"]
+        self.assertEqual(
+            self.api.get("/auth/users/filter/").data["data"][0]["branch_name"], "Main"
+        )
+        url = f"/auth/users/{pk}/"
+        for changes in [{"role": "superadmin"}, {"branch": self.foreign.pk}]:
+            self.assertEqual(self.api.patch(url, changes).status_code, 400)
+        self.assertEqual(self.api.patch(url, {"role": "pharmacist"}).status_code, 200)
+        self.assertEqual(User.objects.get(pk=pk).role, "pharmacist")
+        self.assertEqual(
+            self.api.patch(
+                f"/auth/users/{self.owner.pk}/", {"role": "staff"}
+            ).status_code,
+            404,
+        )
+        self.assertEqual(self.api.get("/auth/users/audit-logs/").data["count"], 2)
+
+    def test_owner_and_admin_audit_scope(self):
+        second = Branch.objects.create(retailer=self.shop, name="Second")
+        admin = User.objects.create(
+            username="admin", role="admin", retailer=self.shop, branch=self.main
+        )
+        for branch in (self.main, second, self.foreign):
+            actor = User.objects.create(
+                username=branch.name, retailer=branch.retailer, branch=branch
+            )
+            AuditLog.objects.create(
+                user=actor, action="create", model_name="Sale", object_id="1"
+            )
+        url = "/auth/users/audit-logs/"
+        for branch in (self.main, None):
+            self.owner.branch = branch
+            result = self.api.get(url).data
+            self.assertCountEqual(
+                [row["branch_name"] for row in result["data"]], ["Main", "Second"]
+            )
+            self.assertEqual(result["stats"]["total"], 2)
+            self.assertEqual(self.api.get(url, {"search": "Other"}).data["count"], 0)
+
+        self.api.force_authenticate(admin)
+        result = self.api.get(url, {"branch": second.pk}).data
+        self.assertEqual([row["branch_name"] for row in result["data"]], ["Main"])
+        self.assertEqual(
+            result["stats"], {"total": 1, "users": 1, "first": 1, "second": 0}
+        )
+        self.assertEqual(self.api.get(url, {"search": "Second"}).data["count"], 0)
+        for branch in (None, self.foreign):
+            admin.branch = branch
+            self.assertEqual(self.api.get(url).status_code, 403)
+        admin.branch = self.main
+        for section in ("sessions", "login-logs"):
+            self.assertEqual(self.api.get(f"/auth/users/{section}/").status_code, 403)
+
+    def test_sessions(self):
+        worker = User.objects.create(
+            username="worker", retailer=self.shop, branch=self.main
+        )
+        other = User.objects.create(
+            username="elsewhere", retailer=self.foreign.retailer
+        )
+        for user in (worker, other):
+            UserSession.objects.create(
+                user=user, retailer=user.retailer, refresh_token="hidden"
+            )
+            LoginLog.objects.create(user=user, retailer=user.retailer)
+        for section in ("sessions", "login-logs"):
+            result = self.api.get(f"/auth/users/{section}/")
+            self.assertEqual(result.data["count"], 1)
+            self.assertNotContains(result, "hidden")
+        self.assertEqual(
+            self.api.post(f"/auth/users/{other.pk}/end-sessions/").status_code, 404
+        )
+        self.assertEqual(
+            self.api.post(f"/auth/users/{worker.pk}/end-sessions/").status_code, 200
+        )
+        self.assertFalse(worker.sessions.get().is_active)
+        self.assertTrue(other.sessions.get().is_active)
+        self.api.force_authenticate(worker)
+        self.assertEqual(self.api.get("/auth/users/sessions/").status_code, 403)
+
+    def test_status_and_failed_login(self):
+        worker = User.objects.create_user(
+            username="worker",
+            password="Example-Pass1234",
+            retailer=self.shop,
+            branch=self.main,
+        )
+        APIClient().post(
+            "/auth/login/", {"username": "worker", "password": "incorrect"}
+        )
+        logs = self.api.get("/auth/users/login-logs/?status=failed&search=worker")
+        self.assertEqual(logs.data["count"], 1)
+        self.assertEqual(logs.data["data"][0]["branch_name"], "Main")
+        for action, active in (("deactivate", False), ("reactivate", True)):
+            response = self.api.patch(f"/auth/user/{action}/{worker.pk}/")
+            self.assertEqual(response.status_code, 200)
+            worker.refresh_from_db()
+            self.assertEqual(worker.is_active, active)
+
+    def test_locked_accounts_owner_only(self):
+        second = Branch.objects.create(retailer=self.shop, name="Second")
+        for name, branch, minutes in [
+            ("admin", self.main, 10),
+            ("worker", second, 20),
+            ("expired", self.main, -1),
+            ("outside", self.foreign, 10),
+        ]:
+            User.objects.create(
+                username=name,
+                branch=branch,
+                retailer=branch.retailer,
+                role="admin",
+                failed_login_attempts=4,
+                account_locked_until=timezone.now() + timedelta(minutes=minutes),
+            )
+        url = "/auth/users/locked-accounts/"
+        result = self.api.get(url).data
+        self.assertEqual(
+            [row["username"] for row in result["data"]], ["admin", "worker"]
+        )
+        self.assertEqual(self.api.get(url, {"search": "Second"}).data["count"], 1)
+        self.api.force_authenticate(User.objects.get(username="admin"))
+        self.assertEqual(self.api.get(url).status_code, 403)
+
+    def test_owner_unlocks_only_own_locked_staff(self):
+        second = Branch.objects.create(retailer=self.shop, name="Second")
+
+        def locked_user(name, branch):
+            return User.objects.create(
+                username=name,
+                role="admin",
+                retailer=branch.retailer,
+                branch=branch,
+                failed_login_attempts=4,
+                account_locked_until=timezone.now() + timedelta(minutes=10),
+            )
+
+        worker = locked_user("worker", second)
+        outside = locked_user("outside", self.foreign)
+        url = f"/auth/users/{worker.pk}/unlock/"
+        self.api.force_authenticate(locked_user("admin", self.main))
+        self.assertEqual(self.api.post(url).status_code, 403)
+        self.api.force_authenticate(self.owner)
+        self.assertEqual(
+            self.api.post(f"/auth/users/{outside.pk}/unlock/").status_code, 404
+        )
+        self.assertEqual(
+            self.api.post(f"/auth/users/{self.owner.pk}/unlock/").status_code, 404
+        )
+        self.assertEqual(self.api.post(url).status_code, 200)
+        worker.refresh_from_db()
+        self.assertIsNone(worker.account_locked_until)
+        self.assertEqual(worker.failed_login_attempts, 0)
+        self.assertEqual(self.api.post(url).status_code, 409)
+        self.assertEqual(
+            AuditLog.objects.filter(
+                user=self.owner,
+                branch=second,
+                object_id=str(worker.pk),
+                action="update",
+            ).count(),
+            1,
+        )

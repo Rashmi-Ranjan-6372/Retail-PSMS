@@ -34,8 +34,8 @@ def is_platform_owner(user):
     return get_user_scope(user) == "platform"
 
 
-def is_retailer_admin(user):
-    return getattr(user, "role", None) in ("superadmin", "admin")
+def is_retailer_owner(user):
+    return getattr(user, "role", None) == "superadmin"
 
 
 def validate_model(instance):
@@ -75,7 +75,7 @@ def validate_branch_for_user(user, branch):
             "Selected branch has been deleted."
         )
 
-    if not is_retailer_admin(user):
+    if not is_retailer_owner(user):
         if branch.pk != getattr(user, "branch_id", None):
             raise serializers.ValidationError(
                 "You can only select your assigned branch."
@@ -152,7 +152,7 @@ def validate_expense_access(user, expense):
             "You cannot access another retailer's expense."
         )
 
-    if not is_retailer_admin(user):
+    if not is_retailer_owner(user):
         user_branch_id = getattr(user, "branch_id", None)
 
         if not user_branch_id or expense.branch_id != user_branch_id:
@@ -336,7 +336,11 @@ class ExpenseSerializer(serializers.ModelSerializer):
     bill = serializers.SerializerMethodField()
 
     def get_available_actions(self, expense):
-        return available_actions(expense.status)
+        actions = available_actions(expense.status)
+        request = self.context.get("request")
+        if request and not (is_platform_owner(request.user) or is_retailer_owner(request.user)):
+            return [action for action in actions if action == "pay" and request.user.role in ("admin", "cashier")]
+        return actions
 
     def get_bill(self, expense):
         return next((row.file.name.split("/")[-1] for row in expense.attachments.all()), None)
@@ -560,7 +564,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
                 getattr(self.instance, "branch", None),
             )
 
-            if is_retailer_admin(user):
+            if is_retailer_owner(user):
                 if "branch" in attrs:
                     validate_branch_for_user(user, branch)
             else:
@@ -571,6 +575,8 @@ class ExpenseSerializer(serializers.ModelSerializer):
                         "You are not assigned to a branch."
                     )
 
+                if "branch" in attrs and branch != user_branch:
+                    raise serializers.ValidationError({"branch": "Use your assigned branch."})
                 validate_branch_for_user(user, user_branch)
                 attrs["branch"] = user_branch
 
@@ -960,7 +966,7 @@ class RecurringExpenseSerializer(serializers.ModelSerializer):
                         "You cannot access another retailer's recurring expenses."
                     )
 
-                if not is_retailer_admin(user):
+                if not is_retailer_owner(user):
                     if self.instance.branch_id != getattr(user, "branch_id", None):
                         raise serializers.ValidationError(
                             "You cannot access another branch's recurring expenses."
@@ -974,7 +980,7 @@ class RecurringExpenseSerializer(serializers.ModelSerializer):
         )
 
         if not is_platform_owner(user):
-            if is_retailer_admin(user):
+            if is_retailer_owner(user):
                 if "branch" in attrs:
                     validate_branch_for_user(user, branch)
             else:
@@ -1116,7 +1122,7 @@ class ExpenseBudgetSerializer(serializers.ModelSerializer):
                         "You cannot access another retailer's budgets."
                     )
 
-                if not is_retailer_admin(user):
+                if not is_retailer_owner(user):
                     if self.instance.branch_id != getattr(user, "branch_id", None):
                         raise serializers.ValidationError(
                             "You cannot access another branch's budgets."
@@ -1130,7 +1136,7 @@ class ExpenseBudgetSerializer(serializers.ModelSerializer):
         )
 
         if not is_platform_owner(user):
-            if is_retailer_admin(user):
+            if is_retailer_owner(user):
                 if "branch" in attrs:
                     validate_branch_for_user(user, branch)
             else:

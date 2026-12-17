@@ -77,10 +77,13 @@ def allocate_fifo(retailer, branch, items):
     products = [item["product"] for item in items if "product" in item]
     if not products:
         return items, {}
-    if len(products) != len(items) or len(set(products)) != len(products):
+    # A pack and a piece of the same product must never share a FIFO queue.
+    stock_keys = [(item["product"], item.get("loose_sale_allowed", False))
+                  for item in items if "product" in item]
+    if len(products) != len(items) or len(set(stock_keys)) != len(products):
         raise ValueError("Use one line per product for automatic stock allocation.")
 
-    grouped = {pk: [] for pk in products}
+    grouped = {key: [] for key in stock_keys}
     locked = {}
     batches = StockBatch.objects.select_for_update().select_related("product").filter(
         retailer=retailer, branch=branch, product_id__in=products, product__retailer=retailer,
@@ -88,14 +91,17 @@ def allocate_fifo(retailer, branch, items):
         is_expired=False, expiry_date__gte=timezone.localdate(),
     ).order_by("product_id", "created_at", "pk")
     for batch in batches:
-        grouped[batch.product_id].append(batch)
+        key = (batch.product_id, batch.loose_sale_allowed)
+        if key not in grouped:
+            continue
+        grouped[key].append(batch)
         locked[batch.pk] = batch
 
     allocations = []
     for item in items:
         remaining = item["qty"]
         parts = []
-        for batch in grouped[item["product"]]:
+        for batch in grouped[item["product"], item.get("loose_sale_allowed", False)]:
             qty = min(batch.available_qty, remaining)
             parts.append({"batch": batch.pk, "qty": qty, "sale_price": batch.sale_price})
             remaining -= qty

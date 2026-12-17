@@ -11,8 +11,8 @@ from config.fsm import set_active
 from branches.models import Branch
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework import serializers, status
+from rest_framework.permissions import IsAuthenticated, AllowAny, BasePermission
 from rest_framework.generics import ListAPIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
@@ -20,7 +20,9 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
-from django.db.models import Count, OuterRef, Q
+from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404
+from django.db.models import Count, F, OuterRef, Q
 from django.db.models.functions import Coalesce
 from django.db.models.deletion import ProtectedError, RestrictedError
 from django.utils import timezone
@@ -34,7 +36,8 @@ import random
 from datetime import timedelta
 from accounts.models import PasswordSetupToken
 from .serializers import (
-    UserListSerializer, STAFF_ROLES,
+    UserListSerializer,
+    STAFF_ROLES,
     AdminResetPasswordSerializer,
     LoginSerializer,
     RetailerSubscriptionListSerializer,
@@ -50,7 +53,7 @@ from .serializers import (
     ForgotPasswordSerializer,
 )
 
-from .permissions import IsAdmin, IsRetailerOwnerOrPlatformOwner
+from .permissions import IsAdmin, IsRetailerOwner, IsRetailerOwnerOrPlatformOwner
 from .retailer_purge import RetailerPurgeConflict, purge_retailer
 from .models import AuditLog, LoginLog, Retailer, UserSession, EmailOTP
 from subscriptions.utils import (
@@ -103,8 +106,12 @@ def can_manage_user(request_user, target_user):
     if request_user.is_superuser:
         return True
 
-    if (not request_user.retailer_id or target_user.is_superuser
-            or target_user.is_deleted or target_user.role not in STAFF_ROLES):
+    if (
+        not request_user.retailer_id
+        or target_user.is_superuser
+        or target_user.is_deleted
+        or target_user.role not in STAFF_ROLES
+    ):
         return False
 
     if (
@@ -157,10 +164,8 @@ def create_audit_log(
 
 
 # =====================================================
-#                 CREATE RETAILER
+# Register a retailer and set up its first branch and owner account.
 # =====================================================
-
-
 class CreateRetailerView(APIView):
 
     permission_classes = [IsAuthenticated, IsRetailerOwnerOrPlatformOwner]
@@ -319,7 +324,7 @@ class CreateRetailerView(APIView):
 
 
 # =====================================================
-#                 ASSIGN SUBSCRIPTION
+# Assign a subscription plan to a retailer.
 # =====================================================
 class AssignSubscriptionView(APIView):
 
@@ -374,9 +379,9 @@ class AssignSubscriptionView(APIView):
         )
 
 
-# ====================================================
-#                VERIFY PASSWORD SETUP OTP
-# ===================================================
+# =====================================================
+# Verify the email code before allowing the user to set a password.
+# =====================================================
 class VerifyPasswordSetupOTPView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -447,9 +452,9 @@ class VerifyPasswordSetupOTPView(APIView):
         )
 
 
-# ======================================================================
-#                   SET PASSWORD BY THE SUPERADMIN
-# ======================================================================
+# =====================================================
+# Save the new password after verifying the setup or reset token.
+# =====================================================
 class SetPasswordView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -479,7 +484,9 @@ class SetPasswordView(APIView):
 
         initial_setup = token_obj.purpose == "initial_setup"
         if initial_setup and token_obj.user.has_usable_password():
-            return Response({"success": False, "message": "Password already set."}, status=400)
+            return Response(
+                {"success": False, "message": "Password already set."}, status=400
+            )
 
         if not initial_setup and not token_obj.is_otp_valid():
             return Response(
@@ -497,7 +504,10 @@ class SetPasswordView(APIView):
                 pk=token_obj.pk, is_used=False, expires_at__gt=timezone.now()
             ).update(is_used=True, otp=None, otp_expires_at=None)
             if not claimed:
-                return Response({"success": False, "message": "Token expired or already used."}, status=400)
+                return Response(
+                    {"success": False, "message": "Token expired or already used."},
+                    status=400,
+                )
             user.set_password(serializer.validated_data["password"])
             user.save()
 
@@ -506,7 +516,11 @@ class SetPasswordView(APIView):
             action="update",
             model_name="User",
             object_id=user.id,
-            description="Initial password set via invitation" if initial_setup else "Password reset after OTP verification",
+            description=(
+                "Initial password set via invitation"
+                if initial_setup
+                else "Password reset after OTP verification"
+            ),
         )
 
         return Response(
@@ -515,9 +529,9 @@ class SetPasswordView(APIView):
         )
 
 
-# ================================================================
-#                       VALIDATE PASSWORD
-# ================================================================
+# =====================================================
+# Check whether the password link is valid and its email code has been verified.
+# =====================================================
 class ValidatePasswordTokenView(APIView):
     permission_classes = [AllowAny]
 
@@ -540,6 +554,9 @@ class ValidatePasswordTokenView(APIView):
         )
 
 
+# =====================================================
+# Email a password reset link and verification code to the account holder.
+# =====================================================
 class ForgotPasswordView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -639,10 +656,8 @@ class ForgotPasswordView(APIView):
 
 
 # =====================================================
-# RETAILER LIST WITH SUBSCRIPTION
+# List retailers with their subscription details.
 # =====================================================
-
-
 class RetailerSubscriptionListView(ListAPIView):
 
     permission_classes = [IsAuthenticated]
@@ -658,16 +673,22 @@ class RetailerSubscriptionListView(ListAPIView):
         # =====================================================
         # Separate counts avoid multiplying users by branches in a join.
         users = User.objects.filter(retailer_id=OuterRef("pk"), is_deleted=False)
-        branches = Branch.objects.filter(retailer_id=OuterRef("pk"), deleted_at__isnull=True)
+        branches = Branch.objects.filter(
+            retailer_id=OuterRef("pk"), deleted_at__isnull=True
+        )
 
         def count_per_retailer(rows):
             totals = rows.order_by().values("retailer_id").annotate(total=Count("pk"))
             return Coalesce(totals.values("total"), 0)
 
-        return Retailer.objects.select_related("subscription__plan").annotate(
-            current_users=count_per_retailer(users),
-            current_branches=count_per_retailer(branches),
-        ).order_by("-created_at")
+        return (
+            Retailer.objects.select_related("subscription__plan")
+            .annotate(
+                current_users=count_per_retailer(users),
+                current_branches=count_per_retailer(branches),
+            )
+            .order_by("-created_at")
+        )
 
     def list(self, request, *args, **kwargs):
 
@@ -678,7 +699,7 @@ class RetailerSubscriptionListView(ListAPIView):
 
 
 # =====================================================
-#                   UPDATE RETAILER
+# Update the selected retailer’s account details.
 # =====================================================
 class UpdateRetailerView(APIView):
 
@@ -722,7 +743,7 @@ class UpdateRetailerView(APIView):
 
 
 # =====================================================
-#                  HARD DELETE RETAILER
+# Permanently remove a retailer and its associated records.
 # =====================================================
 class HardDeleteRetailerView(APIView):
 
@@ -814,7 +835,7 @@ class HardDeleteRetailerView(APIView):
 
 
 # =====================================================
-#                  REACTIVATE RETAILER
+# Restore access for a deactivated retailer.
 # =====================================================
 class ReactivateRetailerView(APIView):
 
@@ -852,8 +873,8 @@ class ReactivateRetailerView(APIView):
 
 
 # =====================================================
-#                  DEACTIVATE RETAILER
-# ====================================================
+# Disable retailer access while keeping the account records.
+# =====================================================
 class DeactivateRetailerView(APIView):
 
     permission_classes = [IsAuthenticated]
@@ -891,9 +912,9 @@ class DeactivateRetailerView(APIView):
         )
 
 
-# =================================================
-#                RETAILER FILTER
-# =================================================
+# =====================================================
+# Find retailers that match the requested filters.
+# =====================================================
 class RetailerFilterView(ListAPIView):
 
     permission_classes = [IsAuthenticated]
@@ -965,15 +986,23 @@ def deliver_login_otp(record, message):
         ):
             return None
     except (InvalidToken, ImproperlyConfigured, ValueError, OSError) as exc:
-        logging.getLogger(__name__).error("Login OTP delivery failed (%s)", type(exc).__name__)
+        logging.getLogger(__name__).error(
+            "Login OTP delivery failed (%s)", type(exc).__name__
+        )
 
     record.delete()
     return Response(
-        {"success": False, "message": "Unable to send the login code. Please contact your administrator to check email settings."},
+        {
+            "success": False,
+            "message": "Unable to send the login code. Please contact your administrator to check email settings.",
+        },
         status=status.HTTP_503_SERVICE_UNAVAILABLE,
     )
 
 
+# =====================================================
+# Check login credentials and start email verification when required.
+# =====================================================
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -991,9 +1020,12 @@ class LoginView(APIView):
 
             account = getattr(serializer, "login_account", None)
             LoginLog.objects.create(
-                user=account, retailer=getattr(account, "retailer", None),
+                user=account,
+                retailer=getattr(account, "retailer", None),
                 branch=getattr(account, "branch", None),
-                ip_address=ip, user_agent=user_agent, status="failed"
+                ip_address=ip,
+                user_agent=user_agent,
+                status="failed",
             )
 
             create_audit_log(
@@ -1058,7 +1090,9 @@ class LoginView(APIView):
                 user=user, otp=otp, expires_at=timezone.now() + timedelta(minutes=5)
             )
 
-            failure = deliver_login_otp(record, f"Your OTP is {otp}. Valid for 5 minutes.")
+            failure = deliver_login_otp(
+                record, f"Your OTP is {otp}. Valid for 5 minutes."
+            )
             if failure is not None:
                 # Only the password-verified login flow may offer SMTP recovery.
                 if user.is_platform_owner and user.retailer_id is None:
@@ -1154,7 +1188,7 @@ class LoginView(APIView):
 
 
 # =====================================================
-#                  VERIFY OTP
+# Verify the login code and issue authentication tokens.
 # =====================================================
 class VerifyOTPView(APIView):
     permission_classes = [AllowAny]
@@ -1272,7 +1306,7 @@ class VerifyOTPView(APIView):
 
 
 # =====================================================
-#                  RESEND OTP
+# Send a replacement login code to the user’s email address.
 # =====================================================
 class ResendOTPView(APIView):
 
@@ -1325,7 +1359,7 @@ class ResendOTPView(APIView):
 
 
 # =====================================================
-# TOKEN REFRESH
+# Check the refresh token and session before renewing access.
 # =====================================================
 class CustomTokenRefreshView(TokenRefreshView):
 
@@ -1361,10 +1395,8 @@ class CustomTokenRefreshView(TokenRefreshView):
 
 
 # =====================================================
-#                        PROFILE
+# Return the signed-in user’s profile.
 # =====================================================
-
-
 class ProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1374,7 +1406,7 @@ class ProfileView(APIView):
 
 
 # =====================================================
-# CREATE STAFF
+# Create a staff account with the selected role and branch.
 # =====================================================
 class CreateStaffView(APIView):
 
@@ -1437,7 +1469,9 @@ class CreateStaffView(APIView):
         # ==========================================
         elif request.user.role == "superadmin":
 
-            retailer = Retailer.objects.select_for_update().get(pk=request.user.retailer_id)
+            retailer = Retailer.objects.select_for_update().get(
+                pk=request.user.retailer_id
+            )
             validate_user_subscription(retailer)
 
             branch_id = serializer.validated_data.get("branch")
@@ -1492,9 +1526,9 @@ class CreateStaffView(APIView):
         )
 
 
-# ================= LOGOUT ================= #
-
-
+# =====================================================
+# End the session identified by the supplied refresh token.
+# =====================================================
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1549,9 +1583,9 @@ class LogoutView(APIView):
         return Response({"success": True, "message": "Logged out successfully"})
 
 
-# ================= LOGOUT ALL DEVICES ================= #
-
-
+# =====================================================
+# End all active sessions within the caller’s permitted scope.
+# =====================================================
 class LogoutAllDevicesView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1620,9 +1654,9 @@ class LogoutAllDevicesView(APIView):
         )
 
 
-# ================= LOGOUT ALL EXCEPT CURRENT ================= #
-
-
+# =====================================================
+# End permitted sessions while keeping the current device signed in.
+# =====================================================
 class LogoutAllExceptOwnView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1689,9 +1723,9 @@ class LogoutAllExceptOwnView(APIView):
         )
 
 
-# ================= LOGOUT BRANCH ================= #
-
-
+# =====================================================
+# Sign users out of the selected branch.
+# =====================================================
 class LogoutBranchView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1775,7 +1809,9 @@ class LogoutBranchView(APIView):
         )
 
 
-# ================= ADMIN RESET PASSWORD ================= #
+# =====================================================
+# Reset the password for a user the administrator can manage.
+# =====================================================
 class AdminResetPasswordView(APIView):
     permission_classes = [IsAuthenticated, IsAdmin]
 
@@ -1809,9 +1845,9 @@ class AdminResetPasswordView(APIView):
         )
 
 
-# ================= DEACTIVATE USER ================= #
-
-
+# =====================================================
+# Disable sign-in for the selected user.
+# =====================================================
 class DeactivateUserView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1848,7 +1884,9 @@ class DeactivateUserView(APIView):
         return Response({"success": True, "message": "User deactivated successfully"})
 
 
-# ================= REACTIVATE USER ================= #
+# =====================================================
+# Allow a previously deactivated user to sign in again.
+# =====================================================
 class ReactivateUserView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1881,9 +1919,9 @@ class ReactivateUserView(APIView):
         return Response({"success": True, "message": "User reactivated successfully"})
 
 
-# ================= DELETE USER ================= #
-
-
+# =====================================================
+# Mark the user as deleted and disable the account.
+# =====================================================
 class DeleteUserView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1922,7 +1960,9 @@ class DeleteUserView(APIView):
         return Response({"success": True, "message": "User deleted permanently"})
 
 
-# ================= BULK USER ACTION ================= #
+# =====================================================
+# Apply the requested account action to multiple users.
+# =====================================================
 class BulkUserActionView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1937,7 +1977,9 @@ class BulkUserActionView(APIView):
         if not user_ids:
             return Response({"error": "No users selected"}, status=400)
 
-        users = User.objects.filter(id__in=user_ids, is_deleted=False).exclude(id=request.user.id)
+        users = User.objects.filter(id__in=user_ids, is_deleted=False).exclude(
+            id=request.user.id
+        )
 
         if request.user.is_superuser:
             pass
@@ -2020,7 +2062,9 @@ class BulkUserActionView(APIView):
         )
 
 
-# ================= USER FILTER ================= #
+# =====================================================
+# List users matching the filters within the caller’s access permissions.
+# =====================================================
 class UserFilterView(ListAPIView):
     permission_classes = [IsAuthenticated, IsAdmin]
     serializer_class = UserListSerializer
@@ -2032,9 +2076,11 @@ class UserFilterView(ListAPIView):
             queryset = User.objects.select_related("retailer", "branch")
 
         elif user.role == "superadmin":
-            queryset = User.objects.select_related("branch").filter(
-                retailer=user.retailer, is_deleted=False, is_superuser=False
-            ).exclude(role="platform_owner")
+            queryset = (
+                User.objects.select_related("branch")
+                .filter(retailer=user.retailer, is_deleted=False, is_superuser=False)
+                .exclude(role="platform_owner")
+            )
 
         else:
             queryset = User.objects.filter(retailer=user.retailer, branch=user.branch)
@@ -2073,3 +2119,261 @@ class UserFilterView(ListAPIView):
         return Response(
             {"success": True, "count": queryset.count(), "data": serializer.data}
         )
+
+
+# =====================================================
+# STAFF ACCESS AND SESSION MANAGEMENT
+# =====================================================
+
+
+class StaffUpdateSerializer(serializers.ModelSerializer):
+    role = serializers.ChoiceField(choices=STAFF_ROLES)
+
+    class Meta:
+        model = User
+        fields = ("phone", "role", "branch")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch"].allow_null = False
+        self.fields["branch"].queryset = Branch.objects.filter(
+            retailer=self.instance.retailer,
+            is_active=True,
+            deleted_at__isnull=True,
+        )
+
+
+def get_staff_for_update(owner, pk):
+    """Lock a staff record belonging to this owner for the current transaction."""
+    return get_object_or_404(
+        User.objects.select_for_update(),
+        pk=pk,
+        retailer=owner.retailer,
+        is_deleted=False,
+        is_superuser=False,
+        role__in=STAFF_ROLES,
+    )
+
+
+# =====================================================
+# Update staff details and end existing sessions if the role or branch changes.
+# =====================================================
+class EditStaffView(APIView):
+    permission_classes = [IsRetailerOwner]
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        check_subscription_write_access(request.user.retailer)
+        user = get_staff_for_update(request.user, pk)
+        previous_access = (user.role, user.branch_id)
+        serializer = StaffUpdateSerializer(user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        # Existing sessions must not retain the old role or branch.
+        if previous_access != (user.role, user.branch_id):
+            blacklist_user_sessions(user)
+        create_audit_log(
+            request.user, "update", "User", pk, f"Updated {user.username}", request
+        )
+        return Response({"success": True})
+
+
+# =====================================================
+# Let the retailer owner sign a staff member out of all devices.
+# =====================================================
+class EndSessionsView(APIView):
+    permission_classes = [IsRetailerOwner]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        user = get_staff_for_update(request.user, pk)
+        blacklist_user_sessions(user)
+        create_audit_log(
+            request.user,
+            "logout",
+            "User",
+            pk,
+            f"Ended all sessions for {user.username}",
+            request,
+        )
+        return Response({"success": True})
+
+
+# =====================================================
+# USER SESSIONS, LOGIN HISTORY AND AUDIT LOGS
+# =====================================================
+
+
+def paginated_activity_response(request, rows, **extra):
+    page = Paginator(rows, 10).get_page(request.query_params.get("page", 1))
+    return Response(
+        {
+            "data": list(page),
+            "page": page.number,
+            "pages": page.paginator.num_pages,
+            "count": page.paginator.count,
+            **extra,
+        }
+    )
+
+
+class CanReadBranchAudit(BasePermission):
+
+    def has_permission(self, request, view):
+        user = request.user
+        return (
+            user.is_authenticated
+            and user.is_admin_user
+            and not user.is_deleted
+            and not user.is_superuser
+            and user.retailer_id is not None
+            and user.branch_id is not None
+            and Branch.objects.filter(
+                pk=user.branch_id,
+                retailer_id=user.retailer_id,
+                is_active=True,
+                deleted_at__isnull=True,
+            ).exists()
+        )
+
+
+# =====================================================
+# Show account activity within the user’s permitted branches.
+# =====================================================
+class ActivityView(APIView):
+    def get_permissions(self):
+        if self.kwargs.get("section") == "audit-logs":
+            return [(IsRetailerOwner | CanReadBranchAudit)()]
+        return [IsRetailerOwner()]
+
+    sections = {
+        "sessions": {
+            "model": UserSession,
+            "timestamp": "created_at",
+            "fields": ("last_activity", "is_active", "revoked_at", "user_agent"),
+            "status_field": "is_active",
+            "summary_values": (True, False),
+        },
+        "login-logs": {
+            "model": LoginLog,
+            "timestamp": "login_time",
+            "fields": ("status", "logout_time", "user_agent"),
+            "status_field": "status",
+            "summary_values": ("success", "failed"),
+        },
+        "audit-logs": {
+            "model": AuditLog,
+            "timestamp": "timestamp",
+            "fields": ("action", "model_name", "object_id", "description"),
+            "status_field": "action",
+            "summary_values": ("create", "update"),
+        },
+    }
+
+    def get(self, request, section):
+        config = self.sections[section]
+        model = config["model"]
+        timestamp = config["timestamp"]
+        status_field = config["status_field"]
+
+        rows = model.objects.filter(
+            retailer=request.user.retailer,
+            user__retailer=request.user.retailer,
+            user__is_superuser=False,
+        )
+        if model is AuditLog and request.user.is_admin_user:
+            rows = rows.filter(branch_id=request.user.branch_id)
+
+        first, second = config["summary_values"]
+        stats = rows.aggregate(
+            total=Count("pk"),
+            users=Count("user", distinct=True),
+            first=Count("pk", filter=Q(**{status_field: first})),
+            second=Count("pk", filter=Q(**{status_field: second})),
+        )
+
+        search = request.query_params.get("search", "").strip()
+        if search:
+            condition = Q(user__username__icontains=search) | Q(
+                branch__name__icontains=search
+            )
+            if model is AuditLog:
+                condition |= Q(description__icontains=search) | Q(
+                    model_name__icontains=search
+                )
+            rows = rows.filter(condition)
+        value = request.query_params.get("status")
+        if value:
+            if model is UserSession:
+                value = value == "true"
+            rows = rows.filter(**{status_field: value})
+        rows = rows.order_by("-" + timestamp, "-pk").values(
+            "id",
+            "user_id",
+            "ip_address",
+            timestamp,
+            *config["fields"],
+            username=F("user__username"),
+            role=F("user__role"),
+            branch_name=F("branch__name"),
+        )
+        return paginated_activity_response(request, rows, stats=stats)
+
+
+# =====================================================
+# List temporarily locked accounts across the owner’s branches.
+# =====================================================
+class LockedAccountsView(APIView):
+    permission_classes = [IsRetailerOwner]
+
+    def get(self, request):
+        rows = User.objects.filter(
+            retailer=request.user.retailer,
+            is_deleted=False,
+            is_superuser=False,
+            account_locked_until__gt=timezone.now(),
+        ).filter(Q(branch__isnull=True) | Q(branch__retailer=request.user.retailer))
+        search = request.query_params.get("search", "").strip()
+        if search:
+            rows = rows.filter(
+                Q(username__icontains=search) | Q(branch__name__icontains=search)
+            )
+        rows = rows.order_by("account_locked_until", "pk").values(
+            "id",
+            "username",
+            "role",
+            "failed_login_attempts",
+            "account_locked_until",
+            branch_name=F("branch__name"),
+        )
+        return paginated_activity_response(request, rows)
+
+
+# =====================================================
+# Clear a staff member’s login lock and record the action.
+# =====================================================
+class UnlockAccountView(APIView):
+    permission_classes = [IsRetailerOwner]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        user = get_staff_for_update(request.user, pk)
+        if user.branch_id and user.branch.retailer_id != request.user.retailer_id:
+            return Response({"detail": "Account not found."}, status=404)
+        if not user.is_account_locked():
+            return Response({"detail": "This account is no longer locked."}, status=409)
+        user.failed_login_attempts = 0
+        user.account_locked_until = None
+        user.save(update_fields=["failed_login_attempts", "account_locked_until"])
+        AuditLog.objects.create(
+            user=request.user,
+            retailer=request.user.retailer,
+            branch=user.branch,
+            action="update",
+            model_name="User",
+            object_id=str(pk),
+            description=f"Unlocked account for {user.username}",
+            ip_address=get_client_ip(request),
+        )
+        return Response({"success": True})

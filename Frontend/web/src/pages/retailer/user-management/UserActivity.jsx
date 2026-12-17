@@ -1,15 +1,22 @@
+import useAuth from "../../../hooks/useAuth";
+import { ROLES } from "../../../config/roles";
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Flex, Text, useToast } from "@chakra-ui/react";
 import { FaRedo, FaUsers } from "react-icons/fa";
 import { ConfirmModal, DataTable, PageHeader, PageNavigation, Pagination, StatusBadge, TableLoader } from "../../../components/common";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
+import SearchFilter from "../../../components/common/filters/SearchFilter";
 import RecordFilters from "../../shared/records/RecordFilters";
 import RecordStats from "../../shared/records/RecordStats";
 import { errorText } from "../../shared/records/errorText";
 import { userMenu } from "./menu";
 
 const sections = {
+  "locked-accounts": {
+    endpoint: ENDPOINTS.USER_LOCKED_ACCOUNTS,
+    columns: { failed_login_attempts: "Failed attempts", account_locked_until: "Locked until", actions: "Actions" },
+  },
   "user-sessions": {
     endpoint: ENDPOINTS.USER_SESSIONS,
     options: { true: "Active", false: "Ended" },
@@ -26,12 +33,14 @@ const sections = {
     columns: { timestamp: "Time", action: "Action", model_name: "Resource", object_id: "Record ID", description: "Description" },
   },
 };
-const dates = new Set(["created_at", "last_activity", "revoked_at", "login_time", "logout_time", "timestamp"]);
+const dates = new Set(["account_locked_until", "created_at", "last_activity", "revoked_at", "login_time", "logout_time", "timestamp"]);
 const defaults = { search: "", is_active: "", page: 1 };
 
 export default function UserActivity({ section }) {
+  const { role } = useAuth();
   const { label, icon } = userMenu.find(entry => entry.id === section);
-  const { endpoint, options, columns } = sections[section];
+  const locked = section === "locked-accounts";
+  const { endpoint, options = {}, columns } = sections[section];
   const [filters, setFilters] = useState(defaults);
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState(null);
@@ -63,13 +72,14 @@ export default function UserActivity({ section }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [endpoint, filters, version]);
 
-  async function endSessions() {
+  async function confirmAction() {
     setSaving(true);
     try {
-      await api.post(ENDPOINTS.END_USER_SESSIONS(target.user_id));
-      toast({ status: "success", title: "Sessions ended for " + target.username });
+      await api.post(locked ? ENDPOINTS.UNLOCK_USER(target.id) : ENDPOINTS.END_USER_SESSIONS(target.user_id));
+      toast({ status: "success", title: (locked ? "Account unlocked for " : "Sessions ended for ") + target.username });
       refresh();
     } catch (err) {
+      if (locked && err.response?.status === 409) refresh();
       toast({ status: "error", title: errorText(err) });
     } finally {
       setTarget(null);
@@ -79,6 +89,11 @@ export default function UserActivity({ section }) {
 
   function cell(row, key) {
     if (key === "actions") {
+      if (locked) {
+        return row.role === ROLES.SUPER_ADMIN ? "—" : (
+          <Button size="sm" colorScheme="teal" onClick={() => setTarget(row)}>Unlock</Button>
+        );
+      }
       return row.is_active && row.role !== "superadmin"
         ? <Button size="sm" colorScheme="red" variant="outline" onClick={() => setTarget(row)}>End all sessions</Button>
         : "—";
@@ -93,7 +108,7 @@ export default function UserActivity({ section }) {
     return <Text maxW="24rem" whiteSpace="normal" overflowWrap="anywhere">{value}</Text>;
   }
 
-  const headers = { username: "Username", branch_name: "Branch", ip_address: "IP address", ...columns };
+  const headers = { username: "Username", branch_name: "Branch", ...(!locked && { ip_address: "IP address" }), ...columns };
   const table = Object.entries(headers).map(([accessor, Header]) => ({
     accessor, Header, sortable: false, Cell: row => cell(row, accessor),
   }));
@@ -102,10 +117,17 @@ export default function UserActivity({ section }) {
   return (
     <Box minW={0}>
       <PageNavigation />
-      <PageHeader title={label} subtitle="Activity across your branches, newest first.">
+      <PageHeader title={label} subtitle={locked ? "Current login locks across your branches, expiring soonest first." : role === ROLES.ADMIN ? "Activity in your branch, newest first." : "Activity across your branches, newest first."}>
         <Button variant="outline" colorScheme="teal" leftIcon={<FaRedo />} onClick={refresh} isLoading={loading}>Refresh</Button>
       </PageHeader>
       {error && <Alert status="error" mb={4}>{error}</Alert>}
+      {locked ? (
+        <Box mb={4}>
+          <SearchFilter label="Search locked accounts" value={filters.search}
+            placeholder="Search username or branch…"
+            onChange={event => setFilters({ ...defaults, search: event.target.value })} />
+        </Box>
+      ) : <>
       <RecordStats title={label} icon={icon} loading={!result} labels={{ active, inactive }}
         stats={{ ...stats, active: stats?.first, inactive: stats?.second }} extra={{ key: "users", label: "Unique Users", icon: FaUsers }} />
       <RecordFilters title={label} filters={filters} placeholder="Search username or branch…"
@@ -113,6 +135,7 @@ export default function UserActivity({ section }) {
         options={[{ value: "", label: "All " + label }, ...Object.entries(options).map(([value, label]) => ({ value, label }))]}
         onFilterChange={changes => setFilters(prev => ({ ...prev, ...changes, page: 1 }))}
         onReset={() => setFilters(defaults)} />
+      </>}
       {loading ? <TableLoader rows={5} /> : !error && <>
         <Text mb={3} fontSize="sm" role="status">{result.count} {result.count === 1 ? "record" : "records"} found</Text>
         <DataTable columns={table} data={result.data} emptyMessage={"No matching " + label.toLowerCase()} />
@@ -120,9 +143,12 @@ export default function UserActivity({ section }) {
           <Pagination page={result.page} totalPages={result.pages} onPageChange={page => setFilters({ ...filters, page })} />
         </Flex>}
       </>}
-      {target && <ConfirmModal isOpen title="End all sessions" confirmText="End all sessions" isDestructive
-        message={`Sign ${target.username} out on all devices?`} isLoading={saving}
-        onClose={() => !saving && setTarget(null)} onConfirm={endSessions} />}
+      {target && <ConfirmModal isOpen title={locked ? "Unlock account" : "End all sessions"}
+        confirmText={locked ? "Unlock" : "End all sessions"} isDestructive={!locked}
+        message={locked
+          ? `Unlock ${target.username} and reset their failed login attempts?`
+          : `Sign ${target.username} out on all devices?`} isLoading={saving}
+        onClose={() => !saving && setTarget(null)} onConfirm={confirmAction} />}
     </Box>
   );
 }

@@ -1,9 +1,10 @@
 from django.urls import path
 from .branding import RetailerBrandingView
 from .views import *
-from .user_management import ActivityView, EditStaffView, EndSessionsView
 
 urlpatterns = [
+    path("users/<int:pk>/unlock/", UnlockAccountView.as_view()),
+    path("users/locked-accounts/", LockedAccountsView.as_view()),
     path("users/<int:pk>/", EditStaffView.as_view()),
     path("users/<int:pk>/end-sessions/", EndSessionsView.as_view()),
     *[path(f"users/{section}/", ActivityView.as_view(), {"section": section}) for section in ActivityView.sections],

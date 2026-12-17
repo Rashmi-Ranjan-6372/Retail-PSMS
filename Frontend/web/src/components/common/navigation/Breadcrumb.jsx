@@ -1,6 +1,8 @@
 import { inventoryMenu, purchaseMenu, salesMenu, reportMenu } from "../../../pages/retailer/navigation/adminSidebar";
 import { settingsMenu, backupMenu, backups } from "../../../pages/retailer/settings/menu";
-import { userMenu } from "../../../pages/retailer/user-management/menu";
+import useAuth from "../../../hooks/useAuth";
+import { ROLES } from "../../../config/roles";
+import { userMenu, retailerAuditMenu } from "../../../pages/retailer/user-management/menu";
 import { masterMenu } from "../../../pages/retailer/navigation/superAdminSidebar";
 import {
   Breadcrumb,
@@ -40,10 +42,12 @@ const auditLabels = {
 
 const Breadcrumbs = ({ mb = 6 }) => {
   const location = useLocation();
+  const { role } = useAuth();
 
   const group = [
     ["Account", accountMenu],
     ["Masters", masterMenu],
+    ...(role === ROLES.SUPER_ADMIN ? [["Audit & Security", retailerAuditMenu]] : []),
     ["User Management", userMenu],
     ["Settings", settingsMenu],
     [backups.label, backupMenu],

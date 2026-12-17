@@ -1,5 +1,5 @@
 from inventory.fsm import PURCHASE, next_state
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_DOWN, Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
 from django.utils import timezone
@@ -153,7 +153,27 @@ def validate_purchase_item(item, retailer, branch):
     if manufacture_date and manufacture_date > timezone.localdate():
         raise ValueError("Manufacture date cannot be in the future.")
 
-    item_total = (Decimal(qty) * purchase_price).quantize(MONEY_PLACES)
+    # Compute the bill in packs first. Splitting a pack must not change the supplier debt.
+    discount = Decimal(item.get("discount", 0)) / 100
+    gst = Decimal(item.get("gst", 0)) / 100
+    net_pack_cost = purchase_price * (1 - discount) * (1 + gst)
+    item_total = (qty * net_pack_cost).quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
+    loose_sale = item.get("loose_sale_allowed", False)
+    units_per_pack = item.get("units_per_pack", 1)
+    if loose_sale and units_per_pack < 2:
+        raise ValueError("Enter at least two pieces per pack for loose sales.")
+
+    stock_multiplier = units_per_pack if loose_sale else 1
+    qty *= stock_multiplier
+    free_qty *= stock_multiplier
+    total_qty = qty + free_qty
+    if total_qty > 2147483647:
+        raise ValueError("Total stock quantity exceeds the maximum allowed.")
+    purchase_price = (net_pack_cost / stock_multiplier).quantize(MONEY_PLACES, rounding=ROUND_HALF_UP)
+    sale_price = (sale_price / stock_multiplier).quantize(MONEY_PLACES, rounding=ROUND_DOWN)
+    mrp = (mrp / stock_multiplier).quantize(MONEY_PLACES, rounding=ROUND_DOWN)
+    if mrp <= 0 or purchase_price <= 0:
+        raise ValueError("Check the pack size and unit prices.")
 
     if item_total >= Decimal("10000000000"):
         raise ValueError(
@@ -162,6 +182,8 @@ def validate_purchase_item(item, retailer, branch):
 
     return {
         "product": product,
+        "units_per_pack": units_per_pack,
+        "loose_sale_allowed": loose_sale,
         "qty": qty,
         "free_qty": free_qty,
         "total_qty": total_qty,
@@ -267,7 +289,9 @@ def validate_duplicate_batch_items(validated_items):
         existing = batch_items[key]
 
         if (
-            existing["expiry_date"] != item["expiry_date"]
+            existing["units_per_pack"] != item["units_per_pack"]
+            or existing["loose_sale_allowed"] != item["loose_sale_allowed"]
+            or existing["expiry_date"] != item["expiry_date"]
             or existing["manufacture_date"] != item["manufacture_date"]
             or existing["purchase_price"] != item["purchase_price"]
             or existing["sale_price"] != item["sale_price"]
@@ -312,7 +336,7 @@ def update_existing_batch(
     if batch.expiry_date != expiry_date:
         raise ValueError(f"Expiry date does not match existing batch {batch.batch_no}.")
 
-    if batch.manufacture_date != manufacture_date:
+    if manufacture_date is not None and batch.manufacture_date != manufacture_date:
         raise ValueError(
             f"Manufacture date does not match existing batch {batch.batch_no}."
         )
@@ -499,6 +523,8 @@ def create_purchase(
             batch_no=batch_no,
             defaults={
                 "supplier": supplier,
+                "units_per_pack": item["units_per_pack"],
+                "loose_sale_allowed": item["loose_sale_allowed"],
                 "quantity": total_qty,
                 "available_qty": total_qty,
                 "reserved_qty": 0,
@@ -517,6 +543,9 @@ def create_purchase(
 
         if not created:
 
+            if (batch.units_per_pack != item["units_per_pack"]
+                    or batch.loose_sale_allowed != item["loose_sale_allowed"]):
+                raise ValueError(f"Pack size or loose sale setting differs from existing batch {batch_no}.")
             batch = update_existing_batch(
                 batch=batch,
                 supplier=supplier,

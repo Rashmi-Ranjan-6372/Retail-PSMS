@@ -18,9 +18,9 @@ function batchStatus(row, today) {
 function overview(rows, today) {
   const groups = new Map();
   for (const row of rows) {
-    const key = row.branch + "/" + row.product;
+    const key = row.branch + "/" + row.product + "/" + Boolean(row.loose_sale_allowed);
     if (!groups.has(key)) groups.set(key, {
-      product_name: row.product_name, branch_name: row.branch_name,
+      product_name: row.product_name, branch_name: row.branch_name, stock_unit: row.loose_sale_allowed ? "Piece" : "Pack",
       batches: 0, available_qty: 0, expired: 0, reserved_qty: 0,
     });
     const group = groups.get(key);
@@ -38,7 +38,7 @@ export const inventory = {
   "stock-overview": {
     endpoint: ENDPOINTS.STOCK_BATCHES,
     subtitle: "Stock by product and branch. Available units exclude expired batches.",
-    columns: { product_name: "Product", branch_name: "Branch", batches: "Batches",
+    columns: { product_name: "Product", branch_name: "Branch", stock_unit: "Unit", batches: "Batches",
       available_qty: "Available", reserved_qty: "Reserved", expired: "Expired units", status: "Availability" },
     rows: overview,
     stats: rows => [["Product and branch pairs", rows.length], ["Batches", sum(rows, "batches")],
@@ -47,10 +47,10 @@ export const inventory = {
   "stock-batches": {
     endpoint: ENDPOINTS.STOCK_BATCHES, action: "Add batch",
     subtitle: "Review batch balances, expiry dates and prices. Expired units remain here until recorded as a loss.",
-    columns: { ...batchFields, date: "Expiry date", status: "Availability", ...totals,
+    columns: { ...batchFields, date: "Expiry date", status: "Availability", stock_unit: "Unit", ...totals,
       purchase_price: "Buy price", sale_price: "Sale price", mrp: "MRP", supplier_name: "Supplier" },
     currency: ["purchase_price", "sale_price", "mrp"],
-    rows: (rows, today) => rows.map(row => ({ ...row, date: row.expiry_date, status: batchStatus(row, today) })),
+    rows: (rows, today) => rows.map(row => ({ ...row, stock_unit: row.loose_sale_allowed ? "Piece (" + row.units_per_pack + " per pack)" : "Pack", date: row.expiry_date, status: batchStatus(row, today) })),
     stats: rows => [["Batches", rows.length], ["Total units", sum(rows, "quantity")],
       ["Available (unexpired)", sum(rows.filter(row => row.status !== "Expired"), "available_qty")],
       ["Reserved", sum(rows, "reserved_qty")]],

@@ -95,6 +95,8 @@ class SupplierSerializer(serializers.ModelSerializer):
 
         is_platform_owner = user.is_superuser
         user_branch = getattr(user, "branch", None)
+        if user.role == "superadmin" and self.context.get("invoice_branch"):
+            user_branch = None
 
         if self.instance:
             if self.instance.retailer_id != retailer.id:
@@ -187,7 +189,7 @@ class SupplierSerializer(serializers.ModelSerializer):
 
         supplier = Supplier.objects.create(retailer=retailer, **validated_data)
 
-        if user.is_superuser:
+        if user.is_superuser or (user.role == "superadmin" and self.context.get("invoice_branch")):
             supplier.branches.set(branches)
 
         elif getattr(user, "branch", None):

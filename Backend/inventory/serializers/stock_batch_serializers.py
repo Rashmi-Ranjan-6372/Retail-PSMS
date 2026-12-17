@@ -11,6 +11,7 @@ class StockBatchSerializer(serializers.ModelSerializer):
 
     branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
     product_active = serializers.BooleanField(source="product.is_active", read_only=True)
+    prescription_required = serializers.BooleanField(source="product.prescription_required", read_only=True)
     product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
     supplier_name = serializers.CharField(source="supplier.name", read_only=True, allow_null=True)
 
@@ -19,6 +20,7 @@ class StockBatchSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
         read_only_fields = [
+            "loose_sale_allowed", "units_per_pack",
             "retailer",
             "is_expired",
             "created_by",

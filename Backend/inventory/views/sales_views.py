@@ -19,7 +19,8 @@ from accounts.permissions import IsAdminOrStaff, is_admin
 from inventory.views.sale_settlements import collect_payment
 from inventory.access import check_inventory_write
 from inventory.models import Receipt
-from masters.models import Customer
+from masters.models import Customer, RetailerCustomer
+from accounts.views import create_audit_log
 from django.db.models import Q
 from branches.mixins import BranchFilterMixin
 
@@ -222,7 +223,31 @@ class SalesListCreateView(SalesBaseView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         customer_id = data.pop("customer", None)
+        mobile = data.pop("customer_mobile", None)
+        name = data.pop("customer_name", "")
+        if customer_id and mobile:
+            raise ValidationError("Select an existing customer or enter a new mobile number.")
+        if name and not mobile:
+            raise ValidationError("Enter a mobile number for the new customer.")
+
+        # Customer creation shares the sale transaction, including stock and payment checks.
         customer = None
+        if mobile:
+            if not is_admin(user):
+                raise PermissionDenied("Only admins can create customers.")
+            customer, created = Customer.objects.get_or_create(
+                retailer=retailer, mobile=mobile,
+                defaults={"branch": branch, "name": name or f"Customer {mobile[-4:]}"},
+            )
+            if created:
+                link = RetailerCustomer.objects.create(retailer=retailer, branch=branch, customer=customer)
+                create_audit_log(
+                    user=user, action="create", model_name="RetailerCustomer",
+                    object_id=link.pk, description="Created customer during checkout", request=request,
+                )
+            # Reuse only customers that pass the normal branch and active checks.
+            customer_id = customer.pk
+
         if customer_id:
             customer = Customer.objects.filter(
                 pk=customer_id, retailer=retailer, is_active=True,
@@ -313,16 +338,40 @@ class SalesDetailView(SalesBaseView):
 
         sale = self.get_sale(pk)
 
-        serializer = SalesSerializer(sale)
-
-        return Response(
-            {
-                "success": True,
-                "message": "Sale retrieved successfully.",
-                "data": serializer.data,
-            },
-            status=status.HTTP_200_OK,
+        # Keep customer contact details and branding out of the paginated sales list.
+        bill = SalesSerializer(sale).data
+        shop = sale.retailer
+        branch = sale.branch
+        logo = shop.logo or (branch and branch.logo)
+        bill.update(
+            retailer_logo=logo.url if logo else None,
+            retailer_address=shop.address,
+            branch_address=branch.address if branch else None,
+            phone=(branch and branch.phone) or shop.mobile,
+            gst_number=(branch and branch.gst_number) or shop.gst_number,
+            license_number=(branch and branch.license_number) or shop.license_number,
+            customer_mobile=sale.customer.mobile if sale.customer else None,
         )
+        batches = {item.batch_id: item.batch for item in sale.items.all()}
+        for item in bill["items"]:
+            batch = batches[item["batch"]]
+            item["expiry_date"] = batch.expiry_date
+            item["loose_sale_allowed"] = batch.loose_sale_allowed
+
+        if sale.customer_id:
+            methods = Receipt.objects.filter(
+                retailer=shop, branch=branch, customer=sale.customer,
+                reference_no=sale.invoice_no, paid_amount__gt=0,
+            ).values_list("payment_method", flat=True)
+            bill["payment_methods"] = list(dict.fromkeys(methods))
+        else:
+            # Walk-in sales store the payment method in the checkout remarks.
+            parts = (sale.remarks or "").split(" · ")
+            bill["payment_methods"] = parts[1:2] if parts[0] == "Walk-in" else []
+
+        response = Response({"success": True, "message": "Sale retrieved successfully.", "data": bill})
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     # =================================================
     # UPDATE SALE

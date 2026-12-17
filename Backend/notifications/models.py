@@ -29,6 +29,7 @@ class Notification(models.Model):
         ("backup_completed", "Backup Completed"),
         ("backup_failed", "Backup Failed"),
         ("system_alert", "System Alert"),
+        ("expense_request", "Expense Request"),
         ("general", "General"),
     )
 
