@@ -165,12 +165,10 @@ class ReturnInput(serializers.Serializer):
 
 
 def generated_invoice_number(scan):
-    # Identical files get the same fallback reference, even when scanned again.
     return scan.result.get("invoice_number") or "INV-" + scan.pk.hex[:16].upper()
 
 
 def save_invoice_masters(request, branch, data):
-    """Create reviewed masters before stock posting, inside the purchase transaction."""
     retailer = Retailer.objects.select_for_update().get(pk=request.user.retailer_id)
     context = {"request": request, "retailer": retailer, "invoice_branch": branch}
     new_supplier = data.pop("new_supplier", None)
@@ -191,7 +189,6 @@ def save_invoice_masters(request, branch, data):
             request,
         )
 
-    # Different batches of the same new product share one master record.
     created_products = {}
     for index, item in enumerate(data["items"], 1):
         details = item.pop("new_product", None)
@@ -233,6 +230,41 @@ def save_invoice_masters(request, branch, data):
 # =====================================================
 # Review purchases or receive a verified supplier invoice.
 # =====================================================
+class InvoiceCheck(serializers.Serializer):
+    branch = serializers.IntegerField(min_value=1)
+    supplier = serializers.IntegerField(min_value=1, required=False)
+    reference_no = serializers.CharField(
+        max_length=50, required=False, allow_blank=True
+    )
+    invoice_number = serializers.CharField(
+        max_length=50, required=False, allow_blank=True
+    )
+
+
+def invoice_conflict(purchases, data):
+    if (
+        data.get("invoice_number")
+        and purchases.filter(
+            invoice_details__invoice_number=data["invoice_number"]
+        ).exists()
+    ):
+        return {
+            "code": "duplicate_file",
+            "detail": "This invoice file was already received at this branch. Check stock history or discard this scan.",
+        }
+    if (
+        data.get("supplier")
+        and data.get("reference_no")
+        and purchases.filter(
+            supplier_id=data["supplier"], reference_no__iexact=data["reference_no"]
+        ).exists()
+    ):
+        return {
+            "code": "duplicate_reference",
+            "detail": "This supplier invoice already exists at this branch. Check the supplier and invoice number against the bill.",
+        }
+
+
 class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
     permission_classes = [IsAuthenticated, IsAdmin]
     serializer_class = StockTransactionSerializer
@@ -246,6 +278,12 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
     )
 
     def list(self, request, *args, **kwargs):
+        if request.query_params.get("check_invoice") == "1":
+            check = InvoiceCheck(data=request.query_params)
+            check.is_valid(raise_exception=True)
+            data = check.validated_data
+            purchases = self.get_queryset().filter(branch_id=data["branch"])
+            return Response(invoice_conflict(purchases, data) or {})
         if request.query_params.get("product_options") == "1":
             check_inventory_write(request.user)
             active = {"retailer": request.user.retailer, "is_active": True}
@@ -287,14 +325,12 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
                 )
             data["invoice_number"] = generated_invoice_number(scan)
             data["reference_no"] = data.get("reference_no") or data["invoice_number"]
-            if self.queryset.filter(
-                retailer=user.retailer,
-                branch=scan.branch,
-                invoice_details__invoice_number=data["invoice_number"],
-            ).exists():
-                raise serializers.ValidationError(
-                    "This invoice file was already received at this branch."
-                )
+            conflict = invoice_conflict(
+                self.queryset.filter(retailer=user.retailer, branch=scan.branch),
+                {"invoice_number": data["invoice_number"]},
+            )
+            if conflict:
+                raise serializers.ValidationError(conflict)
             save_invoice_masters(request, scan.branch, data)
 
         supplier = (
@@ -314,16 +350,12 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
             raise serializers.ValidationError(
                 "The supplier is not assigned to this branch."
             )
-        if self.queryset.filter(
-            retailer=user.retailer,
-            supplier=supplier,
-            branch=branch,
-            reference_no__iexact=data["reference_no"],
-        ).exists():
-            raise serializers.ValidationError(
-                "This supplier invoice already exists for this branch."
-            )
-        # Preserve the reviewed pack quantities and rates before converting to stock units.
+        conflict = invoice_conflict(
+            self.queryset.filter(retailer=user.retailer, branch=branch),
+            {"supplier": supplier.pk, "reference_no": data["reference_no"]},
+        )
+        if conflict:
+            raise serializers.ValidationError(conflict)
         invoice_details = json.loads(json.dumps(data, cls=DjangoJSONEncoder))
         products = Product.objects.filter(retailer=user.retailer).in_bulk(
             [item["product"] for item in data["items"]]
@@ -353,7 +385,6 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
                 update_fields=["reference_no", "invoice_details", "total_amount"]
             )
 
-            # Move the originals in the same transaction as stock and payment.
             if scan_id:
                 if not scan.files.update(purchase=purchase, scan=None):
                     raise serializers.ValidationError(
@@ -491,6 +522,41 @@ def permitted_scan_branches(user):
 # =====================================================
 # Start a private scan and return its results to the buyer.
 # =====================================================
+def start_phone_scan(request, branch, use_vision, *, prescription=False):
+    now = timezone.now()
+    InvoiceScan.objects.filter(expires_at__lte=now).delete()
+    scan = InvoiceScan.objects.create(
+        requested_by=request.user,
+        branch=branch,
+        use_vision=use_vision,
+        result={"prescription": True} if prescription else {},
+        expires_at=now + timedelta(minutes=10),
+    )
+    route = "prescription-upload" if prescription else "invoice-upload"
+    token = signing.dumps(str(scan.pk), salt=route)
+    upload_path = reverse(route)
+    origin = phone_upload_origin(request)
+    # Keep the upload credential out of server access logs and referrer headers.
+    qr_image = None
+    if origin:
+        link = origin + upload_path + "#" + token + (";vision" if use_vision else "")
+        buffer = BytesIO()
+        qrcode.make(link).save(buffer, format="PNG")
+        qr_image = base64.b64encode(buffer.getvalue()).decode()
+    response = Response(
+        {
+            "id": scan.pk,
+            "token": token,
+            "qr": qr_image,
+            "local_http": bool(origin and origin.startswith("http://")),
+            "expires_at": scan.expires_at,
+            "use_vision": use_vision,
+        }
+    )
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 class InvoiceScanView(APIView):
     permission_classes = [IsAuthenticated, IsAdmin]
 
@@ -505,36 +571,7 @@ class InvoiceScanView(APIView):
             settings.OPENAI_API_KEY.strip()
         )
 
-        now = timezone.now()
-        InvoiceScan.objects.filter(expires_at__lte=now).delete()
-        scan = InvoiceScan.objects.create(
-            requested_by=request.user,
-            branch=branch,
-            use_vision=use_vision,
-            expires_at=now + timedelta(minutes=10),
-        )
-        token = signing.dumps(str(scan.pk), salt="invoice-upload")
-        upload_path = reverse("invoice-upload")
-        origin = phone_upload_origin(request)
-        # Keep the upload credential out of server access logs and referrer headers.
-        qr_image = None
-        if origin:
-            link = (
-                origin + upload_path + "#" + token + (";vision" if use_vision else "")
-            )
-            buffer = BytesIO()
-            qrcode.make(link).save(buffer, format="PNG")
-            qr_image = base64.b64encode(buffer.getvalue()).decode()
-        return Response(
-            {
-                "id": scan.pk,
-                "token": token,
-                "qr": qr_image,
-                "local_http": bool(origin and origin.startswith("http://")),
-                "expires_at": scan.expires_at,
-                "use_vision": use_vision,
-            }
-        )
+        return start_phone_scan(request, branch, use_vision)
 
     def get(self, request, scan_id=None):
         if scan_id is None:
@@ -548,6 +585,8 @@ class InvoiceScanView(APIView):
             expires_at__gt=timezone.now(),
         )
         result = scan.result
+        if result.get("prescription"):
+            return Response(status=404)
         if result and result.get("text"):
             # Recover missed rows from pending scans without uploading the bill again.
             parsed = parse_supplier_text(result["text"])
@@ -568,7 +607,12 @@ class InvoiceScanView(APIView):
                 result["products"] = list(
                     Product.objects.filter(**active)
                     .order_by("name", "id")
-                    .values("id", "name", "strength", manufacturer_name=F("manufacturer__name"))
+                    .values(
+                        "id",
+                        "name",
+                        "strength",
+                        manufacturer_name=F("manufacturer__name"),
+                    )
                 )
                 result["suppliers"] = list(
                     Supplier.objects.filter(
@@ -582,7 +626,9 @@ class InvoiceScanView(APIView):
         return response
 
     def delete(self, request, scan_id):
-        InvoiceScan.objects.filter(pk=scan_id, requested_by=request.user).delete()
+        InvoiceScan.objects.filter(
+            pk=scan_id, requested_by=request.user, result__prescription__isnull=True
+        ).delete()
         return Response(status=204)
 
 

@@ -1,3 +1,5 @@
+from django.db.models import OuterRef, Subquery
+from inventory.models.sales_models import Sales
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
@@ -35,12 +37,18 @@ class ReceiptBaseView(BranchFilterMixin):
 
     def get_base_queryset(self):
 
+        bill = Sales.objects.filter(
+            retailer_id=OuterRef("retailer_id"),
+            branch_id=OuterRef("branch_id"),
+            customer_id=OuterRef("customer_id"),
+            invoice_no=OuterRef("reference_no"),
+        )
         return Receipt.objects.select_related(
             "retailer",
             "branch",
             "customer",
             "created_by",
-        )
+        ).annotate(sale_id=Subquery(bill.values("pk")[:1]))
 
     # =================================================
     # QUERYSET FILTERING

@@ -109,6 +109,8 @@ export const ENDPOINTS = {
     COLLECT_RECEIPT: "/inventory/sales/collect/",
     POST_SALES_RETURN: "/inventory/sales/return/",
     SALES: "/inventory/sales/",
+    PRESCRIPTION_SCAN: "/inventory/sales/prescription/",
+    PRESCRIPTION_SCANS: "/inventory/sales/prescription-scans/",
     SALE: (id) => `/inventory/sales/${id}/`,
     SALES_ITEMS: "/inventory/sales-items/",
     SALES_ITEM: (id) => `/inventory/sales-items/${id}/`,

@@ -10,7 +10,7 @@ import ReportFilters from "./ReportFilters";
 import { ReportChart } from "./ReportSummary";
 import PrintReport from "./PrintReport";
 
-const emptyFilters = { branch: "", query: "", status: "", range: "", from: "", to: "" };
+const emptyFilters = { paymentMethod: "", branch: "", query: "", status: "", range: "", from: "", to: "" };
 
 const badgeColors = {
   Active: "active", Inactive: "inactive", Success: "success", Failed: "danger", Deleted: "danger",

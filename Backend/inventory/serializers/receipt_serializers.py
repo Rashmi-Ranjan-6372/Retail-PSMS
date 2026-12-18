@@ -4,6 +4,7 @@ from inventory.models.receipt_models import Receipt
 
 
 class ReceiptSerializer(serializers.ModelSerializer):
+    sale_id = serializers.IntegerField(read_only=True)
 
     retailer_name = serializers.CharField(
         source="retailer.name",

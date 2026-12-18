@@ -2,6 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { formButton } from "../../../styles/components/buttons";
 import { fieldGrid, responsiveForm } from "../../../styles/components/forms";
 import PreviousDues from "./PreviousDues";
+import EntryChoices from "../inventory/EntryChoices";
+import PrescriptionScanner from "./PrescriptionScanner";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, AlertIcon, Box, Button, Checkbox, Flex, Grid, Input, Stack, Text, useToast } from "@chakra-ui/react";
 import { FaPlus } from "react-icons/fa";
@@ -205,6 +207,7 @@ export function Entry({ branchId, report, close, onSaved }) {
   const checkout = report.endpoint === ENDPOINTS.SALES;
   const receipt = report.endpoint === ENDPOINTS.RECEIPTS;
   const [options, setOptions] = useState(null);
+  const [mode, setMode] = useState(null);
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState([]);
   const [form, setForm] = useState({ payment_method: "CASH", discount: "0", paid_amount: "0", qty: "1" });
@@ -282,9 +285,30 @@ export function Entry({ branchId, report, close, onSaved }) {
       setSaving(false);
     }
   }
+  if (checkout && !mode) {
+    return <AppModal isOpen title="New sale" size="3xl" onClose={close}
+      footer={<OutlineButton sx={formButton} onClick={close}>Cancel</OutlineButton>}>
+      <EntryChoices sale onSelect={setMode} />
+    </AppModal>;
+  }
+
+  if (checkout && mode === "automatic" && options) {
+    return <PrescriptionScanner key={form.branch} branch={form.branch} products={products} lines={lines}
+      close={close} back={() => setMode(null)} onAdd={items => {
+        setLines(current => [...current, ...items]);
+        setMode("review");
+      }}>
+      <SelectInput label="Branch" {...field("branch")}>
+        <option value="">Choose branch</option>
+        {options.branches.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </SelectInput>
+    </PrescriptionScanner>;
+  }
+
   if (checkout) {
     return <Box minW={0}>
-      <PageHeader title="New sale">
+      <PageHeader title={mode === "manual" ? "Manual sale" : mode === "review" ? "Review prescription sale" : "Automatic sale"}>
+        <OutlineButton sx={formButton} onClick={() => setMode(null)} isDisabled={saving}>Back</OutlineButton>
         <OutlineButton sx={formButton} onClick={close} isDisabled={saving}>Cancel</OutlineButton>
       </PageHeader>
       {!options && !error && <Text role="status">Loading options…</Text>}

@@ -6,7 +6,25 @@ import PlanSummary from "../inventory/PlanSummary";
 import { salesPages } from "./catalog";
 import SalesAction, { Entry } from "./SalesAction";
 
-const invoices = { ...salesPages["sales-list"], cells: { invoice_no: InvoiceButton } };
+const invoices = { ...salesPages["sales-list"], cells: { issuedAt: DateTimeCell, invoice_no: InvoiceButton } };
+
+const dateFormatter = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+const timeFormatter = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+
+function DateTimeCell({ row }) {
+  const timestamp = Date.parse(row.created_at);
+  if (!Number.isFinite(timestamp)) return row.receivedAt ?? row.issuedAt;
+  return <time dateTime={row.created_at} style={{ whiteSpace: "nowrap" }}>
+    {dateFormatter.format(timestamp)}<br />
+    <small>{timeFormatter.format(timestamp)}</small>
+  </time>;
+}
+
+const reports = {
+  ...salesPages,
+  "sales-list": invoices,
+  receipts: { ...salesPages.receipts, cells: { receivedAt: DateTimeCell, reference_no: InvoiceButton } },
+};
 
 export default function Sales({ section, title }) {
   const navigate = useNavigate();
@@ -20,7 +38,7 @@ export default function Sales({ section, title }) {
   }
 
   return (
-    <ReportPage title={title} report={section === "sales-list" ? invoices : salesPages[section]} loadReport={loadInventory}
+    <ReportPage title={title} report={reports[section]} loadReport={loadInventory}
       Action={SalesAction} fallback={section === "sales-list" ? "/dashboard" : "/sales"}>
       {({ access, notice }) => <PlanSummary access={access} notice={notice} />}
     </ReportPage>

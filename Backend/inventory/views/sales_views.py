@@ -1,16 +1,31 @@
+import base64
+import subprocess
+
+from cryptography.fernet import Fernet, InvalidToken
+from django.conf import settings
+from django.core import signing
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
+
+from PIL import Image
 from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.exceptions import (
     PermissionDenied,
     ValidationError,
 )
 
+from inventory.services.invoice_ocr_service import (
+    invoice_pages,
+    read_handwriting,
+    read_printed_page,
+)
 from inventory.models.sales_models import Sales
 from inventory.serializers.sales_serializers import CheckoutInput, SalesSerializer
 from inventory.services.sales_service import create_sale, previous_dues
@@ -18,11 +33,39 @@ from inventory.services.sales_service import create_sale, previous_dues
 from accounts.permissions import IsAdminOrStaff, is_admin
 from inventory.views.sale_settlements import collect_payment
 from inventory.access import check_inventory_write
-from inventory.models import Receipt
-from masters.models import Customer, RetailerCustomer
+from inventory.models import InvoiceScan, Receipt
+from inventory.views.purchases import permitted_scan_branches, start_phone_scan
+from masters.models import Customer, RetailerCustomer, Product
 from accounts.views import create_audit_log
 from django.db.models import Q
 from branches.mixins import BranchFilterMixin
+
+
+def add_payment_methods(sales, rows):
+    by_invoice = {}
+    for sale, row in zip(sales, rows):
+        row["payment_methods"] = []
+        if sale.customer_id:
+            key = (sale.retailer_id, sale.branch_id, sale.customer_id, sale.invoice_no)
+            by_invoice[key] = row["payment_methods"]
+        elif sale.paid_amount:
+            parts = (sale.remarks or "").split(" · ")
+            if parts[0] == "Walk-in":
+                row["payment_methods"] = parts[1:2]
+
+    if not by_invoice:
+        return
+    payments = Receipt.objects.filter(
+        reference_no__in=[key[3] for key in by_invoice],
+        paid_amount__gt=0,
+    ).values_list(
+        "retailer_id", "branch_id", "customer_id", "reference_no", "payment_method"
+    )
+    for retailer, branch, customer, number, method in payments:
+        methods = by_invoice.get((retailer, branch, customer, number))
+        if methods is not None and method not in methods:
+            methods.append(method)
+
 
 # =====================================================
 # SALES BASE VIEW
@@ -37,12 +80,16 @@ class SalesBaseView(BranchFilterMixin, APIView):
 
     def get_base_queryset(self):
 
-        return Sales.objects.select_related(
-            "retailer",
-            "branch",
-            "customer",
-            "created_by",
-        ).filter(is_deleted=False).prefetch_related("items__product", "items__batch", "sales_returns")
+        return (
+            Sales.objects.select_related(
+                "retailer",
+                "branch",
+                "customer",
+                "created_by",
+            )
+            .filter(is_deleted=False)
+            .prefetch_related("items__product", "items__batch", "sales_returns")
+        )
 
     # =================================================
     # FILTER QUERYSET
@@ -60,7 +107,6 @@ class SalesBaseView(BranchFilterMixin, APIView):
 
     def check_write_access(self):
 
-        # Platform Owner bypasses subscription restrictions
         if self.is_platform_owner():
             return
 
@@ -107,7 +153,6 @@ class SalesBaseView(BranchFilterMixin, APIView):
 
         user = request.user
 
-        # Super Admin can select a branch
         if self.is_super_admin():
 
             branch_id = request.data.get("branch")
@@ -133,7 +178,6 @@ class SalesBaseView(BranchFilterMixin, APIView):
                 branch,
             )
 
-        # Other users use their assigned branch
         branch = getattr(
             user,
             "branch",
@@ -153,8 +197,193 @@ class SalesBaseView(BranchFilterMixin, APIView):
 
 
 # =====================================================
-# SALES LIST + CREATE
+# PRESCRIPTION REVIEW
 # =====================================================
+
+
+def prescription_vision(request):
+    enabled = request.data.get("use_vision") in (True, "true")
+    if enabled and not settings.OPENAI_API_KEY.strip():
+        raise ValidationError(
+            {
+                "detail": "Handwriting recognition is not configured. Enter medicines manually."
+            }
+        )
+    return enabled
+
+
+def read_prescription(files, use_vision=False):
+    try:
+        pages = invoice_pages(files)
+        if use_vision:
+            if not settings.OPENAI_API_KEY.strip():
+                raise ValidationError(
+                    {"detail": "Handwriting recognition is unavailable."}
+                )
+            try:
+                return read_handwriting(pages)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                raise ValidationError(
+                    {
+                        "detail": "Could not read handwriting. Check the original and enter medicines manually."
+                    }
+                ) from None
+        text = "\n".join(read_printed_page(page) for page in pages).strip()
+    except (
+        OSError,
+        ValueError,
+        subprocess.SubprocessError,
+        Image.DecompressionBombError,
+    ):
+        raise ValidationError(
+            {
+                "detail": "Could not read the prescription. Use clear, upright images or a PDF, up to five pages and 15 MB."
+            }
+        ) from None
+    if not text:
+        raise ValidationError(
+            {
+                "detail": "No printed text found. Try a clearer image or enter products manually."
+            }
+        )
+    return text
+
+
+def prescription_result(branch, text, use_vision):
+    products = Product.objects.filter(
+        retailer_id=branch.retailer_id,
+        deleted_at__isnull=True,
+        is_active=True,
+    ).select_related("manufacturer")
+    return {
+        "text": text,
+        "use_vision": use_vision,
+        "products": [
+            {
+                "id": product.pk,
+                "name": str(product),
+                "manufacturer": product.manufacturer.name,
+            }
+            for product in products
+        ],
+    }
+
+
+def scan_cipher(scan_id):
+    key = salted_hmac("prescription-handoff", str(scan_id), algorithm="sha256").digest()
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+class PrescriptionScanView(SalesBaseView):
+    permission_classes = [IsAuthenticated, IsAdminOrStaff]
+
+    def get(self, request):
+        return Response({"vision_available": bool(settings.OPENAI_API_KEY.strip())})
+
+    def scan_branch(self, request):
+        self.check_write_access()
+        branch = self.get_create_branch(request)
+        if str(branch.pk) != str(request.data.get("branch")):
+            raise PermissionDenied("Select your assigned branch.")
+        return branch
+
+    def post(self, request):
+        branch = self.scan_branch(request)
+        use_vision = prescription_vision(request)
+        text = read_prescription(request.FILES.getlist("pages"), use_vision)
+        return Response(
+            prescription_result(branch, text, use_vision),
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+class PrescriptionPhoneView(PrescriptionScanView):
+    def post(self, request, scan_id=None):
+        if scan_id is not None:
+            return Response(status=405)
+        branch = self.scan_branch(request)
+        return start_phone_scan(
+            request, branch, prescription_vision(request), prescription=True
+        )
+
+    def get(self, request, scan_id=None):
+        scan = get_object_or_404(
+            InvoiceScan.objects.select_related("branch"),
+            pk=scan_id,
+            requested_by=request.user,
+            branch__in=permitted_scan_branches(request.user),
+            result__prescription=True,
+            expires_at__gt=timezone.now(),
+        )
+        result = None
+        if scan.result.get("error"):
+            result = {"error": scan.result["error"]}
+        elif scan.result.get("encrypted"):
+            try:
+                text = (
+                    scan_cipher(scan.pk)
+                    .decrypt(scan.result["encrypted"].encode(), ttl=600)
+                    .decode()
+                )
+            except InvalidToken:
+                return Response(status=410)
+            result = prescription_result(scan.branch, text, scan.use_vision)
+        return Response(
+            {"result": result, "processing": scan.claimed},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    def delete(self, request, scan_id=None):
+        InvoiceScan.objects.filter(
+            pk=scan_id,
+            requested_by=request.user,
+            result__prescription=True,
+        ).delete()
+        return Response(status=204)
+
+
+class PrescriptionUploadView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return render(request, "inventory/invoice_upload.html", {"prescription": True})
+
+    def post(self, request):
+        try:
+            scan_id = signing.loads(
+                request.headers.get("X-Invoice-Token", ""),
+                salt="prescription-upload",
+                max_age=600,
+            )
+        except signing.BadSignature:
+            return Response({"detail": "Invalid or expired upload link."}, status=403)
+        scans = InvoiceScan.objects.filter(
+            pk=scan_id,
+            expires_at__gt=timezone.now(),
+            result__prescription=True,
+        )
+        use_vision = scans.values_list("use_vision", flat=True).first()
+        if use_vision and request.headers.get("X-Prescription-Vision") != "confirmed":
+            return Response(
+                {"detail": "Confirm sharing these pages with OpenAI on the phone."},
+                status=400,
+            )
+        if not scans.filter(claimed=False).update(claimed=True):
+            return Response(
+                {"detail": "This link expired or was already used."}, status=410
+            )
+        try:
+            text = read_prescription(request.FILES.getlist("pages"), use_vision)
+        except ValidationError as exc:
+            scans.update(
+                result={"prescription": True, "error": str(exc.detail["detail"])}
+            )
+            raise
+        encrypted = scan_cipher(scan_id).encrypt(text.encode()).decode()
+        if not scans.update(result={"prescription": True, "encrypted": encrypted}):
+            return Response(status=410)
+        return Response({"success": True})
 
 
 class SalesListCreateView(SalesBaseView):
@@ -175,7 +404,9 @@ class SalesListCreateView(SalesBaseView):
             branch = request.query_params.get("branch", "")
             if not customer.isdecimal() or not branch.isdecimal():
                 raise ValidationError("Select a customer and branch.")
-            invoices = self.filter_queryset_by_user(Sales.objects.filter(retailer=request.user.retailer))
+            invoices = self.filter_queryset_by_user(
+                Sales.objects.filter(retailer=request.user.retailer)
+            )
             return Response({"data": previous_dues(invoices, customer, branch)})
 
         queryset = self.get_queryset().order_by("-id")
@@ -185,11 +416,13 @@ class SalesListCreateView(SalesBaseView):
             many=True,
         )
 
+        rows = serializer.data
+        add_payment_methods(queryset, rows)
         return Response(
             {
                 "success": True,
                 "message": "Sales retrieved successfully.",
-                "data": serializer.data,
+                "data": rows,
             },
             status=status.HTTP_200_OK,
         )
@@ -226,33 +459,50 @@ class SalesListCreateView(SalesBaseView):
         mobile = data.pop("customer_mobile", None)
         name = data.pop("customer_name", "")
         if customer_id and mobile:
-            raise ValidationError("Select an existing customer or enter a new mobile number.")
+            raise ValidationError(
+                "Select an existing customer or enter a new mobile number."
+            )
         if name and not mobile:
             raise ValidationError("Enter a mobile number for the new customer.")
 
-        # Customer creation shares the sale transaction, including stock and payment checks.
         customer = None
         if mobile:
             if not is_admin(user):
                 raise PermissionDenied("Only admins can create customers.")
             customer, created = Customer.objects.get_or_create(
-                retailer=retailer, mobile=mobile,
+                retailer=retailer,
+                mobile=mobile,
                 defaults={"branch": branch, "name": name or f"Customer {mobile[-4:]}"},
             )
             if created:
-                link = RetailerCustomer.objects.create(retailer=retailer, branch=branch, customer=customer)
-                create_audit_log(
-                    user=user, action="create", model_name="RetailerCustomer",
-                    object_id=link.pk, description="Created customer during checkout", request=request,
+                link = RetailerCustomer.objects.create(
+                    retailer=retailer, branch=branch, customer=customer
                 )
-            # Reuse only customers that pass the normal branch and active checks.
+                create_audit_log(
+                    user=user,
+                    action="create",
+                    model_name="RetailerCustomer",
+                    object_id=link.pk,
+                    description="Created customer during checkout",
+                    request=request,
+                )
+
             customer_id = customer.pk
 
         if customer_id:
-            customer = Customer.objects.filter(
-                pk=customer_id, retailer=retailer, is_active=True,
-                retailer_links__retailer=retailer, retailer_links__is_active=True,
-            ).filter(Q(retailer_links__branch=branch) | Q(retailer_links__branch=None)).first()
+            customer = (
+                Customer.objects.filter(
+                    pk=customer_id,
+                    retailer=retailer,
+                    is_active=True,
+                    retailer_links__retailer=retailer,
+                    retailer_links__is_active=True,
+                )
+                .filter(
+                    Q(retailer_links__branch=branch) | Q(retailer_links__branch=None)
+                )
+                .first()
+            )
             if not customer:
                 raise ValidationError("Select an active customer for this branch.")
         method = data.pop("payment_method")
@@ -263,13 +513,29 @@ class SalesListCreateView(SalesBaseView):
                 raise PermissionDenied("Only administrators can collect previous dues.")
             if not customer or data["paid_amount"] < 0:
                 raise ValidationError("Select a customer and a valid payment.")
-            invoices = Sales.objects.select_for_update().filter(
-                retailer=retailer, branch=branch, customer=customer, is_deleted=False,
-                status="COMPLETED", due_amount__gt=0,
-            ).prefetch_related("sales_returns").order_by("created_at", "pk")
-            balances = [(row, amount) for row in invoices if (amount := row.outstanding) > 0]
-            if preview != [{"invoice_no": row.invoice_no, "outstanding": due} for row, due in balances]:
-                raise ValidationError("Previous dues changed. Reselect the customer to refresh balances.")
+            invoices = (
+                Sales.objects.select_for_update()
+                .filter(
+                    retailer=retailer,
+                    branch=branch,
+                    customer=customer,
+                    is_deleted=False,
+                    status="COMPLETED",
+                    due_amount__gt=0,
+                )
+                .prefetch_related("sales_returns")
+                .order_by("created_at", "pk")
+            )
+            balances = [
+                (row, amount) for row in invoices if (amount := row.outstanding) > 0
+            ]
+            if preview != [
+                {"invoice_no": row.invoice_no, "outstanding": due}
+                for row, due in balances
+            ]:
+                raise ValidationError(
+                    "Previous dues changed. Reselect the customer to refresh balances."
+                )
             combined_paid = data["paid_amount"]
             for row, due in balances:
                 payment = min(due, data["paid_amount"])
@@ -277,26 +543,44 @@ class SalesListCreateView(SalesBaseView):
                 data["paid_amount"] -= payment
         try:
             sale = create_sale(
-                retailer=retailer, branch=branch, customer=customer, created_by=user,
-                request=request, **data,
+                retailer=retailer,
+                branch=branch,
+                customer=customer,
+                created_by=user,
+                request=request,
+                **data,
             )
             if preview:
                 sale.combined_paid_at_checkout = combined_paid
-                for entry, (invoice, amount) in zip(sale.previous_dues, allocations, strict=True):
+                for entry, (invoice, amount) in zip(
+                    sale.previous_dues, allocations, strict=True
+                ):
                     entry["collected"] = format(amount, ".2f")
                     if amount:
-                        collect_payment(invoice, {
-                            "paid_amount": amount, "payment_method": method,
-                            "remarks": f"Collected with {sale.invoice_no}",
-                        }, dict(retailer=retailer, branch=branch, created_by=user))
+                        collect_payment(
+                            invoice,
+                            {
+                                "paid_amount": amount,
+                                "payment_method": method,
+                                "remarks": f"Collected with {sale.invoice_no}",
+                            },
+                            dict(retailer=retailer, branch=branch, created_by=user),
+                        )
                 sale.save(update_fields=["previous_dues", "combined_paid_at_checkout"])
             if not customer and sale.paid_amount:
-                sale.remarks = f"Walk-in · {method}" + (f" · {sale.remarks}" if sale.remarks else "")
+                sale.remarks = f"Walk-in · {method}" + (
+                    f" · {sale.remarks}" if sale.remarks else ""
+                )
                 sale.save(update_fields=["remarks"])
             if customer and sale.paid_amount:
                 Receipt.objects.create(
-                    retailer=retailer, branch=branch, customer=customer, created_by=user,
-                    amount=sale.net_amount, paid_amount=sale.paid_amount, payment_method=method,
+                    retailer=retailer,
+                    branch=branch,
+                    customer=customer,
+                    created_by=user,
+                    amount=sale.net_amount,
+                    paid_amount=sale.paid_amount,
+                    payment_method=method,
                     reference_no=sale.invoice_no,
                 )
         except (
@@ -358,18 +642,11 @@ class SalesDetailView(SalesBaseView):
             item["expiry_date"] = batch.expiry_date
             item["loose_sale_allowed"] = batch.loose_sale_allowed
 
-        if sale.customer_id:
-            methods = Receipt.objects.filter(
-                retailer=shop, branch=branch, customer=sale.customer,
-                reference_no=sale.invoice_no, paid_amount__gt=0,
-            ).values_list("payment_method", flat=True)
-            bill["payment_methods"] = list(dict.fromkeys(methods))
-        else:
-            # Walk-in sales store the payment method in the checkout remarks.
-            parts = (sale.remarks or "").split(" · ")
-            bill["payment_methods"] = parts[1:2] if parts[0] == "Walk-in" else []
+        add_payment_methods([sale], [bill])
 
-        response = Response({"success": True, "message": "Sale retrieved successfully.", "data": bill})
+        response = Response(
+            {"success": True, "message": "Sale retrieved successfully.", "data": bill}
+        )
         response["Cache-Control"] = "private, no-store"
         return response
 

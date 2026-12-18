@@ -1,7 +1,8 @@
+import DownloadButton from "../../../components/common/buttons/DownloadButton";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Alert, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal, Stack, Text, useToast } from "@chakra-ui/react";
-import { FaBan, FaCheck, FaCreditCard, FaDownload, FaEllipsisV, FaPlus, FaStopCircle } from "react-icons/fa";
+import { Alert, Flex, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal, Stack, Text } from "@chakra-ui/react";
+import { FaBan, FaCheck, FaCreditCard, FaEllipsisV, FaPlus, FaStopCircle } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import navbarStyles from "../../../styles/components/layout/navbar";
 import { tableActionButton } from "../../../styles/components/buttons/iconButton";
@@ -15,22 +16,25 @@ import ReportPage from "../../shared/reports/ReportPage";
 import { label, money } from "../../shared/reports/metrics";
 import { ExpenseForm } from "./ExpenseForm";
 
+function ExpenseTitle({ row }) {
+  if (!row.bill) return row.title;
+  async function download() {
+    const { data } = await api.get(E.EXPENSE_BILL(row.bill), { responseType: "blob" });
+    const link = document.createElement("a");
+    link.download = row.bill;
+    link.href = URL.createObjectURL(data);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  return <Flex align="center" gap={1}>
+    <Text>{row.title}</Text>
+    <DownloadButton label={"Download expense bill " + (row.expense_number || row.title)} onDownload={download} />
+  </Flex>;
+}
+
 function RowActions({ row, disabled, onSaved }) {
   const [dialog, open] = useState(null);
   const actions = row.available_actions || [];
-  const toast = useToast();
-  async function download() {
-    try {
-      const { data } = await api.get(E.EXPENSE_BILL(row.bill), { responseType: "blob" });
-      const link = document.createElement("a");
-      link.download = row.bill;
-      link.href = URL.createObjectURL(data);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    } catch {
-      toast({ status: "error", title: "Could not download the bill." });
-    }
-  }
   const items = [
     { mode: "approve", action: "Approve", icon: FaCheck },
     { mode: "pay", action: "Record payment", icon: FaCreditCard },
@@ -39,7 +43,7 @@ function RowActions({ row, disabled, onSaved }) {
   if (row.status === "Active" && row.frequency) {
     items.push({ mode: "stop", action: "Stop schedule", icon: FaStopCircle, danger: true });
   }
-  if (!row.bill && !items.length) return "—";
+  if (!items.length) return "—";
 
   return <>
     <Menu placement="bottom-end">
@@ -48,9 +52,6 @@ function RowActions({ row, disabled, onSaved }) {
         sx={{ ...tableActionButton, color: colors.textSecondary }} />
       <Portal>
         <MenuList sx={{ ...navbarStyles.menuList, minW: "190px", p: 2 }} zIndex="dropdown">
-          {row.bill && <MenuItem icon={<FaDownload />} sx={navbarStyles.menuItem} onClick={download}>
-            Download bill
-          </MenuItem>}
           {items.map(({ action, mode, icon: Icon, danger }) => (
             <MenuItem key={mode} icon={<Icon />} sx={navbarStyles.menuItem}
               color={danger ? colors.textDanger : colors.textPrimary}
@@ -81,7 +82,7 @@ const common = {
   currency: ["amount", "paid_amount", "remaining_amount"],
   columns: { date: "Expense date", title: "Expense", branch_name: "Branch", category_name: "Category",
     amount: "Total", status: "Status", remaining_amount: "Balance", actions: "Actions" },
-  cells: { actions: RowActions },
+  cells: { title: ExpenseTitle, actions: RowActions },
   stats(rows) {
     const costs = rows.filter(posted);
     return [["Posted expenses", costs.length], ["Operating costs", sum(costs, "amount")],

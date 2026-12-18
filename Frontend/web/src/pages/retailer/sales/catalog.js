@@ -1,5 +1,12 @@
 import { ENDPOINTS } from "../../../api/endpoints.js";
-import { label, money } from "../../shared/reports/metrics.js";
+import { day, label, money } from "../../shared/reports/metrics.js";
+
+const methodLabels = { CASH: "Cash", UPI: "UPI", BANK_TRANSFER: "Bank Transfer", CARD: "Card" };
+const paymentMethods = Object.values(methodLabels);
+function paymentFields(codes) {
+  const methods = codes.filter(Boolean).map(code => methodLabels[code] || code);
+  return { methods, method: methods.join(", ") || "—" };
+}
 
 const display = value => label(value?.toLowerCase());
 const sum = (rows, key) => money(rows.reduce((n, row) => n + Math.round(row[key] * 100), 0) / 100);
@@ -8,14 +15,15 @@ const lines = row => row.items.map(item =>
 
 export const salesPages = {
   "sales-list": {
-    extraFields: ["id", "previous_dues", "combined_paid_at_checkout"],
+    paymentMethods, dateLabel: "Invoice date",
+    extraFields: ["date", "methods", "id", "created_at", "lines", "previous_dues", "combined_paid_at_checkout"],
     endpoint: ENDPOINTS.SALES, filename: "sales", action: "New sale",
-    subtitle: "Select an invoice number to view or print the bill. Outstanding balances include return credits.",
-    columns: { date: "Invoice date", invoice_no: "Invoice", retailer_name: "Retailer", customer_name: "Customer", branch_name: "Branch",
-      lines: "Items and batches", discount: "Discount", net_amount: "Invoice total", paid_amount: "Collected",
+    subtitle: "Select an invoice number to view or print the customer bill, or download a copy. Outstanding balances include return credits.",
+    columns: { issuedAt: "Invoice date", invoice_no: "Invoice", customer_name: "Customer", branch_name: "Branch",
+      discount: "Discount", net_amount: "Invoice total", paid_amount: "Collected", method: "Method",
       outstanding: "Due", status: "Payment status" },
     currency: ["discount", "net_amount", "paid_amount", "outstanding"],
-    rows: records => records.map(row => ({ ...row, customer_name: row.customer_name || "Walk-in",
+    rows: records => records.map(row => ({ ...row, ...paymentFields(row.payment_methods || []), issuedAt: invoiceDateTime(row), customer_name: row.customer_name || "Walk-in",
       lines: lines(row), status: display(row.status === "COMPLETED" ? row.balance_status : row.status) })),
     stats(records) {
       const posted = records.filter(row => !["Cancelled", "Draft"].includes(row.status));
@@ -39,10 +47,15 @@ export const salesPages = {
   receipts: {
     endpoint: ENDPOINTS.RECEIPTS, filename: "receipts", action: "Record receipt",
     subtitle: "Record payments against customer invoices. Each receipt shows the balance at the time of collection.",
-    columns: { date: "Receipt date", receipt_no: "Receipt", reference_no: "Reference", customer_name: "Customer",
+    paymentMethods, dateLabel: "Receipt date",
+    extraFields: ["date", "methods", "sale_id", "branch", "created_at"],
+    columns: { receivedAt: "Receipt date", receipt_no: "Receipt", reference_no: "Customer bill", customer_name: "Customer",
       branch_name: "Branch", method: "Method", paid_amount: "Received", due_amount: "Balance after", status: "Status" },
     currency: ["paid_amount", "due_amount"],
-    rows: records => records.map(row => ({ ...row, method: row.payment_method.replaceAll("_", " "), status: display(row.status) })),
+    rows: records => records.map(row => {
+      return { ...row, receivedAt: row.created_at ? invoiceDateTime(row) : day(row.date) || "—",
+        ...paymentFields([row.payment_method]), status: display(row.status) };
+    }),
     stats: rows => [["Receipts", rows.length], ["Received", sum(rows, "paid_amount")],
       ["Customers", new Set(rows.map(row => row.customer_name)).size], ["Partial receipts", rows.filter(row => row.status === "Partial").length]],
   },

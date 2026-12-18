@@ -27,7 +27,7 @@ export function ProductSearch({ choices, lines, query, onChange }) {
     query={query} onChange={onChange} noun="products" getValue={row => row.id} quickAdd />;
 }
 
-function SaleSearch({ name, label, placeholder, rows, title, query, onChange, noun, getValue, quickAdd, emptyText }) {
+export function SaleSearch({ name, label, placeholder, rows, title, query, onChange, noun, getValue, quickAdd, emptyText }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(-1);

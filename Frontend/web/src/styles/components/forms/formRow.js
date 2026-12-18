@@ -10,7 +10,7 @@ export const fieldGrid = {
   templateColumns: "repeat(auto-fit, minmax(min(100%, 13rem), 1fr))",
   gap: 4,
   minW: 0,
-  "& > *": { minW: 0 },
+  sx: { "& > *": { minW: 0 } },
 };
 
 export const responsiveForm = {

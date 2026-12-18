@@ -105,8 +105,8 @@ export function invoiceLines(items, products) {
   return items.map(item => ({
     ...item,
     product: productIds.get(normalizedName(item.name)) || "",
-    sale_price: "",
-    loose_sale_allowed: "",
+    sale_price: undefined,
+    loose_sale_allowed: "false",
     units_per_pack: "1",
   }));
 }
@@ -121,6 +121,11 @@ export function supplierForScan(scan, suppliers) {
   return matches.length ? String(matches[0].id) : "new";
 }
 
+// An unset price follows MRP. An empty string means the user cleared the field.
+export function packSalePrice(line) {
+  return line.sale_price ?? line.mrp ?? "";
+}
+
 export function purchasePayload(form, lines, reviewId, reviewed) {
   const { supplier, supplierName, supplierPhone, ...invoice } = form;
   const supplierFields = supplier === "new"
@@ -128,6 +133,7 @@ export function purchasePayload(form, lines, reviewId, reviewed) {
     : { supplier };
   const items = lines.map(line => ({
     ...line,
+    sale_price: packSalePrice(line),
     loose_sale_allowed: line.loose_sale_allowed === "true",
   }));
   return { ...invoice, ...supplierFields, reviewed, invoice_scan: reviewId, items };

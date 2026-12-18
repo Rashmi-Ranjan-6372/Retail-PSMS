@@ -11,20 +11,26 @@ export default function ReportFilters({ report, filters, update, statuses, branc
     value: filters[key], onChange: e => update({ [key]: e.target.value }),
   });
   const status = report.columns.status;
-  const dated = Boolean(report.columns.date);
+  const dated = report.dateLabel || report.columns.date;
+  const layout = report.paymentMethods
+    ? { gridAutoFlow: "column", gridAutoColumns: "minmax(11rem, 1fr)", overflowX: "auto", py: 3, px: 1 }
+    : { columns: { base: 1, sm: 2, lg: dated ? 3 : 2, xl: dated ? (range === "Custom dates" ? 5 : 3) : 2 } };
   return (
-    <FilterSection mb={spacing.xl} activeFilterCount={[filters.query.trim(), filters.status, filters.branch, range].filter(Boolean).length}
+    <FilterSection mb={spacing.xl} activeFilterCount={[filters.query.trim(), filters.status, filters.branch, filters.paymentMethod, range].filter(Boolean).length}
       onReset={reset} action={action}>
-      <SimpleGrid columns={{ base: 1, sm: 2, lg: dated ? 3 : 2, xl: dated ? (range === "Custom dates" ? 5 : 3) : 2 }} gap={spacing.md}>
+      <SimpleGrid {...layout} gap={spacing.md}>
         <SearchFilter label="Search" placeholder="Search records" {...field("query")} />
         {branches && <StatusFilter label="Branch" {...field("branch")} options={[
           { label: "All branches", value: "" }, ...branches.map(b => ({ label: b.name, value: String(b.id) })),
+        ]} />}
+        {report.paymentMethods && <StatusFilter label="Payment method" {...field("paymentMethod")} options={[
+          { label: "All methods", value: "" }, ...report.paymentMethods.map(value => ({ label: value, value })),
         ]} />}
         {status && <StatusFilter label={status} {...field("status")} options={[
           { label: "All", value: "" }, ...statuses.map(value => ({ label: value, value })),
         ]} />}
         {dated && <>
-          <StatusFilter label={report.columns.date + " range"} value={range} options={[
+          <StatusFilter label={dated + " range"} value={range} options={[
             { value: "", label: "All dates" }, ...presets.map(value => ({ value, label: value })),
             { value: "Custom dates", label: "Custom dates" },
           ]} onChange={e => {

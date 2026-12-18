@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addProduct, allocateLine, checkoutMobile, checkoutItems, checkoutTotal, customerMatches, invoiceDateTime, previousTotal, productMatches, remainingInvoices, salesPages, stockByProduct } from "./catalog.js";
 import { inventoryRows } from "../inventory/catalog.js";
-import { money } from "../../shared/reports/metrics.js";
+import { filterRows, money } from "../../shared/reports/metrics.js";
 
 test("FIFO splits quantities by receipt date and uses the price of each batch", () => {
   const row = { product: 9, branch: 2, available_qty: 3, sale_price: "6.10",
@@ -123,4 +123,49 @@ test("checkout accepts a full mobile number and keeps searches and walk-ins sepa
   assert.equal(checkoutMobile("98765"), "");
   assert.equal(checkoutMobile("Riya 9876543210"), "");
   assert.equal(checkoutMobile(), "");
+});
+
+test("receipt table shows local collection time alongside the filterable date", () => {
+  const receipt = { payment_method: "CASH", status: "PAID" };
+  const [row, missing] = inventoryRows(salesPages.receipts, [
+    { ...receipt, created_at: new Date(2026, 11, 16, 0, 5).toISOString() }, receipt,
+  ]);
+  assert.equal(row.date, "2026-12-16");
+  assert.equal(row.created_at, new Date(2026, 11, 16, 0, 5).toISOString());
+  assert.match(row.receivedAt, /16 Dec 2026.*12:05\s*am/i);
+  assert.equal(missing.receivedAt, "—");
+});
+
+test("sales and receipts point to the same customer bill with separate timestamps", () => {
+  const created_at = new Date(2026, 11, 16, 15, 42).toISOString();
+  const [sale] = inventoryRows(salesPages["sales-list"], [
+    { id: 45, invoice_no: "INV-45", created_at, items: [] },
+  ]);
+  const [receipt] = inventoryRows(salesPages.receipts, [
+    { sale_id: 45, reference_no: "INV-45", payment_method: "CASH", created_at: new Date(2026, 11, 17, 10, 0).toISOString() },
+  ]);
+  assert.equal(receipt.sale_id, sale.id);
+  assert.equal(receipt.reference_no, sale.invoice_no);
+  assert.match(sale.issuedAt, /16 Dec 2026.*03:42.*pm/i);
+  assert.equal(sale.date, "2026-12-16");
+  assert.equal(sale.created_at, created_at);
+  assert.equal(receipt.date, "2026-12-17");
+});
+
+test("payment method filters match split bills and individual receipts with date filters", () => {
+  const created_at = new Date(2026, 11, 16, 11).toISOString();
+  const sales = inventoryRows(salesPages["sales-list"], [
+    { created_at, items: [], payment_methods: ["CASH", "UPI"] },
+    { created_at, items: [], payment_methods: [] },
+  ]);
+  const receipts = inventoryRows(salesPages.receipts, [
+    { created_at, payment_method: "BANK_TRANSFER" }, { created_at, payment_method: "CASH" },
+  ]);
+  const match = (rows, paymentMethod, from) => filterRows(rows, { query: "", paymentMethod, from });
+  assert.equal(match(sales, "Cash").length, 1);
+  assert.equal(match(sales, "UPI").length, 1);
+  assert.equal(match(sales, "").length, 2);
+  assert.equal(match(sales, "Bank Transfer").length, 0);
+  assert.deepEqual(match(receipts, "Bank Transfer"), [receipts[0]]);
+  assert.equal(match(receipts, "Cash", "2026-12-17").length, 0);
 });

@@ -1,5 +1,6 @@
+import DownloadButton from "../../../components/common/buttons/DownloadButton";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Box, Button, Stack, Text, useToast } from "@chakra-ui/react";
+import { Alert, Box, Flex, Stack, Text } from "@chakra-ui/react";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
 import { money } from "../../shared/reports/metrics";
@@ -42,8 +43,6 @@ export default function Masters({ section }) {
 function SupplierInvoices({ row }) {
   const [invoices, setInvoices] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [downloading, setDownloading] = useState(null);
-  const toast = useToast();
   const endpoint = ENDPOINTS.SUPPLIER_INVOICES(row.id);
 
   useEffect(() => {
@@ -55,19 +54,12 @@ function SupplierInvoices({ row }) {
   }, [endpoint]);
 
   async function downloadInvoice(file) {
-    setDownloading(file.id);
-    try {
-      const response = await api.get(endpoint + file.id + "/", { responseType: "blob" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(response.data);
-      link.download = file.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    } catch {
-      toast({ status: "error", title: "Could not download this invoice." });
-    } finally {
-      setDownloading(null);
-    }
+    const response = await api.get(endpoint + file.id + "/", { responseType: "blob" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(response.data);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   return <Stack spacing={3} mt={5}>
@@ -77,16 +69,16 @@ function SupplierInvoices({ row }) {
     {invoices?.length === 0 && <Text>No purchases recorded.</Text>}
     {invoices?.map(invoice => (
       <Box key={invoice.id} borderWidth="1px" borderRadius="md" p={3}>
-        <Text fontWeight="semibold">{invoice.reference} · {money(invoice.total)}</Text>
+        <Flex align="center" gap={1} wrap="wrap">
+          <Text fontWeight="semibold">{invoice.reference}</Text>
+          {invoice.files.map((file, index) => (
+            <DownloadButton key={file.id} onDownload={() => downloadInvoice(file)}
+              label={`Download invoice ${invoice.reference} · File ${index + 1} · ${file.name}`} />
+          ))}
+          <Text>· {money(invoice.total)}</Text>
+        </Flex>
         <Text fontSize="sm">{invoice.date} · {invoice.branch}</Text>
         {!invoice.files.length && <Text fontSize="sm">No original attached</Text>}
-        {invoice.files.map((file, index) => (
-          <Button key={file.id} variant="link" colorScheme="teal" size="sm" mt={2} mr={3}
-            isLoading={downloading === file.id} isDisabled={downloading !== null}
-            onClick={() => downloadInvoice(file)}>
-            Download {invoice.files.length === 1 ? "invoice" : "file " + (index + 1)}
-          </Button>
-        ))}
       </Box>
     ))}
   </Stack>;

@@ -1,8 +1,10 @@
+import DownloadButton from "../../../components/common/buttons/DownloadButton";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Flex, Stack, Text } from "@chakra-ui/react";
-import { FaPrint } from "react-icons/fa";
+import { FaEye, FaPrint } from "react-icons/fa";
 import api from "../../../api/api";
 import { API_BASE_URL, ENDPOINTS } from "../../../api/endpoints";
 import { AccentButton, OutlineButton, PageHeader } from "../../../components/common";
@@ -11,11 +13,45 @@ import { money } from "../../shared/reports/metrics";
 import { invoiceDateTime, previousTotal } from "./catalog";
 import { DatedDues } from "./PreviousDues";
 
+function downloadBill(bill) {
+  // Reuse the itemized print layout without including app scripts or session data.
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    flushSync(() => root.render(<BillContent bill={bill} />));
+    const html = `<!doctype html><html><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Customer bill</title><style>${billStyles}
+      * { box-sizing: border-box } body { font: 14px/1.5 sans-serif }
+      h1, p { margin: 0 } .print-sale { display: block }
+      </style></head><body><div class="print-sale">${container.innerHTML}</div></body></html>`;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    link.download = "Bill-" + bill.invoice_no + ".html";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  } finally {
+    root.unmount();
+  }
+}
+
 export default function InvoiceButton({ row }) {
   const navigate = useNavigate();
-  return <Button size="sm" variant="link" colorScheme="teal" leftIcon={<FaPrint />}
-    aria-label={"View or print invoice " + row.invoice_no}
-    onClick={() => navigate(`/sales/${row.id}/bill`)}>{row.invoice_no}</Button>;
+  const saleId = row.invoice_no ? row.id : row.sale_id;
+  const number = row.invoice_no || row.reference_no;
+  if (!saleId) return number || "—";
+
+  async function download() {
+    const { data } = await api.get(ENDPOINTS.SALES + saleId + "/");
+    downloadBill(data.data);
+  }
+
+  return <Flex gap={1} align="center">
+    <Button size="sm" variant="link" colorScheme="teal" leftIcon={<FaEye />}
+      aria-label={"View customer bill " + number}
+      onClick={() => navigate(`/sales/${saleId}/bill`)}>{number}</Button>
+    <DownloadButton label={"Download customer bill " + number} onDownload={download} />
+  </Flex>;
 }
 
 export function SaleBill({ saleId }) {

@@ -38,7 +38,7 @@ test("reviewing scanned lines does not guess a strength or allow loose sales by 
   const lines = invoiceLines([{ name: "DRESIN OINT" }, { name: "Tablet" }, { name: "Missing" }], products);
   assert.deepEqual(lines.map(line => line.product), ["7", "", ""]);
   assert.equal(lines[2].name, "Missing");
-  assert.equal(lines[0].loose_sale_allowed, "");
+  assert.equal(lines[0].loose_sale_allowed, "false");
   assert.equal(purchaseTotal([{ qty: 6, purchase_price: 110, discount: 3, gst: 5 }]), 672.21);
 });
 
@@ -75,4 +75,19 @@ test("suggest rates only when all readable values agree and the bill reconciles"
   assert.equal(suggestInvoiceRates(lines, "3100.00"), null);
   lines[5].gst = "0";
   assert.equal(suggestInvoiceRates(lines, "3128.00"), null);
+});
+
+test("sale price follows MRP until edited and can be linked again", async () => {
+  const { invoiceLines, purchasePayload } = await import("./catalog.js");
+  const price = line => purchasePayload({}, [line]).items[0].sale_price;
+  assert.equal(price({ mrp: "100" }), "100");
+  const [line] = invoiceLines([{ mrp: "100" }], []);
+  assert.equal(price(line), "100");
+  line.mrp = "110";
+  assert.equal(price(line), "110");
+  line.sale_price = "90";
+  line.mrp = "120";
+  assert.equal(price(line), "90");
+  assert.equal(price({ ...line, sale_price: "" }), "");
+  assert.equal(price({ ...line, sale_price: undefined }), "120");
 });

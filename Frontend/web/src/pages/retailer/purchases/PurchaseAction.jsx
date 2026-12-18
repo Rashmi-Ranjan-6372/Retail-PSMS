@@ -1,10 +1,10 @@
 import { responsiveForm, fieldGrid, formActions } from "../../../styles/components/forms";
 import { AccentButton, OutlineButton } from "../../../components/common/buttons";
-import { formButton, choiceButton, removeButton } from "../../../styles/components/buttons";
+import { formButton, removeButton } from "../../../styles/components/buttons";
 import { memo, useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { Alert, Box, Checkbox, Flex, Grid, Stack, Text, useToast } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import { FaKeyboard, FaPlus, FaQrcode } from "react-icons/fa";
+import { FaPlus } from "react-icons/fa";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
 import { AppModal, PageHeader, SelectInput, TextInput } from "../../../components/common";
@@ -14,8 +14,9 @@ import { errorText } from "../../shared/records/errorText";
 import { allRecords } from "../inventory/inventoryApi";
 import { list } from "../masters/masterApi";
 import MasterForm from "../masters/MasterForm";
+import EntryChoices from "../inventory/EntryChoices";
 import InvoiceScanner from "./InvoiceScanner";
-import { invoiceLines, purchasePayload, purchaseTotal, suggestInvoiceRates, supplierForScan } from "./catalog";
+import { packSalePrice, invoiceLines, purchasePayload, purchaseTotal, suggestInvoiceRates, supplierForScan } from "./catalog";
 
 const blankLine = { qty: "1", free_qty: "0", discount: "0", gst: "0", loose_sale_allowed: "false", units_per_pack: "1" };
 const moneyField = { type: "number", step: "0.01", min: "0.01", max: "99999999.99" };
@@ -45,30 +46,6 @@ function Method({ label, input }) {
   </SelectInput>;
 }
 
-function StockInChoices({ onSelect }) {
-  return <Stack spacing={4}>
-    <Text>How would you like to receive stock?</Text>
-    <Grid {...fieldGrid}>
-      <OutlineButton type="button" sx={choiceButton}
-        onClick={() => onSelect("manual")}>
-        <Stack align="start" textAlign="left" whiteSpace="normal">
-          <FaKeyboard size={24} />
-          <Text fontSize="lg">Manual</Text>
-          <Text fontWeight="normal" lineHeight="tall">Enter supplier details and products in a form.</Text>
-        </Stack>
-      </OutlineButton>
-      <OutlineButton type="button" sx={choiceButton}
-        onClick={() => onSelect("automatic")}>
-        <Stack align="start" textAlign="left" whiteSpace="normal">
-          <FaQrcode size={24} />
-          <Text fontSize="lg">Automatic</Text>
-          <Text fontWeight="normal" lineHeight="tall">Scan a QR code with your phone and photograph the bill.</Text>
-        </Stack>
-      </OutlineButton>
-    </Grid>
-  </Stack>;
-}
-
 // Keep large catalogues out of the DOM until a product selector is opened.
 const ProductPicker = memo(function ProductPicker({ index, products, value, setLines }) {
   const [focused, setFocused] = useState(false);
@@ -91,14 +68,18 @@ const ProductPicker = memo(function ProductPicker({ index, products, value, setL
 const InvoiceLine = memo(function InvoiceLine({
   line, index: i, canRemove, products, setLines, scan, today, setReviewed, createProduct,
 }) {
+  const salePrice = packSalePrice(line);
+
+  function updateLine(index, changes) {
+    setLines(previous => previous.map((item, idx) => idx === index ? { ...item, ...changes } : item));
+  }
+
   function lineField(index, name) {
     return {
       name: name + "-" + index, isRequired: true, value: line[name] ?? "",
       onChange: event => {
         const value = event.target.value;
-        const changes = { [name]: value };
-        if (name === "loose_sale_allowed" && value === "false") changes.units_per_pack = "1";
-        setLines(previous => previous.map((line, i) => i === index ? { ...line, ...changes } : line));
+        updateLine(index, { [name]: value });
       },
     };
   }
@@ -134,27 +115,44 @@ const InvoiceLine = memo(function InvoiceLine({
           <TextInput label="Free packs" type="number" min={0} step={1} {...lineField(i, "free_qty")} />
           <TextInput label="Pack rate (₹)" {...moneyField} {...lineField(i, "purchase_price")} />
           <TextInput label="Pack MRP (₹)" {...moneyField} {...lineField(i, "mrp")} />
-          <TextInput label="Pack sale price (₹)" {...moneyField} min={0} max={line.mrp || moneyField.max} {...lineField(i, "sale_price")} />
+          <Stack spacing={1}>
+            <TextInput label="Pack sale price (₹)" {...moneyField} min={0} max={line.mrp || moneyField.max}
+              {...lineField(i, "sale_price")} value={salePrice} onFocus={event => event.target.select()} />
+            <Checkbox size="sm" isChecked={line.sale_price == null} onChange={event => {
+              setReviewed(false);
+              updateLine(i, { sale_price: event.target.checked ? undefined : salePrice });
+            }}>
+              Same as MRP
+            </Checkbox>
+          </Stack>
           <TextInput label="Discount %" type="number" min={0} max={100} step="0.01" {...lineField(i, "discount")} />
           <TextInput label="GST %" type="number" min={0} max={100} step="0.01" {...lineField(i, "gst")} />
-          <SelectInput label="Allow loose sales?" {...lineField(i, "loose_sale_allowed")}>
-            <option value="">Choose</option>
-            <option value="false">No · full packs</option>
-            <option value="true">Yes · individual pieces</option>
-          </SelectInput>
+          <Stack spacing={1}>
+            <Checkbox isChecked={line.loose_sale_allowed === "true"} onChange={event => {
+              setReviewed(false);
+              updateLine(i, event.target.checked
+                ? { loose_sale_allowed: "true", units_per_pack: "" }
+                : { loose_sale_allowed: "false", units_per_pack: "1" });
+            }}>
+              Allow loose sales
+            </Checkbox>
+            <Text fontSize="sm">
+              {line.loose_sale_allowed === "true" ? "Sell packs or individual pieces" : "Full packs only"}
+            </Text>
+          </Stack>
           {line.loose_sale_allowed === "true" &&
             <TextInput label="Pieces per pack" type="number" min={2} max={10000} step={1} {...lineField(i, "units_per_pack")} />}
         </Grid>
         {line.loose_sale_allowed === "true" && Number(line.units_per_pack) >= 2 && <Text fontSize="sm">
           Receive {(Number(line.qty) + Number(line.free_qty)) * Number(line.units_per_pack)} pieces
-          {line.sale_price && " · " + money(Math.floor(Math.round(Number(line.sale_price) * 100) / Number(line.units_per_pack)) / 100) + " per piece"}
+          {salePrice !== "" && " · " + money(Math.floor(Math.round(Number(salePrice) * 100) / Number(line.units_per_pack)) / 100) + " per piece"}
         </Text>}
       </Stack>
     </Box>
   );
 });
 
-function Invoice({ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }) {
+function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }) {
   const navigate = useNavigate();
   const [today] = useState(() => localDay(Date.now()));
   const suppliers = options.suppliers.filter(s => s.branches.includes(Number(form.branch)));
@@ -192,6 +190,7 @@ function Invoice({ mode, options, form, field, lines, setLines, scan, reviewed, 
         {...field("reference_no")} isRequired={!scan} />
       <Method label="Planned payment method" input={field("payment_method")} />
     </Grid>
+    {duplicate && <Alert status="error" role="alert">{duplicate}</Alert>}
     {scan && <>
       {form.supplier === "new" && <Stack borderWidth="1px" borderRadius="md" spacing={3} p={3}>
         <Text fontWeight="semibold">New supplier · saved to Masters on confirmation</Text>
@@ -317,7 +316,36 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
   const mismatch = Math.abs(Math.round((Number(form.bill_total) - purchaseTotal(lines)) * 100)) > 100;
   const waitingForInvoice = purchase && mode === "automatic" && !scan;
   const choosingMode = purchase && !mode;
-  const blocked = choosingMode || waitingForInvoice || !options || (requiresReview && (!reviewed || mismatch)) || (purchase ? !form.supplier : payment ? !bill : !batch);
+  const [conflict, setConflict] = useState(null);
+  const reference = String(form.reference_no ?? "").trim() || scan?.invoice_number;
+  const supplier = form.supplier === "new" ? undefined : form.supplier || undefined;
+  const checkParams = useMemo(() => {
+    if (!purchase || !form.branch || !(scan?.invoice_number || (supplier && reference))) return null;
+    return { check_invoice: 1, branch: form.branch, supplier, reference_no: reference, invoice_number: scan?.invoice_number };
+  }, [purchase, form.branch, supplier, reference, scan?.invoice_number]);
+  const duplicate = conflict?.key === checkParams ? conflict.detail : null;
+
+  useEffect(() => {
+    if (!checkParams) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.get(ENDPOINTS.PURCHASES, {
+          params: checkParams,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted && data.code) setConflict({ key: checkParams, detail: data.detail });
+      } catch {
+        // Saving still checks duplicates if the early lookup is unavailable.
+      }
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [checkParams]);
+
+  const blocked = Boolean(duplicate) || choosingMode || waitingForInvoice || !options || (requiresReview && (!reviewed || mismatch)) || (purchase ? !form.supplier : payment ? !bill : !batch);
 
   async function submit(event) {
     event.preventDefault();
@@ -332,7 +360,14 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
       onSaved?.();
       close();
     } catch (err) {
-      const items = err.response?.data?.items;
+      const failure = err.response?.data;
+      if (purchase && ["duplicate_reference", "duplicate_file"].includes(failure?.code)) {
+        setConflict({ key: checkParams, detail: failure.detail });
+        toast({ status: "error", title: "Duplicate invoice", description: failure.detail });
+        setSaving(false);
+        return;
+      }
+      const items = failure?.items;
       const messages = Array.isArray(items) && items.some(item => typeof item === "object")
         ? items.flatMap((fields, index) => Object.entries(fields).map(([name, message]) =>
           "Item " + (index + 1) + " · " + name.replaceAll("_", " ") + " — " + message))
@@ -388,7 +423,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
       </PageHeader>
       {!options && !error && <Text role="status">Loading invoice…</Text>}
       {options && <Stack sx={responsiveForm} as="form" spacing={5} onSubmit={submit} onChangeCapture={() => setReviewed(false)}>
-        <Invoice {...{ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }} />
+        <Invoice duplicate={duplicate} {...{ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }} />
         <Flex sx={formActions}>
           <Box flex="1 1 14rem" minW={0}>
             <Text fontWeight="bold">{lines.length} items · {money(purchaseTotal(lines))}</Text>
@@ -424,8 +459,8 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
       <Stack sx={responsiveForm} as="form" id="purchase-entry" onSubmit={submit}
         onChangeCapture={() => setReviewed(false)} spacing={4}>
         {!error && !options && <Text>Loading options…</Text>}
-        {options && choosingMode && <StockInChoices onSelect={setMode} />}
-        {options && purchase && mode && <Invoice {...{
+        {options && choosingMode && <EntryChoices onSelect={setMode} />}
+        {options && purchase && mode && <Invoice duplicate={duplicate} {...{
           mode, options, form, field, lines, setLines, reviewed, setReviewed, createProduct,
         }} />}
         {options?.bills && (options.bills.length ? <>

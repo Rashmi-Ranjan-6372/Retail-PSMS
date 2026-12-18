@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Upload supplier invoice</title>
+<title>Upload {% if prescription %}prescription{% else %}supplier invoice{% endif %}</title>
 <style>
 body{background:#f1f6f6;color:#173d3c;font:16px/1.5 system-ui;margin:0;padding:5vw}
 main{background:white;border-radius:18px;padding:24px;max-width:480px;margin:auto}
@@ -14,15 +14,15 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 ol{overflow-wrap:anywhere}
 </style>
 <main>
-<strong>Stock In</strong>
-<h1>Upload supplier invoice</h1>
-<p>Photograph every page in good light. Keep the corners and totals visible.</p>
+<strong>{% if prescription %}New sale{% else %}Stock In{% endif %}</strong>
+<h1>Upload {% if prescription %}prescription{% else %}supplier invoice{% endif %}</h1>
+<p>Photograph every page in good light. {% if prescription %}Keep printed medicine names and strengths upright and visible.{% else %}Keep the corners and totals visible.{% endif %}</p>
 <p id="privacy"></p>
 <form>
 <fieldset>
 <legend>Up to 5 pages, 15 MB total</legend>
 <input id="camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
-<button id="capture" type="button">Take invoice photo</button>
+<button id="capture" type="button">Take {% if prescription %}prescription{% else %}invoice{% endif %} photo</button>
 <label>Or choose photos or a PDF
 <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple></label>
 <ol></ol>
@@ -39,7 +39,7 @@ document.querySelector("#privacy").textContent = mode === "vision"
   ? "AI vision selected. Uploading sends these pages to OpenAI for extraction."
   : "These pages will be processed on your retailer’s server."
 if (location.protocol === "http:") {
-  document.querySelector("#privacy").textContent += " Local testing only. Uploads are unencrypted. Use a sample bill."
+  document.querySelector("#privacy").textContent += " Local testing only. Uploads are unencrypted. Use a sample document only."
 }
 const form = document.querySelector("form")
 const message = document.querySelector("[role=status]")
@@ -81,14 +81,21 @@ form.onchange = event => {
 form.onsubmit = async event => {
   event.preventDefault()
   if (!files.length || !token) return
+  const headers = {"X-Invoice-Token": token}
+  {% if prescription %}
+  if (mode === "vision") {
+    if (!window.confirm("Send these prescription pages to OpenAI for handwriting recognition? Only continue if authorized to share them.")) return
+    headers["X-Prescription-Vision"] = "confirmed"
+  }
+  {% endif %}
   const body = new FormData()
   files.forEach(file => body.append("pages", file))
   form.querySelector("fieldset").disabled = true
-  message.textContent = "Reading invoice… Keep this page open."
+  message.textContent = "Reading {% if prescription %}prescription{% else %}invoice{% endif %}… Keep this page open."
   try {
-    const response = await fetch(location.pathname, {method:"POST", headers:{"X-Invoice-Token":token}, body})
+    const response = await fetch(location.pathname, {method:"POST", headers, body})
     const result = await response.json()
-    message.textContent = response.ok ? "Upload complete. Review the invoice on your computer." : result.detail
+    message.textContent = response.ok ? "Upload complete. Review the {% if prescription %}prescription{% else %}invoice{% endif %} on your computer." : result.detail
   } catch {
     message.textContent = "Upload interrupted. Check your computer and start another scan if necessary."
   }

@@ -424,10 +424,15 @@ class InventoryTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["total_amount"], "41.00")
         self.assertEqual(response.data["items"][0]["batch_no"], "B1")
-        self.assertEqual(
-            self.client.post("/inventory/purchases/", data, format="json").status_code,
-            400,
-        )
+        data["reference_no"] = " inv-01 "
+        params = {"check_invoice": 1, "branch": data["branch"], "supplier": data["supplier"]}
+        url = "/inventory/purchases/"
+        self.assertEqual(self.client.get(url, {**params, "reference_no": "INV-02"}).data, {})
+        check = self.client.get(url, {**params, "reference_no": data["reference_no"]})
+        self.assertEqual(check.data["code"], "duplicate_reference")
+        duplicate = self.client.post(url, data, format="json")
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(duplicate.data["code"], "duplicate_reference")
         self.assertEqual(StockBatch.objects.get(batch_no="B1").available_qty, 5)
         bill = Payment.objects.get()
         self.assertEqual(bill.reference_no, response.data["transaction_no"])
@@ -652,6 +657,130 @@ class InventoryTests(TestCase):
         self.assertEqual(self.client.get(url, params).data["data"], [])
         self.assertEqual(Sales.objects.get(pk=second["id"]).previous_dues, dues)
 
+    def test_handwriting_requires_explicit_selection_and_rejects_uncertain_lines(self):
+        import json
+        from io import BytesIO
+        from unittest.mock import patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from PIL import Image
+
+        url = "/inventory/sales/prescription/"
+        image = BytesIO()
+        Image.new("RGB", (200, 100), "white").save(image, "PNG")
+
+        def scan(vision):
+            return self.client.post(url, {
+                "branch": self.source.pk, "use_vision": vision,
+                "pages": SimpleUploadedFile("sample.png", image.getvalue(), "image/png"),
+            }, format="multipart")
+
+        with patch("inventory.services.invoice_ocr_service.urlopen") as send:
+            with override_settings(OPENAI_API_KEY=""):
+                self.assertFalse(self.client.get(url).data["vision_available"])
+                self.assertEqual(scan("true").status_code, 400)
+                send.assert_not_called()
+            with override_settings(OPENAI_API_KEY="test-only"):
+                with patch("inventory.views.sales_views.read_printed_page", return_value="Sample"):
+                    self.assertEqual(scan("false").data["text"], "Sample")
+                send.assert_not_called()
+                result = {"medicines": [
+                    {"label": "Sample 5 mg", "clear": True},
+                    {"label": "Guess", "clear": False},
+                    {"label": "Sample Qty 4", "clear": True},
+                    {"label": "Unknown"},
+                ]}
+                output = {"output": [{"content": [{"type": "output_text", "text": json.dumps(result)}]}]}
+                send.return_value = BytesIO(json.dumps(output).encode())
+                response = scan("true")
+                self.assertTrue(response.data["use_vision"])
+                self.assertEqual(response.data["text"].splitlines()[0], "Sample 5 mg")
+                self.assertEqual(response.data["text"].count("[Unclear"), 3)
+                self.assertFalse(json.loads(send.call_args.args[0].data)["store"])
+                send.side_effect = TimeoutError()
+                self.assertEqual(scan("true").status_code, 400)
+        self.assertFalse(Sales.objects.exists())
+
+    def test_phone_handwriting_requires_phone_confirmation(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        url = "/inventory/sales/prescription-scans/"
+        upload = "/inventory/sales/prescription-upload/"
+        phone = APIClient()
+        with override_settings(OPENAI_API_KEY="test-only", INVOICE_UPLOAD_ORIGIN="https://shop.example.org"):
+            start = self.client.post(url, {"branch": self.source.pk, "use_vision": True}, format="json")
+            self.assertTrue(start.data["use_vision"])
+            headers = {"HTTP_X_INVOICE_TOKEN": start.data["token"]}
+            with patch("inventory.views.sales_views.read_prescription", return_value="Sample 5 mg") as read:
+                self.assertEqual(phone.post(upload, **headers).status_code, 400)
+                read.assert_not_called()
+                headers["HTTP_X_PRESCRIPTION_VISION"] = "confirmed"
+                self.assertEqual(phone.post(upload, **headers).status_code, 200)
+                read.assert_called_once_with([], True)
+            poll = url + str(start.data["id"]) + "/"
+            self.assertTrue(self.client.get(poll).data["result"]["use_vision"])
+
+    def test_prescription_phone_handoff(self):
+        from unittest.mock import patch
+        from django.test import override_settings
+        from inventory.models import InvoiceScan, SupplierInvoiceFile
+
+        url = "/inventory/sales/prescription-scans/"
+        upload = "/inventory/sales/prescription-upload/"
+        phone = APIClient()
+        self.assertContains(phone.get(upload), "Upload prescription")
+        with override_settings(INVOICE_UPLOAD_ORIGIN="https://shop.example.org"):
+            start = self.client.post(url, {"branch": self.source.pk}, format="json")
+        self.assertTrue(start.data["qr"])
+        poll = url + str(start.data["id"]) + "/"
+        self.assertIsNone(self.client.get(poll).data["result"])
+        self.assertIn(phone.get(poll).status_code, (401, 403))
+        headers = {"HTTP_X_INVOICE_TOKEN": start.data["token"]}
+        self.assertEqual(phone.post("/inventory/invoice-upload/", **headers).status_code, 403)
+        with patch("inventory.views.sales_views.read_prescription", return_value="Sample 5 mg"):
+            sent = phone.post(upload, **headers)
+            self.assertEqual(sent.data, {"success": True})
+        self.assertEqual(phone.post(upload, **headers).status_code, 410)
+        self.assertNotIn("Sample", str(InvoiceScan.objects.get().result))
+        self.assertFalse(SupplierInvoiceFile.objects.exists())
+        self.assertEqual(self.client.get(poll).data["result"]["text"], "Sample 5 mg")
+        self.assertEqual(self.client.delete(poll).status_code, 204)
+        self.assertFalse(InvoiceScan.objects.exists())
+        self.assertFalse(Sales.objects.exists())
+
+    def test_prescription_scan_is_read_only_and_branch_scoped(self):
+        from io import BytesIO
+        from unittest.mock import patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        url = "/inventory/sales/prescription/"
+        image = BytesIO()
+        Image.new("RGB", (200, 100), "white").save(image, "PNG")
+
+        def scan(content):
+            return self.client.post(url, {
+                "branch": self.source.pk,
+                "pages": SimpleUploadedFile("rx.png", content, "image/png"),
+            }, format="multipart")
+
+        self.assertEqual(scan(b"invalid").status_code, 400)
+        forbidden = self.client.post(url, {"branch": self.target.pk}, format="multipart")
+        self.assertEqual(forbidden.status_code, 403)
+        with patch("inventory.views.sales_views.read_printed_page", return_value="Sample 5 mg") as read:
+            result = scan(image.getvalue())
+            self.assertEqual(result.status_code, 200, result.data)
+            self.assertEqual(result.data["text"], "Sample 5 mg")
+            self.assertEqual(result["Cache-Control"], "no-store")
+            self.assertIn(self.batch.product_id, [row["id"] for row in result.data["products"]])
+            read.return_value = "  "
+            self.assertEqual(scan(image.getvalue()).status_code, 400)
+        self.assertFalse(Sales.objects.exists())
+        self.assertFalse(Receipt.objects.exists())
+        self.client.force_authenticate(None)
+        self.assertIn(scan(image.getvalue()).status_code, (401, 403))
+
     def test_checkout_return_and_collection(self):
         self.plan.max_branches = 2
         self.plan.save()
@@ -662,6 +791,9 @@ class InventoryTests(TestCase):
         sale = Sales.objects.get()
         self.assertEqual(sale.net_amount, 22)
         self.assertEqual(Receipt.objects.get().paid_amount, 5)
+        receipts = self.client.get("/inventory/receipts/").data
+        rows = receipts["results"] if isinstance(receipts, dict) else receipts
+        self.assertEqual(rows[0]["sale_id"], sale.pk)
         self.assertEqual(sale.outstanding, 17)
         self.batch.refresh_from_db()
         self.assertEqual(self.batch.available_qty, 6)
@@ -699,6 +831,8 @@ class InventoryTests(TestCase):
         self.batch.refresh_from_db()
         self.assertEqual(self.batch.available_qty, 8)
         self.assertEqual(Receipt.objects.count(), 2)
+        listed = self.client.get("/inventory/sales/").data["data"][0]
+        self.assertCountEqual(listed["payment_methods"], ["UPI", "CASH"])
         self.assertEqual(
             self.client.get("/inventory/sales/").data["data"][0]["balance_status"],
             "PAID",
@@ -1163,6 +1297,10 @@ Basic Amt    Discount   Bill Total
         posted = self.client.post(url, data, format="json")
         self.assertEqual(posted.status_code, 201, posted.data)
         self.assertEqual(posted.data["reference_no"], "INV-ABC123")
+        check = self.client.get(url, {
+            "check_invoice": 1, "branch": self.source.pk, "invoice_number": "INV-ABC123",
+        })
+        self.assertEqual(check.data["code"], "duplicate_file")
         supplier = Supplier.objects.get(name="New Supplier")
         self.assertTrue(supplier.branches.filter(pk=self.source.pk).exists())
         new_product = Product.objects.get(name="New ointment")

@@ -10,9 +10,9 @@ import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
 import { errorText } from "../../shared/records/errorText";
 
-const scanUrl = (id) => ENDPOINTS.INVOICE_SCANS + id + "/";
-
-export default function InvoiceScanner({ branch, onResult }) {
+export default function InvoiceScanner({ branch, onResult, prescription = false, handwriting = false }) {
+  const endpoint = prescription ? ENDPOINTS.PRESCRIPTION_SCANS : ENDPOINTS.INVOICE_SCANS;
+  const documentName = prescription ? "prescription" : "invoice";
   const [visionAvailable, setVisionAvailable] = useState(null);
   const [vision, setVision] = useState(false);
   const [scan, setScan] = useState(null);
@@ -25,6 +25,7 @@ export default function InvoiceScanner({ branch, onResult }) {
   }, [onResult]);
 
   useEffect(() => {
+    if (prescription) return;
     const controller = new AbortController();
     api
       .get(ENDPOINTS.INVOICE_SCANS, { signal: controller.signal })
@@ -33,14 +34,14 @@ export default function InvoiceScanner({ branch, onResult }) {
         if (!controller.signal.aborted) setVisionAvailable(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [prescription]);
 
   // Only the authenticated desktop reads results. Cancel outstanding links on close.
   useEffect(() => {
     if (!scan) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const url = scanUrl(scan.id);
+    const url = endpoint + scan.id + "/";
     let timer;
     let handedOff = false;
     let failures = 0;
@@ -56,7 +57,7 @@ export default function InvoiceScanner({ branch, onResult }) {
           setScan(null);
           if (data.result.error) setError(data.result.error);
           else {
-            handedOff = true;
+            handedOff = !prescription;
             receiveResult.current({ ...data.result, id: scan.id });
           }
           return;
@@ -87,21 +88,21 @@ export default function InvoiceScanner({ branch, onResult }) {
       controller.abort();
       if (!handedOff) api.delete(url).catch(() => {});
     };
-  }, [scan]);
+  }, [scan, endpoint, prescription]);
 
   async function start() {
     setError("");
     setReconnecting(false);
     setBusy(true);
     try {
-      const { data } = await api.post(ENDPOINTS.INVOICE_SCANS, {
+      const { data } = await api.post(endpoint, {
         branch,
-        use_vision: vision,
+        use_vision: prescription ? handwriting : vision,
       });
       if (!data.qr) {
-        await api.delete(scanUrl(data.id));
+        await api.delete(endpoint + data.id + "/");
         setError(
-          "Phone scanning needs a reachable server address. Check INVOICE_UPLOAD_ORIGIN or choose Back → Manual.",
+          prescription ? "Phone scanning needs a reachable server address. Upload a file below or choose Manual." : "Phone scanning needs a reachable server address. Check INVOICE_UPLOAD_ORIGIN or choose Back → Manual.",
         );
         return;
       }
@@ -143,11 +144,11 @@ export default function InvoiceScanner({ branch, onResult }) {
       {scan?.local_http && (
         <Alert status="warning">
           Local testing only. Connect your phone to the same trusted network.
-          Uploads are unencrypted, so use a sample bill.
+          Uploads are unencrypted, so use a sample document only.
         </Alert>
       )}
       {scan && reconnecting && (
-        <Alert status="warning">Reconnecting to the invoice server…</Alert>
+        <Alert status="warning">Reconnecting to the scan server…</Alert>
       )}
       {scan && (
         <Text fontSize="sm">
@@ -170,20 +171,20 @@ export default function InvoiceScanner({ branch, onResult }) {
       )}
       {scan &&
         (busy ? (
-          <Text role="status">Reading invoice… Keep this window open.</Text>
+          <Text role="status">Reading {documentName}… Keep this window open.</Text>
         ) : (
           <Stack align="center" spacing={3}>
             <Image
               width="min(100%, 300px)"
               src={"data:image/png;base64," + scan.qr}
-              alt="Scan to upload invoice from phone"
+              alt={`Scan to upload ${documentName} from phone`}
             />
             <Text textAlign="center">
               Open your phone camera and scan this QR code. Photograph the
-              invoice and tap Send to computer.
+              {documentName} and tap Send to computer.
             </Text>
             <Text fontSize="sm" role="status">
-              Waiting for your invoice… This code works once and expires in 10
+              Waiting for your {documentName}… This code works once and expires in 10
               minutes.
             </Text>
           </Stack>

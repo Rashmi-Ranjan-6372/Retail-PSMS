@@ -9,9 +9,10 @@ export const count = (rows, status) => rows.filter(row => row.status === status)
 export const unique = (rows, key) => new Set(rows.map(row => row[key]).filter(Boolean)).size;
 export const day = value => !value ? "" : /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : localDay(value);
 
-export function filterRows(rows, { query, status, from, to, branch }) {
+export function filterRows(rows, { query, status, from, to, branch, paymentMethod }) {
   const term = query.trim().toLowerCase();
   return rows.filter(row => (!branch || String(row.branch) === branch) && (!status || status === row.status)
+    && (!paymentMethod || row.methods?.includes(paymentMethod))
     && (!from || row.date >= from) && (!to || (row.date && row.date <= to))
     && (!term || Object.values(row).some(value => String(value ?? "").toLowerCase().includes(term))));
 }
