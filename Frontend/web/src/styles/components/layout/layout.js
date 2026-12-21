@@ -1,4 +1,4 @@
-import { gradients } from "../../common/colors";
+import { colors, gradients } from "../../common/colors";
 import { breakpoints } from "../../common/spacing";
 
 export const layoutWrapper = {
@@ -32,6 +32,8 @@ export const contentWrapper = {
 };
 
 export const pageWrapper = {
+  backgroundImage: `radial-gradient(circle 420px at 70px 70px, ${colors.roseGlow}, transparent),
+    radial-gradient(circle 380px at right 30px bottom 30px, ${colors.mintGlow}, transparent)`,
   flex: 1,
   minW: 0,
   minH: 0,

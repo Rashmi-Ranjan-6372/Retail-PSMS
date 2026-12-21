@@ -19,6 +19,9 @@ test("purchase stock includes free units and excludes cancelled invoices", () =>
   assert.equal(report.stats(rows)[2][1], 6);
   assert.equal(report.stats(rows)[3][1], money(20));
   assert.match(rows[0].lines, /A01/);
+  assert.equal(rows[0].batch_no, "A01");
+  const returns = inventoryRows(purchases["purchase-returns"], [{ items }]);
+  assert.equal(returns[0].batch_no, "A01");
 });
 
 test("supplier payments show amounts and individual references", () => {
@@ -42,20 +45,45 @@ test("reviewing scanned lines does not guess a strength or allow loose sales by 
   assert.equal(purchaseTotal([{ qty: 6, purchase_price: 110, discount: 3, gst: 5 }]), 672.21);
 });
 
+test("show saved supplier details once, keep conflicts and hide empty fields", async () => {
+  const { supplierDisplay } = await import("./catalog.js");
+  const saved = { name: "Example Pharma", phone: "123", city: "Pune" };
+  const printed = { name: "EXAMPLEPHARMA", phone: "456", state: "Maharashtra" };
+  assert.deepEqual(supplierDisplay("name", saved, printed), { value: saved.name, conflict: "" });
+  assert.deepEqual(supplierDisplay("phone", saved, printed), { value: "123", conflict: "456" });
+  assert.equal(supplierDisplay("city", saved, printed).value, "Pune");
+  assert.equal(supplierDisplay("state", saved, printed).value, "Maharashtra");
+  assert.equal(supplierDisplay("alternate_phone", saved, printed), null);
+});
+
+test("supplier review maps scanned details and matches GSTIN", async () => {
+  const { scannedSupplier, supplierForScan } = await import("./catalog.js");
+  const scan = { supplier: "Sunrise", supplier_gst_no: "27ABCDE1234F1Z5",
+    supplier_drug_license_no: "MH-123", supplier_address: "Main Road" };
+  const draft = scannedSupplier(scan);
+  assert.equal(draft.drug_license_no, "MH-123");
+  assert.equal(draft.address, "Main Road");
+  assert.equal(draft.email, "");
+  assert.equal(supplierForScan(scan, [{ id: 3, gst_no: "27abcde1234f1z5" }]), "3");
+});
+
 test("invoice drafts match suppliers and send master fields only for new records", async () => {
   const { supplierForScan, purchasePayload } = await import("./catalog.js");
   const suppliers = [{ id: 1, name: "Main Supplier", phone: "1234567890" }];
   assert.equal(supplierForScan({ supplier: "MAINSUPPLIER" }, suppliers), "1");
   assert.equal(supplierForScan({ supplier: "Other" }, suppliers), "new");
-  const form = { supplier: "new", supplierName: "Other", supplierPhone: "9876543210" };
+  const form = { supplier: "new", supplierDraft: { name: "Other", phone: "9876543210", email: "sales@example.org", gst_no: "" } };
   const line = { product: "4", batch_no: "AB16" };
   const draft = purchasePayload(form, [line], "scan", true);
   assert.equal(draft.new_supplier.name, "Other");
+  assert.equal(draft.new_supplier.email, "sales@example.org");
+  assert.equal(draft.new_supplier.gst_no, undefined);
   assert.equal(draft.items[0].product, "4");
   assert.equal("manufacture_date" in draft.items[0], false);
   assert.equal(draft.items[0].new_product, undefined);
   const existing = purchasePayload({ ...form, supplier: "1" }, [{ ...line, product: "4" }], "scan", true);
   assert.equal(existing.new_supplier, undefined);
+  assert.equal(existing.supplierDraft, undefined);
   assert.equal(existing.items[0].new_product, undefined);
 });
 

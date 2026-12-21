@@ -71,7 +71,7 @@ const RestoreBackup = lazy(
 
 import ProtectedRoute from "./ProtectedRoute";
 
-import { Layout } from "../components/common/layout";
+const Layout = lazy(() => import("../components/common/layout/Layout"));
 
 function SearchDestination({ component: Page, ...props }) {
   const { state, key } = useLocation();

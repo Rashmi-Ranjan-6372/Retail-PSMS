@@ -15,6 +15,7 @@ import {
   Text,
   Divider,
   useColorMode,
+  useMediaQuery,
   useToast,
 } from "@chakra-ui/react";
 
@@ -34,6 +35,7 @@ import BranchDropdown from "../../../pages/retailer/branch-management/BranchDrop
 import GlobalSearch from "../search/GlobalSearch";
 
 import navbar from "../../../styles/components/layout/navbar";
+import { breakpoints } from "../../../styles/common/spacing";
 import { notificationButton } from "../../../styles/components/buttons";
 import NotificationBell from "./NotificationBell";
 import { colors } from "../../../styles/common/colors";
@@ -107,6 +109,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
   const navigate = useNavigate();
   const toast = useToast();
   const [signingOut, setSigningOut] = useState(false);
+  const [showClock] = useMediaQuery(`(min-width: ${breakpoints["2xl"]})`, { ssr: false });
 
   const userRole = user?.role?.toLowerCase() || "";
 
@@ -173,7 +176,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
         <GlobalSearch key={location.key + ":" + userRole + ":" + searchAccount} role={userRole} account={searchAccount} />
       </Box>
 
-      <NavbarClock timeZone={branding.timezone} />
+      {showClock && <NavbarClock timeZone={branding.timezone} />}
 
       {/* Right Section */}
       <HStack spacing={{ base: 2, md: 3, xl: 4 }} flexShrink={0}>

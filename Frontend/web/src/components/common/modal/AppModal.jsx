@@ -26,6 +26,7 @@ const AppModal = ({
   size = "lg",
   gutter = modalContent["--modal-gutter"],
   closeOnOverlayClick = false,
+  blurOverlay = true,
 }) => {
   return (
     <Modal
@@ -36,7 +37,7 @@ const AppModal = ({
       isCentered
       closeOnOverlayClick={closeOnOverlayClick}
     >
-      <ModalOverlay sx={modalOverlay} />
+      <ModalOverlay sx={blurOverlay ? modalOverlay : { bg: modalOverlay.bg }} />
 
       <ModalContent sx={{ ...modalContent, "--modal-gutter": gutter }}>
         <ModalHeader sx={modalHeader}>{title}</ModalHeader>

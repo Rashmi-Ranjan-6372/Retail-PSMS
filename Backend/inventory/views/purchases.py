@@ -46,6 +46,7 @@ from inventory.serializers.stock_transaction_serializers import (
     StockTransactionSerializer,
 )
 from inventory.services.invoice_ocr_service import (
+    SUPPLIER_FIELDS,
     extract_invoice,
     normalize_invoice,
     parse_supplier_text,
@@ -63,9 +64,10 @@ from accounts.views import create_audit_log
 from subscriptions.utils import validate_product_subscription
 
 
-class NewSupplierInput(serializers.Serializer):
-    name = serializers.CharField(max_length=255)
-    phone = serializers.CharField(max_length=15)
+class NewSupplierInput(serializers.ModelSerializer):
+    class Meta:
+        model = Supplier
+        fields = ("name", "phone", *SUPPLIER_FIELDS)
 
 
 class NewProductInput(serializers.Serializer):
@@ -590,10 +592,12 @@ class InvoiceScanView(APIView):
         if result and result.get("text"):
             # Recover missed rows from pending scans without uploading the bill again.
             parsed = parse_supplier_text(result["text"])
+            for field in SUPPLIER_FIELDS:
+                key = "supplier_" + field
+                result.setdefault(key, parsed[key])
             if len(parsed["items"]) > len(result["items"]):
-                result = normalize_invoice(
-                    parsed, result["text"], result.get("warning", "")
-                )
+                # Keep the original file fingerprint and supplier details.
+                result["items"] = normalize_invoice(parsed)["items"]
         if result:
             result = {
                 **result,
@@ -619,7 +623,7 @@ class InvoiceScanView(APIView):
                         **active,
                         branches=scan.branch,
                         deleted_at__isnull=True,
-                    ).values("id", "name", "phone")
+                    ).values("id", "name", "phone", *SUPPLIER_FIELDS)
                 )
         response = Response({"result": result or None, "processing": scan.claimed})
         response["Cache-Control"] = "no-store"

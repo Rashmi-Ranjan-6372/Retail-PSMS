@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { compareText } from "../../../../../utils/sorting";
 import { Box, Button, Flex, HStack, Icon, Text as ChakraText, VStack } from "@chakra-ui/react";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { DataTable, InsightCard, StatusBadge, Text } from "../../../../../components/common";
@@ -59,11 +60,7 @@ const RetailerBranchesStockTable = ({ branches = [], usersAvailable, onRefresh, 
         const result =
           typeof leftValue === "number" && typeof rightValue === "number"
             ? leftValue - rightValue
-            : String(leftValue ?? "").localeCompare(
-                String(rightValue ?? ""),
-                undefined,
-                { numeric: true, sensitivity: "base" },
-              );
+            : compareText(leftValue ?? "", rightValue ?? "");
         return sort.direction === "asc" ? result : -result;
       }),
     [branches, sort],

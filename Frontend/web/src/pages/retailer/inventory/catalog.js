@@ -21,16 +21,17 @@ function overview(rows, today) {
     const key = row.branch + "/" + row.product + "/" + Boolean(row.loose_sale_allowed);
     if (!groups.has(key)) groups.set(key, {
       product_name: row.product_name, branch_name: row.branch_name, stock_unit: row.loose_sale_allowed ? "Piece" : "Pack",
-      batches: 0, available_qty: 0, expired: 0, reserved_qty: 0,
+      batchNumbers: [], available_qty: 0, expired: 0, reserved_qty: 0,
     });
     const group = groups.get(key);
-    group.batches++;
+    group.batchNumbers.push(row.batch_no || "—");
     group.reserved_qty += row.reserved_qty;
     if (row.expiry_date < today) group.expired += row.available_qty;
     else group.available_qty += row.available_qty;
   }
   return Array.from(groups.values(), row => ({
-    ...row, status: row.available_qty ? "Available" : "Out of stock",
+    ...row, batches: row.batchNumbers.length, batch_no: row.batchNumbers.join(", "),
+    status: row.available_qty ? "Available" : "Out of stock",
   }));
 }
 
@@ -38,7 +39,7 @@ export const inventory = {
   "stock-overview": {
     endpoint: ENDPOINTS.STOCK_BATCHES,
     subtitle: "Stock by product and branch. Available units exclude expired batches.",
-    columns: { product_name: "Product", branch_name: "Branch", stock_unit: "Unit", batches: "Batches",
+    columns: { product_name: "Product", batch_no: "Batch number", branch_name: "Branch", stock_unit: "Unit", batches: "Batches",
       available_qty: "Available", reserved_qty: "Reserved", expired: "Expired units", status: "Availability" },
     rows: overview,
     stats: rows => [["Product and branch pairs", rows.length], ["Batches", sum(rows, "batches")],

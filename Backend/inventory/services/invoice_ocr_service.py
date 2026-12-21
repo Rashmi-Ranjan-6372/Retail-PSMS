@@ -1,7 +1,9 @@
 import base64
 import calendar
 import json
+import os
 import re
+import shutil
 import subprocess
 from datetime import datetime
 from io import BytesIO
@@ -127,8 +129,11 @@ def jpeg_bytes(page):
 # =====================================================
 
 def read_printed_page(page):
+    executable = shutil.which("tesseract")
+    if not executable and os.name == "nt":
+        executable = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR" / "tesseract.exe"
     result = subprocess.run(
-        ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6"],
+        [executable or "tesseract", "stdin", "stdout", "-l", "eng", "--psm", "6"],
         input=jpeg_bytes(page), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         timeout=25, check=True,
     )
@@ -166,7 +171,9 @@ def invoice_date(value, expiry=False):
 # Read from fixed columns around the expiry. Never treat OLD MRP as a product.
 SUPPLIER_ROW = re.compile(
     r"^\s*\S{1,4}\s+(?P<hsn>\d{4,8})\s+(?P<name>.+?)\s+"
-    r"(?P<unit>(?:\d+(?:\.\d+)?\s*[a-z']+|[a-z]gm))\s+(?P<batch_no>\S+)\s+"
+    r"(?P<unit>(?:\d+(?:\.\d+)?\s*[a-z']+|[a-z]gm))"
+    # OCR can attach a table rule to the unit or insert it before the batch.
+    r"(?:[1Il|](?=\s+[=|]\s))?\s+(?:[=|]\s+)?(?P<batch_no>\S+)\s+"
     r"(?P<expiry_date>\d{1,2}[-/]\d{2,4})\s+(?P<qty>\d+)\s+"
     r"(?:(?P<free_qty>\d+)\s+)?(?P<mrp>\d+\.\d{1,2})\s+"
     r"(?P<purchase_price>\d+\.\d{1,2})\s+(?P<amount>\S+)"
@@ -178,6 +185,74 @@ def read_percentage(token):
     # Never guess a digit from a damaged column or accept a numeric prefix.
     match = re.fullmatch(r"(\d{1,3}(?:\.\d{1,2})?)%?", token)
     return match.group(1) if match and float(match.group(1)) <= 100 else ""
+
+
+SUPPLIER_FIELDS = (
+    "contact_person", "alternate_phone", "email", "gst_no", "drug_license_no",
+    "address", "city", "state", "pincode",
+)
+
+
+def supplier_header(text):
+    # Stop before buyer details or the product table, even on multi-page bills.
+    header = re.split(
+        r"(?i)\b(?:bill(?:ed)?\s*to|ship(?:ped)?\s*to|buyer|customer|consignee|"
+        r"party\s*(?:name|details)|sold\s*to|recipient|hsn)\b|(?im:^\s*(?:party|to)\s*:)",
+        text, maxsplit=1,
+    )[0][:2500]
+
+    def find(pattern):
+        match = re.search(pattern, header, re.I | re.M)
+        return match.group(1).strip() if match else ""
+
+    def labelled(label):
+        return find(r"\b(?:" + label + r")[ \t]*[:.-][ \t]*([^\n|]+?)"
+                    r"(?=[ \t]+(?:phone|mob|tel|email|e-mail|gstin|city|state|pin|address|d\.?l)\b|[|\n]|$)")
+
+    phones = []
+    for line in header.splitlines():
+        if re.search(r"(?i)\b(?:phone|mobile|mob|tel|cell|ph|contact)\b", line):
+            for number in re.findall(r"(?<!\w)(?:\+?91[ -]?)?(\d{5}[ -]?\d{5})(?!\w)", line):
+                number = re.sub(r"\D", "", number)
+                if number not in phones:
+                    phones.append(number)
+    name = labelled(r"(?:supplier\s+name|seller\s+name|vendor\s+name|supplier|seller|vendor)") or find(
+        r"([A-Z][A-Z .&]+(?:PHARMACEUTICALS|DISTRIBUTORS|AGENCIES))"
+    )
+    address = labelled(r"(?:supplier\s+)?address|addr")
+    # Unlabelled postal lines commonly follow the seller's trading name.
+    anchor = address or name
+    if anchor:
+        remaining = header.partition(anchor)[2].splitlines()[1:4]
+        for line in remaining:
+            line = line.strip()
+            if not line or re.search(
+                r"(?i)@|[:|]|\b(?:inv|invoice|bill|gst|gstin|dl|drug|licence|license|"
+                r"mob|mobile|tel|phone|ph|contact|email|date|bank|pan|hsn|batch|qty)\b|D\.L", line,
+            ):
+                break
+            if not address and not re.search(
+                r"(?i)\d|,|\b(?:road|street|lane|nagar|market|floor|complex|rd)\b", line,
+            ):
+                break
+            address = (address + "\n" + line).strip()
+    return {
+        "supplier": name,
+        "supplier_phone": phones[0] if phones else "",
+        "supplier_alternate_phone": phones[1] if len(phones) > 1 else "",
+        "supplier_contact_person": labelled(r"contact person|proprietor|prop"),
+        "supplier_email": find(r"([\w.+-]+@[\w.-]+\.[a-z]{2,})"),
+        "supplier_gst_no": find(r"\bGST(?:IN)?(?:[ \t]*NO)?[ .:#-]*([A-Z0-9]{15})\b").upper(),
+        "supplier_drug_license_no": find(
+            r"\b(?:drug[ \t]*)?(?:licen[cs]e|lic|d[ .]*l)\b\.?(?:[ \t]*nos?\.?)?[ :#-]*"
+            r"([A-Z0-9][\w./-]*(?:[ \t]*[,&][ \t]*[\w./-]+)*)"
+        ),
+        "supplier_address": address,
+        "supplier_city": labelled("city"),
+        "supplier_state": labelled("state"),
+        "supplier_pincode": find(r"\bPIN(?:[ \t]*CODE)?[ :.-]*(\d{6})\b") or
+                            next(iter(re.findall(r"\b\d{6}\b", address)), ""),
+    }
 
 
 def parse_supplier_text(text):
@@ -198,8 +273,7 @@ def parse_supplier_text(text):
                 item["amount"] = ""
             items.append(item)
     return {
-        "supplier": find(r"([A-Z][A-Z .&]+(?:PHARMACEUTICALS|DISTRIBUTORS|AGENCIES))"),
-        "supplier_phone": find(r"(?:PHONE|MOBILE|MOB)\s*(?:NO\.?)?\s*[:.-]?\s*(\d{10})\b"),
+        **supplier_header(text),
         "reference_no": find(r"INV(?:OICE)?\.?\s*NO\.?\s*[:#-]?\s*([\w/-]+)"),
         "invoice_date": find(r"DATE\s*:?\s*([\d/-]+)"),
         "bill_total": find(r"BILL TOTAL[^\n]*\n\s*[^\n]*?([\d,]+\.\d{2})\s*(?:\n|$)").replace(",", ""),
@@ -211,7 +285,8 @@ def parse_supplier_text(text):
 # Optional AI vision. Only send pages when explicitly selected.
 # =====================================================
 
-HEADER_FIELDS = ("supplier", "supplier_phone", "reference_no", "invoice_date", "bill_total")
+HEADER_FIELDS = ("supplier", "supplier_phone", "reference_no", "invoice_date", "bill_total",
+                 *("supplier_" + field for field in SUPPLIER_FIELDS))
 ITEM_FIELDS = ("name", "hsn", "unit", "batch_no", "expiry_date", "qty", "free_qty",
                "mrp", "purchase_price", "amount", "discount", "gst")
 
@@ -223,7 +298,9 @@ def read_with_vision(pages):
         f"Top-level string fields: {', '.join(HEADER_FIELDS)}. "
         f"items is an array of objects with string fields: {', '.join(ITEM_FIELDS)}. "
         "Use blank strings for unreadable fields. Never guess. Preserve every row separately. "
-        "supplier_phone must be the seller phone, never the customer phone. "
+        "All supplier fields must belong to the seller, never the buyer or delivery recipient. "
+        "supplier_gst_no is the seller GSTIN. Include all printed drug licence numbers in "
+        "supplier_drug_license_no. Keep the full multiline postal address and PIN code. "
         "unit is printed pack text, purchase_price is RATE per pack, amount is before discount, "
         "discount and gst are percentages. Use current MRP, ignore OLD MRP notes. "
         "Return plain numbers without currency symbols or commas. Blank FREE means 0. "
@@ -306,7 +383,8 @@ def normalize_invoice(invoice, text="", warning=""):
         cleaned = {}
         for key in fields:
             value = record.get(key)
-            cleaned[key] = str(value).strip()[:200] if isinstance(value, (str, int, float)) else ""
+            limit = 1000 if key == "supplier_address" else 255 if key in ("supplier", "supplier_contact_person", "supplier_email") else 200
+            cleaned[key] = str(value).strip()[:limit] if isinstance(value, (str, int, float)) else ""
         return cleaned
 
     result = clean_fields(invoice, HEADER_FIELDS)

@@ -197,7 +197,7 @@ const MenuItem = ({
       </Flex>
 
       {hasChildren && (
-        <Collapse in={isOpen} animateOpacity>
+        <Collapse in={isOpen} animateOpacity unmountOnExit animatePresenceProps={{ initial: false }}>
           <VStack align="stretch" spacing={1} sx={sidebar.sidebarSubMenu}>
             {item.children.map((child, index) => (
               <MenuItem

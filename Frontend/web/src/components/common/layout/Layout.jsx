@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import {
-  Flex, Box, Drawer, DrawerCloseButton, DrawerContent, DrawerOverlay, useMediaQuery,
+  Flex, Box, Center, Spinner, Drawer, DrawerCloseButton, DrawerContent, DrawerOverlay, useMediaQuery,
 } from "@chakra-ui/react";
 import { breakpoints } from "../../../styles/common/spacing";
 import { Outlet } from "react-router-dom";
@@ -17,12 +17,6 @@ import {
   pageWrapper,
   pageContent,
 } from "../../../styles/components/layout";
-
-import {
-  pageBackground,
-  blobOne,
-  blobTwo,
-} from "../../../styles/common/background";
 
 
 function CompactNavigation({ notifications, branding }) {
@@ -60,13 +54,14 @@ const Layout = () => {
         )}
 
         <Box sx={pageWrapper}>
-          <Box sx={pageBackground}>
-            <Box sx={blobOne} />
-            <Box sx={blobTwo} />
-          </Box>
-
           <Box sx={pageContent}>
-            <Outlet context={{ notifications, activity, branding }} />
+            <Suspense fallback={
+              <Center minH="60vh" role="status" aria-label="Loading page">
+                <Spinner color="teal.500" />
+              </Center>
+            }>
+              <Outlet context={{ notifications, activity, branding }} />
+            </Suspense>
           </Box>
         </Box>
       </Flex>

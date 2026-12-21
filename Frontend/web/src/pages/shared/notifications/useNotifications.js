@@ -40,11 +40,31 @@ export default function useNotifications() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const poll = () => refreshCount(controller.signal).catch(() => {});
-    poll();
-    const timer = window.setInterval(poll, 30_000);
+    let timer;
+    let pending = false;
+    const poll = async () => {
+      if (pending || document.hidden || controller.signal.aborted) return;
+      pending = true;
+      try {
+        await refreshCount(controller.signal);
+      } catch {
+        // Retry transient failures on the next visible poll.
+      } finally {
+        pending = false;
+        if (!document.hidden && !controller.signal.aborted) {
+          timer = window.setTimeout(poll, 30_000);
+        }
+      }
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden && !pending) timer = window.setTimeout(poll, 0);
+    };
+    document.addEventListener("visibilitychange", schedule);
+    schedule();
     return () => {
-      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", schedule);
+      window.clearTimeout(timer);
       controller.abort();
     };
   }, [refreshCount]);

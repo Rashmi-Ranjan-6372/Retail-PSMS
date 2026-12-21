@@ -68,14 +68,14 @@ function Lookup({ field, input, choices }) {
   );
 }
 
-export default function MasterForm({ section, row, onClose, onSaved, lookupOptions }) {
+export default function MasterForm({ section, row, onClose, onSaved, lookupOptions, invoiceBranch }) {
   const { user } = useAuth();
   const { fields, singular } = catalog[section];
   const [values, setValues] = useState(() => initialValues(fields, row));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [branch, setBranch] = useState("");
-  const chooseBranch = section === "suppliers" && !user.branch && !row.id;
+  const chooseBranch = section === "suppliers" && !user.branch && !row.id && !invoiceBranch;
 
   async function submit(event) {
     event.preventDefault();
@@ -85,6 +85,10 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
     try {
       const data = payload(fields, values);
       if (chooseBranch) data.branches = [Number(branch)];
+      if (invoiceBranch && section === "suppliers" && !row.id) {
+        data.branches = [Number(invoiceBranch.id)];
+        data.invoice_scan = invoiceBranch.scanId;
+      }
       const response = await save(section, row.id, data);
       onSaved(response.data?.data);
     } catch (err) {
@@ -115,6 +119,7 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
       }
     >
       <Stack sx={responsiveForm} as="form" id="master-editor" spacing={4} onSubmit={submit}>
+        {invoiceBranch && <Box fontWeight="semibold">Branch: {invoiceBranch.name}</Box>}
         <Grid {...fieldGrid}>
           {fields
             .filter((f) => !f.when || f.when(values))

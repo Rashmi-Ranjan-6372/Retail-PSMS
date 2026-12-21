@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { FaPlus } from "react-icons/fa";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
-import { AppModal, PageHeader, SelectInput, TextInput } from "../../../components/common";
+import { AppModal, PageHeader, SelectInput, TextArea, TextInput } from "../../../components/common";
 import { localDay } from "../../../utils/reporting";
 import { money } from "../../shared/reports/metrics";
 import { errorText } from "../../shared/records/errorText";
@@ -16,7 +16,7 @@ import { list } from "../masters/masterApi";
 import MasterForm from "../masters/MasterForm";
 import EntryChoices from "../inventory/EntryChoices";
 import InvoiceScanner from "./InvoiceScanner";
-import { packSalePrice, invoiceLines, purchasePayload, purchaseTotal, suggestInvoiceRates, supplierForScan } from "./catalog";
+import { packSalePrice, invoiceLines, purchasePayload, purchaseTotal, suggestInvoiceRates, supplierForScan, supplierDetails, scannedSupplier, supplierDisplay } from "./catalog";
 
 const blankLine = { qty: "1", free_qty: "0", discount: "0", gst: "0", loose_sale_allowed: "false", units_per_pack: "1" };
 const moneyField = { type: "number", step: "0.01", min: "0.01", max: "99999999.99" };
@@ -94,7 +94,7 @@ const InvoiceLine = memo(function InvoiceLine({
           onClick={() => { setReviewed(false); setLines(previous => previous.filter((_, index) => index !== i)); }}>Remove</OutlineButton>}
       </Flex>
       <Stack spacing={4}>
-        {line.name && <Text fontWeight="semibold">Invoice · {line.name} · {line.unit} · HSN {line.hsn || "—"}</Text>}
+        {line.name && <Text>Invoice · <strong>{line.name}</strong> · {line.unit} · HSN {line.hsn || "—"}</Text>}
         {scan && line.name && missingFields.length > 0 &&
           <Alert status="warning">Check the bill for missing {missingFields.join(", ")}.</Alert>}
         {line.expiry_date && line.expiry_date < today && <Alert status="error">Expired batch. Remove this line or correct the expiry date.</Alert>}
@@ -152,7 +152,45 @@ const InvoiceLine = memo(function InvoiceLine({
   );
 });
 
-function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }) {
+function SupplierReview({ scan, form, field, suppliers, createSupplier }) {
+  const creating = form.supplier === "new";
+  const selected = suppliers.find(row => String(row.id) === form.supplier);
+  const printed = scannedSupplier(scan);
+  return (
+    <Stack borderWidth="1px" borderRadius="md" spacing={3} p={3}>
+      <Text fontWeight="semibold">{creating ? "New supplier" : "Supplier details"}</Text>
+      {!selected && <Flex align="center" wrap="wrap" gap={3}>
+        <Text fontSize="sm">Select an existing supplier or add the scanned details to Masters.</Text>
+        <OutlineButton type="button" sx={formButton} leftIcon={<FaPlus />} onClick={createSupplier}>
+          Add to Supplier Masters
+        </OutlineButton>
+      </Flex>}
+      <Grid {...fieldGrid}>
+        {supplierDetails.map(([key, label, maxLength, type]) => {
+          const wide = key === "address" ? "1 / -1" : undefined;
+          if (creating) {
+            const Input = key === "address" ? TextArea : TextInput;
+            return <Box key={key} gridColumn={wide}>
+              <Input {...field(key, true)} label={label} type={type} maxLength={maxLength}
+                isRequired={key === "name" || key === "phone"} />
+            </Box>;
+          }
+          const detail = supplierDisplay(key, selected, printed);
+          if (!detail) return null;
+          return <Box key={key} gridColumn={wide} overflowWrap="anywhere">
+            <Text fontSize="xs" fontWeight="bold">{label}</Text>
+            <Text fontSize="sm" whiteSpace="pre-line">{detail.value}</Text>
+            {detail.conflict && <Text fontSize="sm" fontWeight="medium" color="orange.600" _dark={{ color: "orange.200" }}>
+              Invoice: {detail.conflict}
+            </Text>}
+          </Box>;
+        })}
+      </Grid>
+    </Stack>
+  );
+}
+
+function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct, createSupplier }) {
   const navigate = useNavigate();
   const [today] = useState(() => localDay(Date.now()));
   const suppliers = options.suppliers.filter(s => s.branches.includes(Number(form.branch)));
@@ -192,17 +230,11 @@ function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan,
     </Grid>
     {duplicate && <Alert status="error" role="alert">{duplicate}</Alert>}
     {scan && <>
-      {form.supplier === "new" && <Stack borderWidth="1px" borderRadius="md" spacing={3} p={3}>
-        <Text fontWeight="semibold">New supplier · saved to Masters on confirmation</Text>
-        <Grid {...fieldGrid}>
-          <TextInput label="Supplier name" maxLength={255} {...field("supplierName")} />
-          <TextInput label="Supplier phone" type="tel" maxLength={15} {...field("supplierPhone")} />
-        </Grid>
-      </Stack>}
-      <Text fontSize="sm">Confirmation saves the supplier, receives stock and attaches the original bill. Leave the printed reference blank to use the generated invoice number.</Text>
+      <SupplierReview {...{ scan, form, field, suppliers, createSupplier }} />
+      <Text fontSize="sm">Leave the printed reference blank to use the generated invoice number.</Text>
       {scan.warning && <Alert status="warning">{scan.warning}</Alert>}
       <Alert status="info">{scan.items.length
-        ? "Read " + scan.items.length + " rows from " + (scan.supplier || "an unidentified supplier") + ". Check for missing rows, incorrect values and product strengths."
+        ? "Read " + scan.items.length + " rows. Check for missing rows, incorrect values and product strengths."
         : "No product rows recognized. Try another photo, use AI vision or enter the bill manually."}</Alert>
       {scan.text && <details><summary>View extracted text</summary>
         <Box as="pre" overflow="auto" maxH="240px" fontSize="xs">{scan.text}</Box></details>}
@@ -247,6 +279,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
   const payment = report.endpoint === ENDPOINTS.PAYMENTS;
   const [options, setOptions] = useState(null);
   const [productEditor, setProductEditor] = useState(null);
+  const [addingSupplier, setAddingSupplier] = useState(false);
   const [scan, setScan] = useState(null);
   const [reviewed, setReviewed] = useState(false);
   const [mode, setMode] = useState(reviewId ? "automatic" : null);
@@ -280,8 +313,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
         setForm({
           branch, payment_method: "CASH",
           supplier: supplierForScan(result, suppliers),
-          supplierName: result.supplier,
-          supplierPhone: result.supplier_phone || "",
+          supplierDraft: scannedSupplier(result),
           reference_no: result.reference_no,
           invoice_date: result.invoice_date,
           bill_total: result.bill_total,
@@ -301,11 +333,15 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
     return () => controller.abort();
   }, [report, branchId, reviewId]);
 
-  const field = name => ({
-    name, isRequired: true, value: form[name] ?? "",
+  const field = (name, supplierField = false) => ({
+    name, isRequired: true, value: (supplierField ? form.supplierDraft[name] : form[name]) ?? "",
     onChange: event => {
       const value = event.target.value;
       setError("");
+      if (supplierField) {
+        setForm(prev => ({ ...prev, supplierDraft: { ...prev.supplierDraft, [name]: value } }));
+        return;
+      }
       setForm(prev => ({ ...prev, [name]: value, ...(name === "branch" && { supplier: "" }),
         ...(name === "payment" && { amount: "" }), ...(name === "batch" && { qty: "" }) }));
     },
@@ -418,12 +454,24 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
   if (reviewId) {
     return <Box minW={0}>
       {productForm}
+      {addingSupplier && <MasterForm section="suppliers" row={form.supplierDraft}
+        invoiceBranch={{ id: scan.branch, name: scan.branch_name, scanId: reviewId }}
+        onClose={() => setAddingSupplier(false)}
+        onSaved={saved => {
+          setOptions(prev => ({ ...prev, suppliers: [...prev.suppliers, saved] }));
+          setForm(prev => ({ ...prev, supplier: String(saved.id) }));
+          setReviewed(false);
+          setError("");
+          setAddingSupplier(false);
+          toast({ status: "success", title: saved.name + " added to Supplier Masters" });
+        }} />}
       <PageHeader title="Review scanned invoice" subtitle="Check each product against the supplier bill before receiving stock.">
         <OutlineButton sx={formButton} onClick={close} isDisabled={saving}>Stock overview</OutlineButton>
       </PageHeader>
       {!options && !error && <Text role="status">Loading invoice…</Text>}
       {options && <Stack sx={responsiveForm} as="form" spacing={5} onSubmit={submit} onChangeCapture={() => setReviewed(false)}>
-        <Invoice duplicate={duplicate} {...{ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }} />
+        <Invoice duplicate={duplicate} createSupplier={() => setAddingSupplier(true)}
+          {...{ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }} />
         <Flex sx={formActions}>
           <Box flex="1 1 14rem" minW={0}>
             <Text fontWeight="bold">{lines.length} items · {money(purchaseTotal(lines))}</Text>

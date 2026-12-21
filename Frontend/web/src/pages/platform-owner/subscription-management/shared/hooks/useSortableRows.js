@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { compareText } from "../../../../../utils/sorting";
 
 const compareValues = (left, right) => {
   if (left == null || left === "") return right == null || right === "" ? 0 : 1;
@@ -10,10 +11,7 @@ const compareValues = (left, right) => {
     return leftNumber - rightNumber;
   }
 
-  return String(left).localeCompare(String(right), undefined, {
-    numeric: true,
-    sensitivity: "base",
-  });
+  return compareText(left, right);
 };
 
 const useSortableRows = (rows, initialKey, initialDirection = "asc") => {

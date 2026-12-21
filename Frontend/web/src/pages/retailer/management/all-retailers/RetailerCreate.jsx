@@ -27,6 +27,9 @@ const RetailerCreate = ({ modal, onClose, onCreated }) => {
     } catch (error) {
       modal.failure();
       const responseData = error?.response?.data;
+      if (error.response?.status === 400 && responseData?.errors) {
+        return responseData.errors;
+      }
       const emailErrors = responseData?.errors?.email ?? responseData?.email;
       const emailErrorText = Array.isArray(emailErrors)
         ? emailErrors.join(" ")
@@ -52,6 +55,7 @@ const RetailerCreate = ({ modal, onClose, onCreated }) => {
 
       const errorMessage =
         responseData?.message ||
+        responseData?.detail ||
         responseData?.error ||
         (typeof responseData === "object"
           ? Object.entries(responseData || {})

@@ -5,6 +5,11 @@ const common = { branch_name: "Branch", supplier_name: "Supplier" };
 const total = (rows, key) => money(rows.reduce((sum, row) => sum + Math.round(row[key] * 100), 0) / 100);
 const status = value => label(value?.toLowerCase());
 
+export function itemDetails(item) {
+  const extra = item.free_qty ? " + " + item.free_qty + " free" : "";
+  return [item.batch_no, item.qty + extra + " × " + money(item.purchase_price ?? item.unit_price)].join(" · ");
+}
+
 function rows(records) {
   return records.map(row => ({
     ...row, status: status(row.status), invoice_number: row.invoice_details?.invoice_number || row.transaction_no,
@@ -12,10 +17,8 @@ function rows(records) {
       day(entry.transaction_date), entry.transaction_no, entry.transaction_type === "REVERSAL" ? "Reversal" : "",
       entry.payment_method.replaceAll("_", " "), money(entry.amount), entry.reference_no,
     ].filter(Boolean).join(" · ")).join(", ") || "—",
-    lines: row.items?.map(item => {
-      const extra = item.free_qty ? " + " + item.free_qty + " free" : "";
-      return [item.product_name, item.batch_no, item.qty + extra + " × " + money(item.purchase_price ?? item.unit_price)].join(" · ");
-    }).join(", "),
+    batch_no: row.items?.map(item => item.batch_no || "—").join(", ") || "—",
+    lines: row.items?.map(item => [item.product_name, itemDetails(item)].join(" · ")).join(", "),
     units: row.items?.reduce((sum, item) => sum + item.qty + item.free_qty, 0),
   }));
 }
@@ -24,8 +27,8 @@ export const purchases = {
   "purchases-list": {
     endpoint: ENDPOINTS.PURCHASES, filename: "purchases", action: "Add purchase",
     subtitle: "Receive stock from suppliers and review invoice totals.",
-    columns: { date: "Date", transaction_no: "Purchase", invoice_number: "Invoice number", reference_no: "Supplier reference", ...common,
-      lines: "Items and batches", units: "Units", total_amount: "Amount", status: "Status" },
+    columns: { date: "Date", transaction_no: "Purchase", invoice_number: "Invoice number", ...common,
+      lines: "Items and batches", batch_no: "Batch number", units: "Units", total_amount: "Amount", status: "Status" },
     currency: ["total_amount"], rows,
     stats(records) {
       const posted = records.filter(row => row.status === "Posted");
@@ -36,7 +39,7 @@ export const purchases = {
   "purchase-returns": {
     endpoint: ENDPOINTS.PURCHASE_RETURNS, filename: "purchase-returns", action: "Return stock",
     subtitle: "Review returns to suppliers. Return values are tracked separately from bill payments.",
-    columns: { date: "Date", return_no: "Return", ...common, lines: "Items and batches",
+    columns: { date: "Date", return_no: "Return", ...common, lines: "Items and batches", batch_no: "Batch number",
       units: "Units", total_amount: "Value", status: "Status", remarks: "Reason" },
     currency: ["total_amount"], rows,
     stats(records) {
@@ -111,10 +114,40 @@ export function invoiceLines(items, products) {
   }));
 }
 
+export const supplierDetails = [
+  ["name", "Supplier name", 255],
+  ["phone", "Supplier phone", 15, "tel"],
+  ["alternate_phone", "Alternate phone", 15, "tel"],
+  ["email", "Supplier email", 254, "email"],
+  ["contact_person", "Contact person", 255],
+  ["gst_no", "GSTIN", 20],
+  ["drug_license_no", "Drug licence number", 50],
+  ["city", "City", 100],
+  ["state", "State", 100],
+  ["pincode", "PIN code", 10],
+  ["address", "Supplier address", 1000],
+];
+
+export const scannedSupplier = scan => Object.fromEntries(
+  supplierDetails.map(([key]) => [key, scan[key === "name" ? "supplier" : "supplier_" + key] || ""]),
+);
+
+const compact = value => String(value || "").toLowerCase().replace(/\s/g, "");
+
+export function supplierDisplay(key, saved, printed) {
+  const master = saved?.[key]?.trim();
+  const invoice = printed[key]?.trim();
+  if (!master && !invoice) return null;
+  return {
+    value: master || invoice,
+    conflict: master && invoice && compact(master) !== compact(invoice) ? invoice : "",
+  };
+}
+
 // Supplier OCR often joins words. Never collapse spaces in medicine names.
 export function supplierForScan(scan, suppliers) {
-  const compact = value => String(value || "").toLowerCase().replace(/\s/g, "");
   const matches = suppliers.filter(row =>
+    (scan.supplier_gst_no && compact(row.gst_no) === compact(scan.supplier_gst_no)) ||
     (scan.supplier_phone && row.phone === scan.supplier_phone) ||
     (scan.supplier && compact(row.name) === compact(scan.supplier)));
   if (matches.length > 1) return "";
@@ -127,9 +160,9 @@ export function packSalePrice(line) {
 }
 
 export function purchasePayload(form, lines, reviewId, reviewed) {
-  const { supplier, supplierName, supplierPhone, ...invoice } = form;
+  const { supplier, supplierDraft, ...invoice } = form;
   const supplierFields = supplier === "new"
-    ? { new_supplier: { name: supplierName, phone: supplierPhone } }
+    ? { new_supplier: Object.fromEntries(Object.entries(supplierDraft).filter(([, value]) => value.trim())) }
     : { supplier };
   const items = lines.map(line => ({
     ...line,

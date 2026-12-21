@@ -3,6 +3,7 @@ import { Flex, useToast } from "@chakra-ui/react";
 import { DataTable, Pagination, TableLoader, Text } from "../../../../../components/common";
 import { colors } from "../../../../../styles/common/colors";
 import createRetailerColumns from "./retailerTableColumns";
+import { compareText } from "../../../../../utils/sorting";
 
 const ROWS_PER_PAGE = 10;
 
@@ -31,11 +32,7 @@ const RetailerTable = ({
         ) {
           result = leftValue - rightValue;
         } else {
-          result = String(leftValue ?? "").localeCompare(
-            String(rightValue ?? ""),
-            undefined,
-            { numeric: true, sensitivity: "base" },
-          );
+          result = compareText(leftValue ?? "", rightValue ?? "");
         }
         return sort.direction === "asc" ? result : -result;
       }),

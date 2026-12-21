@@ -10,11 +10,13 @@ const batch = {
 
 test("overview separates branches and excludes expired units from availability", () => {
   const rows = inventoryRows(inventory["stock-overview"], [
-    batch, { ...batch, expiry_date: "2026-12-15" },
+    { ...batch, batch_no: "A01" }, { ...batch, batch_no: "B02", expiry_date: "2026-12-15" },
     { ...batch, branch: 2, branch_name: "Second", available_qty: 0 },
   ], "2026-12-16");
   assert.equal(rows.length, 2);
   assert.equal(rows[0].batches, 2);
+  assert.equal(rows[0].batch_no, "A01, B02");
+  assert.equal(rows[1].batch_no, "—");
   assert.equal(rows[0].available_qty, 5);
   assert.equal(rows[0].expired, 5);
   assert.equal(rows[1].status, "Out of stock");

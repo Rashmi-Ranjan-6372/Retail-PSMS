@@ -4,7 +4,7 @@ from django.db.models import ProtectedError
 from django.utils import timezone
 
 from rest_framework.views import APIView
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError, PermissionDenied
@@ -154,10 +154,22 @@ class SupplierCreateAPIView(APIView):
 
         # ================= SERIALIZER =================
 
-        serializer = SupplierSerializer(
-            data=request.data,
-            context=get_supplier_serializer_context(request, retailer),
-        )
+        context = get_supplier_serializer_context(request, retailer)
+        if "invoice_scan" in request.data:
+            from inventory.models.stock_transaction_models import InvoiceScan
+
+            scan_id = serializers.UUIDField().run_validation(request.data["invoice_scan"])
+            scan = InvoiceScan.objects.select_related("branch").filter(
+                pk=scan_id, requested_by=user, expires_at__gt=timezone.now(),
+                branch__retailer=retailer, branch__is_active=True, branch__deleted_at__isnull=True,
+            ).first()
+            if (not scan or not scan.result or scan.result.get("prescription")
+                    or scan.result.get("error") or request.data.get("branches") != [scan.branch_id]
+                    or (user.role != "superadmin" and user.branch_id != scan.branch_id)):
+                raise ValidationError({"branches": "Select a valid invoice for this branch."})
+            context["invoice_branch"] = scan.branch
+
+        serializer = SupplierSerializer(data=request.data, context=context)
 
         serializer.is_valid(raise_exception=True)
 

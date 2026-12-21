@@ -24,6 +24,7 @@ function columnsFor(report, actions) {
       const value = row[accessor];
       const Cell = report.cells?.[accessor];
       if (Cell) return <Cell row={row} {...actions} />;
+      if (accessor === "product_name" && value) return <strong>{value}</strong>;
       if (accessor === "status") return <StatusBadge status={badgeColors[value] ?? "info"}>{value}</StatusBadge>;
       if (value != null && (accessor === "amount" || report.currency?.includes(accessor))) return money(value);
       return value ?? "—";
