@@ -1,7 +1,9 @@
+from reports.periods import resolve_year
+from config.pagination import paginate
 from django.db.models import QuerySet
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from branches.models import Branch
@@ -88,14 +90,11 @@ class BaseReportView(APIView):
 
         return retailer, branch
 
-    def get_required_param(self, request, parameter):
-
+    def ledger_filter(self, request, parameter):
         value = request.query_params.get(parameter)
-
         if not value:
             return None
-
-        return value
+        return serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(value)
 
     def serialize_report(self, data, serializer_class=None):
 
@@ -118,6 +117,12 @@ class BaseReportView(APIView):
         serializer_class=None,
     ):
 
+        pagination = {}
+        if isinstance(data, (list, tuple, QuerySet)):
+            data, pagination = paginate(self.request, data)
+        elif isinstance(data, dict) and isinstance(data.get("data"), (list, tuple, QuerySet)):
+            rows, pagination = paginate(self.request, data["data"])
+            data = {**data, "data": rows}
         serialized_data = self.serialize_report(
             data=data,
             serializer_class=serializer_class,
@@ -127,6 +132,7 @@ class BaseReportView(APIView):
             {
                 "success": True,
                 "message": message,
+                **pagination,
                 "data": serialized_data,
             },
             status=status.HTTP_200_OK,
@@ -164,6 +170,7 @@ class AnalyticsView(BaseReportView):
         data = AnalyticsService.get_analytics(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -191,32 +198,20 @@ class CustomerLedgerView(BaseReportView):
 
         retailer, branch = self.get_report_scope(request)
 
-        customer_id = self.get_required_param(
-            request,
-            "customer",
-        )
-
-        if not customer_id:
-            return Response(
-                {
-                    "success": False,
-                    "message": "Customer ID is required.",
-                    "data": None,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        customer_id = self.ledger_filter(request, "customer")
 
         data = CustomerLedgerService.get_customer_ledger(
             customer_id=customer_id,
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
             request,
             "CustomerLedger",
             customer_id,
-            f"Viewed Customer Ledger for Customer {customer_id}",
+            f"Viewed Customer Ledger for Customer {customer_id}" if customer_id else "Viewed all customer ledgers",
         )
 
         return self.report_response(
@@ -316,6 +311,7 @@ class GSTReportView(BaseReportView):
         data = GSTReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -375,8 +371,10 @@ class PaymentReportView(BaseReportView):
         data = PaymentReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
+        data["data"] = data["data"].values()
         self.audit_report(
             request,
             "PaymentReport",
@@ -401,32 +399,20 @@ class ProductLedgerView(BaseReportView):
 
         retailer, branch = self.get_report_scope(request)
 
-        product_id = self.get_required_param(
-            request,
-            "product",
-        )
-
-        if not product_id:
-            return Response(
-                {
-                    "success": False,
-                    "message": "Product ID is required.",
-                    "data": None,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        product_id = self.ledger_filter(request, "product")
 
         data = ProductLedgerService.get_product_ledger(
             product_id=product_id,
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
             request,
             "ProductLedger",
             product_id,
-            f"Viewed Product Ledger for Product {product_id}",
+            f"Viewed Product Ledger for Product {product_id}" if product_id else "Viewed all product ledgers",
         )
 
         return self.report_response(
@@ -451,6 +437,7 @@ class ProfitLossView(BaseReportView):
             include_profit=request.user.role == "superadmin",
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -481,6 +468,7 @@ class PurchaseReportView(BaseReportView):
         data = PurchaseReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -511,6 +499,7 @@ class PurchaseReturnReportView(BaseReportView):
         data = PurchaseReturnReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -541,8 +530,10 @@ class ReceiptReportView(BaseReportView):
         data = ReceiptReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
+        data["data"] = data["data"].values()
         self.audit_report(
             request,
             "ReceiptReport",
@@ -577,6 +568,7 @@ class SalesReportView(BaseReportView):
             filters=filters,
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -607,6 +599,7 @@ class SalesReturnReportView(BaseReportView):
         data = SalesReturnReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -637,6 +630,7 @@ class StockAdjustmentReportView(BaseReportView):
         data = StockAdjustmentReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -696,6 +690,7 @@ class StockTransferReportView(BaseReportView):
         data = StockTransferReportService.get_report(
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
@@ -722,32 +717,20 @@ class SupplierLedgerView(BaseReportView):
 
         retailer, branch = self.get_report_scope(request)
 
-        supplier_id = self.get_required_param(
-            request,
-            "supplier",
-        )
-
-        if not supplier_id:
-            return Response(
-                {
-                    "success": False,
-                    "message": "Supplier ID is required.",
-                    "data": None,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        supplier_id = self.ledger_filter(request, "supplier")
 
         data = SupplierLedgerService.get_supplier_ledger(
             supplier_id=supplier_id,
             retailer=retailer,
             branch=branch,
+            year=resolve_year(request, retailer, branch),
         )
 
         self.audit_report(
             request,
             "SupplierLedger",
             supplier_id,
-            f"Viewed Supplier Ledger for Supplier {supplier_id}",
+            f"Viewed Supplier Ledger for Supplier {supplier_id}" if supplier_id else "Viewed all supplier ledgers",
         )
 
         return self.report_response(
@@ -755,3 +738,10 @@ class SupplierLedgerView(BaseReportView):
             message="Supplier ledger retrieved successfully.",
             serializer_class=SupplierLedgerSerializer,
         )
+
+
+class FinancialSummaryView(BaseReportView):
+    def get(self, request):
+        from reports.periods import year_summary
+        retailer, branch = self.get_report_scope(request)
+        return Response({"data": year_summary(request, retailer, branch)})

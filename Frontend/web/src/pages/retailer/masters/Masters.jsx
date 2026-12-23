@@ -1,3 +1,4 @@
+import Pagination from "../../../components/common/table/Pagination";
 import DownloadButton from "../../../components/common/buttons/DownloadButton";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Flex, Stack, Text } from "@chakra-ui/react";
@@ -41,17 +42,19 @@ export default function Masters({ section }) {
 
 // Supplier details show confirmed purchases, including bills entered manually.
 function SupplierInvoices({ row }) {
-  const [invoices, setInvoices] = useState(null);
+  const [params, setParams] = useState({ page: 1, page_size: 10 });
+  const [result, setResult] = useState(null);
+  const invoices = result?.data;
   const [failed, setFailed] = useState(false);
   const endpoint = ENDPOINTS.SUPPLIER_INVOICES(row.id);
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get(endpoint, { signal: controller.signal })
-      .then(response => setInvoices(response.data))
+    api.get(endpoint, { signal: controller.signal, params })
+      .then(response => { if (!controller.signal.aborted) setResult(response.data); })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [endpoint]);
+  }, [endpoint, params]);
 
   async function downloadInvoice(file) {
     const response = await api.get(endpoint + file.id + "/", { responseType: "blob" });
@@ -81,5 +84,11 @@ function SupplierInvoices({ row }) {
         {!invoice.files.length && <Text fontSize="sm">No original attached</Text>}
       </Box>
     ))}
+    {result && <Pagination page={result.page} count={result.count} pageSize={result.page_size}
+      onChange={(page, page_size) => {
+        setFailed(false);
+        setResult(null);
+        setParams({ page, page_size });
+      }} />}
   </Stack>;
 }

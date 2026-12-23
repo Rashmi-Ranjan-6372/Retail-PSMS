@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from config.fsm import set_active
 from rest_framework import generics, status
 from rest_framework.response import Response
@@ -115,6 +116,7 @@ class ManufacturerListView(generics.ListAPIView):
 
         queryset = self.get_queryset()
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = self.get_serializer(
             queryset,
             many=True
@@ -122,7 +124,7 @@ class ManufacturerListView(generics.ListAPIView):
 
         return Response({
             "success": True,
-            "count": queryset.count(),
+            **pagination,
             "data": serializer.data
         })
 

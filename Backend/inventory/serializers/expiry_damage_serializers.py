@@ -9,6 +9,9 @@ class ExpiryDamageSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product", read_only=True, allow_null=True)
     batch_no = serializers.CharField(source="batch.batch_no", read_only=True, allow_null=True)
 
+    supplier_name = serializers.CharField(source="batch.supplier.name", read_only=True, allow_null=True)
+    recorded_by = serializers.CharField(source="created_by.username", read_only=True, allow_null=True)
+
     class Meta:
         model = ExpiryDamage
 

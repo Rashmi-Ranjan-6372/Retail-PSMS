@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, AlertIcon, Box, Button, Checkbox, Flex, Grid, Input, Stack, Text, useToast } from "@chakra-ui/react";
 import { FaPlus } from "react-icons/fa";
 import api from "../../../api/api";
+import { readCollection } from "../../../api/collection";
 import { ENDPOINTS } from "../../../api/endpoints";
 import { AccentButton, AppModal, OutlineButton, PageHeader, SelectInput, TextInput } from "../../../components/common";
 import { localDay } from "../../../utils/reporting";
@@ -25,9 +26,10 @@ async function loadChoices(endpoint, signal, branchId) {
   const inBranch = row => !branchId || String(row.branch) === branchId;
   if (endpoint === ENDPOINTS.SALES) {
     const [branches, customers, batches] = await Promise.all([
-      list("branches", true, signal), list("customers", true, signal), allRecords(ENDPOINTS.STOCK_BATCHES, signal),
+      list("branches", true, signal), list("customers", true, signal),
+      readCollection(api, ENDPOINTS.STOCK_BATCHES, signal, { sellable: true }),
     ]);
-    return { branches: branches.filter(row => !branchId || String(row.id) === branchId), customers, batches, today: localDay(Date.now()) };
+    return { branches: branches.filter(row => !branchId || String(row.id) === branchId), customers, batches };
   }
   const sales = (await allRecords(ENDPOINTS.SALES, signal)).filter(inBranch);
   if (endpoint === ENDPOINTS.RECEIPTS) {
@@ -57,12 +59,14 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
           <CustomerSearch key={form.branch} customers={options.customers} branch={form.branch}
             query={form.search || ""} onChange={onCustomer} />
         </Grid>
+        {options.customers.filter(row => String(row.customer.id) === form.customer && row.credit_limit != null)
+          .map(row => <Text key={row.id} fontSize="sm">Credit limit {money(row.credit_limit)}</Text>)}
         {form.customer && form.branch && <PreviousDues key={form.branch + "-" + form.customer}
           customer={form.customer} branch={form.branch} included={!!form.dues} onInclude={onInclude}
           currentDue={form.partial ? total - Number(form.paid_amount) : 0} />}
         {newMobile ? (
           <Stack spacing={3} borderWidth="1px" borderRadius="lg" p={3}>
-            <Text role="status" fontSize="sm">Completing this sale will save {newMobile} as a new customer at this branch.</Text>
+            <Text role="status" fontSize="sm">Complete the sale to save {newMobile} in Masters → Customers for this branch.</Text>
             <TextInput label="Customer name (optional)" {...field("customer_name")} isRequired={false} maxLength={150} />
           </Stack>
         ) : form.search?.trim() && !form.customer && (
@@ -79,6 +83,12 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
         </>}
         {lines.map((line, index) => {
           const { product, parts, paise, qty: unitsSold } = allocations[index];
+          if (!product) return <Alert key={line.product} status="error" gap={2}>
+            No unexpired stock remains for this item.
+            <Button type="button" onClick={() => setLines(rows => rows.filter(row => row.product !== line.product))}>
+              Remove
+            </Button>
+          </Alert>;
           const qty = Number(line.qty);
           const limit = quantityLimit(product, line);
           const strip = line.sellAs === "strip";
@@ -130,7 +140,7 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
                 onClick={() => setLines(lines.filter((_, i) => i !== index))}>Remove</Button>
             </Flex>
             <Stack spacing={1} borderTopWidth="1px" pt={2} fontSize="sm">
-              <Text>{product.available} {product.stripSize ? "tablets" : unit + "s"} available · FIFO</Text>
+              <Text>{product.available} {product.stripSize ? "tablets" : unit + "s"} available · Earliest expiry first</Text>
               {product.stripSize && parts.length > 0 && (
                 <Text fontWeight="semibold" aria-live="polite">
                   Selling {unitsSold} tablets · Remaining after sale {product.available - unitsSold} tablets
@@ -249,7 +259,21 @@ export function Entry({ branchId, report, close, onSaved }) {
   function onInclude(dues) {
     setForm(prev => ({ ...prev, dues }));
   }
-  const products = useMemo(() => stockByProduct(options?.batches || [], form.branch, options?.today), [options, form.branch]);
+  const [today, setToday] = useState(() => localDay(Date.now()));
+  useEffect(() => {
+    if (!checkout) return;
+    const refreshDay = () => setToday(localDay(Date.now()));
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const timer = setTimeout(refreshDay, midnight.getTime() - Date.now());
+    window.addEventListener("focus", refreshDay);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", refreshDay);
+    };
+  }, [checkout, today]);
+
+  const products = useMemo(() => stockByProduct(options?.batches || [], form.branch, today), [options, form.branch, today]);
   const allocations = lines.map(line => allocateLine(line, products));
   const total = checkoutTotal(allocations, form.discount);
   const payable = Number((total + previousTotal(form.dues || [])).toFixed(2));
@@ -272,7 +296,9 @@ export function Entry({ branchId, report, close, onSaved }) {
         paid_amount: (customer || newMobile) && form.partial ? paid_amount : payable.toFixed(2),
       } : receipt ? { sales, paid_amount, payment_method, remarks } : { sales, item, qty, reason, restock: Boolean(restock) };
       const { data } = await api.post(checkout ? ENDPOINTS.SALES : receipt ? ENDPOINTS.COLLECT_RECEIPT : ENDPOINTS.POST_SALES_RETURN, payload);
-      toast({ status: "success", title: checkout ? "Sale saved · " + data.data.invoice_no
+      toast({ status: "success",
+        description: checkout && data.customer_created ? "New customer saved in Masters → Customers." : undefined,
+        title: checkout ? "Sale saved · " + data.data.invoice_no
         : receipt ? "Receipt saved · " + data.receipt_no : "Return saved · Refund " + money(data.refund_amount) });
       if (checkout) {
         onSaved(data.data);

@@ -4,9 +4,8 @@ from django.db.models.functions import TruncDate
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.db.models import Sum, Count, Max, OuterRef, Subquery
+from django.db.models import Prefetch, Sum, Count, Max, OuterRef, Subquery, F
 from django.db.models.functions import Coalesce
-from django.utils.timezone import now
 
 from expenses.models import Expense
 from inventory.models.sales_models import Sales
@@ -17,6 +16,7 @@ from inventory.models.sales_return_item_models import SalesReturnItem
 from inventory.models.stock_transaction_models import StockTransaction
 from inventory.models.stock_transaction_item_models import StockTransactionItem
 from inventory.models.stock_batch_models import StockBatch
+from inventory.models.expiry_damage_models import ExpiryDamage, ExpiredStockAction
 from inventory.models.stock_adjustment_models import StockAdjustment
 from inventory.models.stock_transfer_models import StockTransfer
 
@@ -36,7 +36,7 @@ LOW_STOCK_THRESHOLD = 10
 # =====================================================
 
 
-def apply_report_scope(queryset, retailer=None, branch=None):
+def apply_report_scope(queryset, retailer=None, branch=None, year=None):
     """
     Apply retailer and branch filters.
 
@@ -62,6 +62,8 @@ def apply_report_scope(queryset, retailer=None, branch=None):
             branch_id=branch.id,
         )
 
+    if year:
+        queryset = queryset.filter(created_at__date__range=(year.start_date, year.end_date))
     return queryset
 
 
@@ -97,12 +99,13 @@ def validate_report_dates(from_date=None, to_date=None):
 class AnalyticsService:
 
     @staticmethod
-    def get_analytics(retailer=None, branch=None):
+    def get_analytics(retailer=None, branch=None, year=None):
 
         sales_queryset = apply_report_scope(
             Sales.objects.all(),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         purchase_queryset = apply_report_scope(
@@ -111,6 +114,7 @@ class AnalyticsService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         total_sales = get_decimal_sum(
@@ -151,18 +155,34 @@ class AnalyticsService:
 # =====================================================
 
 
+def invoices_at_year_end(rows, year):
+    if not year or year.end_date >= localdate():
+        return rows
+
+    # Reconstruct historical dues without changing the saved invoices.
+    returns = SalesReturn.objects.filter(created_at__date__lte=year.end_date)
+    rows = rows.prefetch_related(None).prefetch_related(Prefetch("sales_returns", queryset=returns))
+    receipts = Receipt.objects.filter(
+        reference_no__in=rows.values("invoice_no"), created_at__date__gt=year.end_date,
+        retailer_id=year.retailer_id,
+    ).values("branch_id", "customer_id", "reference_no").annotate(paid=Sum("paid_amount"))
+    payments = {(r["branch_id"], r["customer_id"], r["reference_no"]): r["paid"] for r in receipts}
+    for invoice in rows:
+        paid = payments.get((invoice.branch_id, invoice.customer_id, invoice.invoice_no), 0)
+        invoice.paid_amount -= paid
+        invoice.due_amount += paid
+    return list(rows)
+
+
 class CustomerLedgerService:
 
     @staticmethod
     def get_customer_ledger(
-        customer_id,
+        customer_id=None,
         retailer=None,
         branch=None,
+        year=None,
     ):
-
-        if not customer_id:
-            raise ValidationError("Customer ID is required.")
-
         queryset = apply_report_scope(
             Sales.objects.prefetch_related("sales_returns").select_related(
                 "customer",
@@ -170,11 +190,14 @@ class CustomerLedgerService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
-        return queryset.filter(
-            customer_id=customer_id,
-        ).order_by("-created_at")
+        # Walk-in invoices have no customer ledger.
+        queryset = queryset.filter(customer__isnull=False, is_deleted=False)
+        if customer_id is not None:
+            queryset = queryset.filter(customer_id=customer_id)
+        return invoices_at_year_end(queryset.order_by("-created_at", "-pk"), year)
 
 
 # =====================================================
@@ -185,18 +208,34 @@ class CustomerLedgerService:
 class DashboardService:
 
     @staticmethod
-    def operating_expenses(retailer, branch, day=None):
+    def stock_losses(retailer, branch, day=None, year=None):
+        losses = apply_report_scope(ExpiryDamage.objects.all(), retailer, branch, year)
+        returns = apply_report_scope(ExpiredStockAction.objects.filter(supplier_return__isnull=False),
+                                     retailer, branch, year)
+        if day:
+            losses = losses.filter(created_at__date=day)
+            returns = returns.filter(created_at__date=day)
+        # Disposals already have a loss row. Supplier returns lose only the uncredited amount.
+        return (get_decimal_sum(losses, "total_loss") + get_decimal_sum(returns, "cost")
+                - get_decimal_sum(returns, "credit"))
+
+    @staticmethod
+    def operating_expenses(retailer, branch, day=None, year=None):
         rows = apply_report_scope(Expense.objects.filter(
             scope="retailer", status__in=["approved", "partially_paid", "paid"],
         ), retailer, branch)
+        if year:
+            rows = rows.filter(expense_date__range=(year.start_date, year.end_date))
         if day:
             rows = rows.filter(expense_date=day)
         amounts = rows.aggregate(base=Sum("amount"), tax=Sum("tax_amount"))
         return (amounts["base"] or Decimal("0")) + (amounts["tax"] or Decimal("0"))
 
     @staticmethod
-    def gross_profit(completed, retailer, branch, today=None):
+    def gross_profit(completed, retailer, branch, today=None, year=None):
         period = {"created_at__date": today} if today else {}
+        if year:
+            period = {"created_at__date__range": (year.start_date, year.end_date)}
         invoices = completed.filter(**period)
         returns = apply_report_scope(SalesReturn.objects.filter(
             sales__in=completed, status="COMPLETED", **period,
@@ -328,9 +367,10 @@ class DashboardService:
             product__is_active=True, branch__is_active=True, available_qty__gt=0,
             is_expired=False, expiry_date__gte=today,
         )
-        expiring = available.filter(expiry_date__lte=today + timedelta(days=30))
+        expiring = available.filter(expiry_date__lte=today + timedelta(days=90))
 
         gross = DashboardService.gross_profit(completed, retailer, branch, today) if include_profit else None
+        losses = DashboardService.stock_losses(retailer, branch, today) if include_profit else None
         expenses = DashboardService.operating_expenses(retailer, branch, today) if include_profit else None
         return {
             "frequent_customers": DashboardService.frequent_customers(completed, today),
@@ -342,13 +382,16 @@ class DashboardService:
             "purchases_today": get_decimal_sum(purchases, "total_amount"),
             "gross_profit_today": gross,
             "expenses_today": expenses,
-            "net_profit_today": gross - expenses if gross is not None else None,
+            "net_profit_today": gross - expenses - losses if gross is not None else None,
             "available_units": available.aggregate(units=Sum("available_qty"))["units"] or 0,
             "available_batches": available.count(),
             "recent_invoices": list(completed.order_by("-created_at", "-pk").values(
                 "id", "invoice_no", "created_at", "branch__name", "net_amount",
             )[:10]),
-            "expiring_count": expiring.count(),
+            "expiring_count": expiring.filter(expiry_date__lte=today + timedelta(days=30)).count(),
+            "expiring_60": expiring.filter(expiry_date__lte=today + timedelta(days=60)).count(),
+            "expiring_90": expiring.count(),
+            "stock_losses_today": losses,
             "expiring_batches": list(expiring.order_by("expiry_date", "pk").values(
                 "id", "product__name", "branch__name", "batch_no", "expiry_date", "available_qty",
             )[:5]),
@@ -376,20 +419,28 @@ class ExpiryReportService:
     @staticmethod
     def get_report(retailer=None, branch=None):
 
-        queryset = apply_report_scope(
-            StockBatch.objects.select_related(
-                "product",
-                "branch",
-            ),
+        batches = apply_report_scope(
+            StockBatch.objects.select_related("product", "branch", "supplier"),
             retailer=retailer,
             branch=branch,
-        )
+        ).filter(expiry_date__lt=localdate(), available_qty__gt=0)
 
-        return queryset.filter(
-            expiry_date__lt=now().date(),
-        ).order_by(
-            "expiry_date",
-        )
+        # A disposal also creates an ExpiryDamage row. Count it only there.
+        # Sum each source separately to avoid multiplying losses when both exist.
+        expiry_losses = ExpiryDamage.objects.filter(
+            batch_id=OuterRef("pk"), issue_type="EXPIRY",
+        ).order_by().values("batch_id").annotate(total=Sum("total_loss"))
+
+        return_losses = ExpiredStockAction.objects.filter(
+            batch_id=OuterRef("pk"), supplier_return__isnull=False,
+        ).order_by().values("batch_id").annotate(total=Sum(F("cost") - F("credit")))
+
+        return batches.annotate(
+            recorded_loss=(
+                Coalesce(Subquery(expiry_losses.values("total")), Decimal("0.00"))
+                + Coalesce(Subquery(return_losses.values("total")), Decimal("0.00"))
+            ),
+        ).order_by("expiry_date", "pk")
 
 
 # =====================================================
@@ -400,12 +451,13 @@ class ExpiryReportService:
 class GSTReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             SalesItem.objects.all(),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         return {
@@ -469,12 +521,13 @@ class LowStockReportService:
 class PaymentReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             Payment.objects.all(),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         summary = {
@@ -500,14 +553,11 @@ class ProductLedgerService:
 
     @staticmethod
     def get_product_ledger(
-        product_id,
+        product_id=None,
         retailer=None,
         branch=None,
+        year=None,
     ):
-
-        if not product_id:
-            raise ValidationError("Product ID is required.")
-
         queryset = apply_report_scope(
             StockTransactionItem.objects.select_related(
                 "transaction",
@@ -516,13 +566,12 @@ class ProductLedgerService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
-        return queryset.filter(
-            product_id=product_id,
-        ).order_by(
-            "created_at",
-        )
+        if product_id is not None:
+            queryset = queryset.filter(product_id=product_id)
+        return queryset.order_by("created_at", "pk")
 
 
 # =====================================================
@@ -533,7 +582,7 @@ class ProductLedgerService:
 class ProfitLossService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None, *, include_profit=False):
+    def get_report(retailer=None, branch=None, *, year=None, include_profit=False):
 
         sales_queryset = apply_report_scope(
             Sales.objects.all(),
@@ -547,15 +596,19 @@ class ProfitLossService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
-        gross = expenses = None
+        gross = expenses = losses = None
         if include_profit:
             sales_queryset = sales_queryset.filter(status="COMPLETED", is_deleted=False)
             purchase_queryset = purchase_queryset.filter(status="POSTED")
-            gross = DashboardService.gross_profit(sales_queryset, retailer, branch)
-            expenses = DashboardService.operating_expenses(retailer, branch)
+            gross = DashboardService.gross_profit(sales_queryset, retailer, branch, year=year)
+            expenses = DashboardService.operating_expenses(retailer, branch, year=year)
+            losses = DashboardService.stock_losses(retailer, branch, year=year)
 
+        if year:
+            sales_queryset = sales_queryset.filter(created_at__date__range=(year.start_date, year.end_date))
         sales_total = get_decimal_sum(
             sales_queryset,
             "net_amount",
@@ -572,10 +625,11 @@ class ProfitLossService:
                 "purchase": purchase_total,
                 "gross_profit": gross,
                 "expenses": expenses,
-                "profit": gross - expenses if gross is not None else None,
+                "stock_losses": losses,
+                "profit": gross - expenses - losses if gross is not None else None,
             },
             "branch_wise": [],
-            "message": "Profit uses recorded COGS, sales returns and approved operating expenses.",
+            "message": "Profit uses recorded COGS, sales returns, approved expenses and recorded stock losses.",
         }
 
 
@@ -587,7 +641,7 @@ class ProfitLossService:
 class PurchaseReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             StockTransaction.objects.filter(
@@ -598,6 +652,7 @@ class PurchaseReportService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         summary = {
@@ -622,7 +677,7 @@ class PurchaseReportService:
 class PurchaseReturnReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             PurchaseReturn.objects.select_related(
@@ -631,6 +686,7 @@ class PurchaseReturnReportService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         summary = {
@@ -655,12 +711,13 @@ class PurchaseReturnReportService:
 class ReceiptReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             Receipt.objects.all(),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         summary = {
@@ -689,6 +746,7 @@ class SalesReportService:
         filters=None,
         retailer=None,
         branch=None,
+        year=None,
     ):
 
         queryset = apply_report_scope(
@@ -698,6 +756,7 @@ class SalesReportService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         filters = filters or {}
@@ -726,7 +785,7 @@ class SalesReportService:
             )
 
         # Use the same outstanding balance as checkout, including return credits.
-        invoices = list(queryset.order_by("-created_at"))
+        invoices = list(invoices_at_year_end(queryset.order_by("-created_at"), year))
         if filters.get("payment_status"):
             invoices = [sale for sale in invoices if sale.balance_status == filters["payment_status"]]
         return {
@@ -748,7 +807,7 @@ class SalesReportService:
 class SalesReturnReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             SalesReturn.objects.select_related(
@@ -757,6 +816,7 @@ class SalesReturnReportService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         summary = {
@@ -785,12 +845,13 @@ class SalesReturnReportService:
 class StockAdjustmentReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             StockAdjustment.objects.all(),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         return queryset.order_by(
@@ -839,12 +900,13 @@ class StockReportService:
 class StockTransferReportService:
 
     @staticmethod
-    def get_report(retailer=None, branch=None):
+    def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
             StockTransfer.objects.all(),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
         return queryset.order_by(
@@ -861,14 +923,11 @@ class SupplierLedgerService:
 
     @staticmethod
     def get_supplier_ledger(
-        supplier_id,
+        supplier_id=None,
         retailer=None,
         branch=None,
+        year=None,
     ):
-
-        if not supplier_id:
-            raise ValidationError("Supplier ID is required.")
-
         queryset = apply_report_scope(
             StockTransaction.objects.select_related(
                 "supplier",
@@ -876,10 +935,10 @@ class SupplierLedgerService:
             ),
             retailer=retailer,
             branch=branch,
+            year=year,
         )
 
-        return queryset.filter(
-            supplier_id=supplier_id,
-        ).order_by(
-            "-created_at",
-        )
+        queryset = queryset.filter(supplier__isnull=False)
+        if supplier_id is not None:
+            queryset = queryset.filter(supplier_id=supplier_id)
+        return queryset.order_by("-created_at", "-pk")

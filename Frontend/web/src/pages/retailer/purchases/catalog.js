@@ -161,6 +161,7 @@ export function packSalePrice(line) {
 
 export function purchasePayload(form, lines, reviewId, reviewed) {
   const { supplier, supplierDraft, ...invoice } = form;
+  if (!invoice.due_date) delete invoice.due_date;
   const supplierFields = supplier === "new"
     ? { new_supplier: Object.fromEntries(Object.entries(supplierDraft).filter(([, value]) => value.trim())) }
     : { supplier };

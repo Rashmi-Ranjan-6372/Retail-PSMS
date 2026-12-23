@@ -1,11 +1,10 @@
+import { readCollection } from "../../../../api/collection.js";
 import api from "../../../../api/api";
 import { ENDPOINTS } from "../../../../api/endpoints";
 import { fileError } from "./tickets";
 
 export async function loadTickets(signal) {
-  const { data } = await api.get(ENDPOINTS.SUPPORT_TICKETS, { signal });
-  if (!Array.isArray(data.data)) throw new Error("Invalid ticket list");
-  return data.data;
+  return readCollection(api, ENDPOINTS.SUPPORT_TICKETS, signal);
 }
 
 export async function loadTicket(id, signal) {

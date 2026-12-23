@@ -1,16 +1,10 @@
+import { readCollection } from "../../../api/collection.js";
 import api from "../../../api/api.js";
 import { ENDPOINTS } from "../../../api/endpoints.js";
 import { inventoryRows } from "./catalog.js";
 
 export async function allRecords(endpoint, signal, client = api) {
-  const records = [];
-  for (let page = 1; ; page++) {
-    const { data } = await client.get(endpoint, { signal, params: { page } });
-    const rows = data.results ?? data.data ?? data;
-    if (!Array.isArray(rows) || (data.next && !rows.length)) throw new Error("Invalid inventory response");
-    records.push(...rows);
-    if (!data.next) return records;
-  }
+  return readCollection(client, endpoint, signal);
 }
 
 export async function loadInventory(report, signal, client = api) {

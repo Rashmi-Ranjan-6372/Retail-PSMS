@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from django.db import IntegrityError, transaction
 
 from rest_framework.views import APIView
@@ -36,6 +37,7 @@ class SubscriptionPlanListCreateAPIView(APIView):
 
         plans = SubscriptionPlan.objects.all()
 
+        plans, pagination = paginate(request, plans)
         serializer = SubscriptionPlanSerializer(plans, many=True)
 
         create_audit_log(
@@ -51,6 +53,7 @@ class SubscriptionPlanListCreateAPIView(APIView):
             {
                 "success": True,
                 "message": "Subscription Plans retrieved successfully.",
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,
@@ -273,6 +276,7 @@ class RetailerSubscriptionListAPIView(APIView):
             "retailer", "plan"
         ).all()
 
+        subscriptions, pagination = paginate(request, subscriptions)
         serializer = RetailerSubscriptionSerializer(subscriptions, many=True)
 
         create_audit_log(
@@ -288,6 +292,7 @@ class RetailerSubscriptionListAPIView(APIView):
             {
                 "success": True,
                 "message": "Retailer Subscriptions retrieved successfully.",
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,
@@ -545,6 +550,7 @@ class PaymentHistoryListAPIView(APIView):
             "subscription__plan",
         ).all()
 
+        payments, pagination = paginate(request, payments)
         serializer = PaymentHistorySerializer(payments, many=True)
 
         create_audit_log(
@@ -560,6 +566,7 @@ class PaymentHistoryListAPIView(APIView):
             {
                 "success": True,
                 "message": "Payment History retrieved successfully.",
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,

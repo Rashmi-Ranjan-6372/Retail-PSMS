@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 
@@ -159,10 +160,11 @@ class BranchListView(APIView):
             "name"
         )
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = BranchSerializer(queryset, many=True, context={"request": request})
 
         return Response(
-            {"success": True, "count": queryset.count(), "data": serializer.data},
+            {"success": True, **pagination, "data": serializer.data},
             status=status.HTTP_200_OK,
         )
 
@@ -486,12 +488,13 @@ class BranchStatusFilterView(APIView):
 
         queryset = queryset.order_by("name")
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = BranchSerializer(queryset, many=True, context={"request": request})
 
         payload = {
             "success": True,
             "status": status_param,
-            "count": queryset.count(),
+            **pagination,
             "data": serializer.data,
         }
         if status_param == "all" and is_retailer_owner(request.user):

@@ -38,3 +38,28 @@ test("expense filters span calendar months and exclude cancelled costs from tota
   assert.equal(matches.length, 2);
   assert.deepEqual(report.stats(matches)[1], ["Payable", money(25)]);
 });
+
+test("expiry report separates remaining batch value from recorded losses", () => {
+  const report = reports.expiry;
+  const rows = reportRows(report, [
+    { product: "Hand Wash", supplier: "Supplier A", expiry_date: "2026-12-11", available_qty: "5.000",
+      purchase_price: "95.00", stock_value: "475.00", recorded_loss: "190.00", status: "Expired" },
+    { product: "Soft Toothbrush", supplier: "Supplier B", expiry_date: "2026-12-13", available_qty: "6.000",
+      purchase_price: "32.00", stock_value: "192.00", recorded_loss: "64.00", status: "Expired" },
+  ]);
+  assert.deepEqual(report.stats(rows), [
+    ["Expired Batches", 2], ["Expired Units", 11],
+    ["Expired Stock Value", money(667)], ["Recorded Loss", money(254)],
+  ]);
+  assert.equal(report.statusColors[rows[0].status], "danger");
+  assert.equal(Object.keys(report.columns).length, 9);
+  const matches = filterRows(rows, { query: "supplier b", from: "2026-12-12" });
+  assert.deepEqual(report.stats(matches).map(([, value]) => value), [1, 6, money(192), money(64)]);
+  assert.deepEqual(report.stats([]).map(([, value]) => value), [0, 0, money(0), money(0)]);
+});
+
+test("sales payment colors follow status regardless of row order", () => {
+  const report = reports.sales;
+  const rows = reportRows(report, ["UNPAID", "PAID", "PARTIAL"].map(payment_status => ({ payment_status })));
+  assert.deepEqual(rows.map(row => report.statusColors[row.status]), ["danger", "success", "warning"]);
+});

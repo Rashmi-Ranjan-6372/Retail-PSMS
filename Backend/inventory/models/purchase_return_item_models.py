@@ -20,7 +20,7 @@ class PurchaseReturnItem(models.Model):
     free_qty = models.IntegerField(default=0)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    return_condition = models.CharField(max_length=20, choices=RETURN_CONDITION, default="GOOD")
+    return_condition = models.CharField(max_length=20, choices=RETURN_CONDITION + (("EXPIRED", "Expired"),), default="GOOD")
     remarks = models.TextField(null=True, blank=True)
     
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)

@@ -1,6 +1,7 @@
 import base64
 import subprocess
 
+from config.pagination import paginate
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.core import signing
@@ -411,6 +412,7 @@ class SalesListCreateView(SalesBaseView):
 
         queryset = self.get_queryset().order_by("-id")
 
+        queryset, pagination = paginate(request, queryset)
         serializer = SalesSerializer(
             queryset,
             many=True,
@@ -422,6 +424,7 @@ class SalesListCreateView(SalesBaseView):
             {
                 "success": True,
                 "message": "Sales retrieved successfully.",
+                **pagination,
                 "data": rows,
             },
             status=status.HTTP_200_OK,
@@ -466,15 +469,16 @@ class SalesListCreateView(SalesBaseView):
             raise ValidationError("Enter a mobile number for the new customer.")
 
         customer = None
+        customer_created = False
         if mobile:
             if not is_admin(user):
                 raise PermissionDenied("Only admins can create customers.")
-            customer, created = Customer.objects.get_or_create(
+            customer, customer_created = Customer.objects.get_or_create(
                 retailer=retailer,
                 mobile=mobile,
                 defaults={"branch": branch, "name": name or f"Customer {mobile[-4:]}"},
             )
-            if created:
+            if customer_created:
                 link = RetailerCustomer.objects.create(
                     retailer=retailer, branch=branch, customer=customer
                 )
@@ -543,6 +547,7 @@ class SalesListCreateView(SalesBaseView):
                 data["paid_amount"] -= payment
         try:
             sale = create_sale(
+                previous_payment=sum(amount for invoice, amount in allocations),
                 retailer=retailer,
                 branch=branch,
                 customer=customer,
@@ -596,6 +601,7 @@ class SalesListCreateView(SalesBaseView):
             {
                 "success": True,
                 "message": "Sale created successfully.",
+                "customer_created": customer_created,
                 "data": serializer.data,
             },
             status=status.HTTP_201_CREATED,

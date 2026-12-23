@@ -17,6 +17,7 @@ from .constants import PAYMENT_METHOD, PAYMENT_STATUS
 
 
 class Payment(models.Model):
+    due_date = models.DateField(blank=True, null=True)
 
     retailer = models.ForeignKey(Retailer,on_delete=models.CASCADE,related_name="payments",)
     branch = models.ForeignKey(Branch,on_delete=models.SET_NULL,null=True,blank=True,related_name="payments",)

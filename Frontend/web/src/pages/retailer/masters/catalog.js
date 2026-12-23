@@ -62,8 +62,9 @@ export const catalog = {
   },
   customers: {
     singular: "Customer", title: "Customers",
-    fields: [name(150), phone("mobile", "Mobile number"), email, address],
-    columns: { name: "Customer", mobile: "Mobile", email: "Email", branch_name: "Branch" },
+    fields: [name(150), phone("mobile", "Mobile number"),
+      { key: "credit_limit", label: "Credit limit (₹, blank for unlimited)", type: "number", min: 0, step: 0.01 }, email, address],
+    columns: { name: "Customer", mobile: "Mobile", credit_limit: "Credit limit (₹)", email: "Email", branch_name: "Branch" },
   },
   "sales-offers": {
     singular: "Sales Offer", title: "Sales Offers",

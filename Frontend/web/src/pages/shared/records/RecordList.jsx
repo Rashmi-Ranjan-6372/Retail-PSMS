@@ -12,7 +12,6 @@ import RecordStats from "./RecordStats";
 import { colors } from "../../../styles/common/colors";
 import { errorText } from "./errorText";
 
-const pageSize = 10;
 const defaults = { search: "", is_active: "" };
 function display(row, key) {
   const value = key === "offer_type" ? row.typeLabel : row[key];
@@ -79,6 +78,7 @@ export default function RecordList({ section, item, subtitle, icon, loadRows, ch
   const toast = useToast();
   const [rows, setRows] = useState([]);
   const [filters, setFilters] = useState(defaults);
+  const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -187,15 +187,8 @@ export default function RecordList({ section, item, subtitle, icon, loadRows, ch
         <DataTable columns={tableColumns} data={filtered} page={current} pageSize={pageSize}
           onSortChange={() => setPage(1)} emptyMessage={"No matching " + title.toLowerCase()} />
       )}
-      {!!filtered.length && (
-        <Flex justify="space-between" align="center" direction={{ base: "column", sm: "row" }}
-          gap={3} mt={4} pt={4} borderTop="1px solid" borderColor={colors.borderLight}>
-          <Text color={colors.textSecondary}>
-            Showing {(current - 1) * pageSize + 1}–{Math.min(current * pageSize, filtered.length)} of {filtered.length} {title.toLowerCase()}
-          </Text>
-          <Pagination page={current} totalPages={pages} onPageChange={setPage} />
-        </Flex>
-      )}
+      <Pagination page={current} count={filtered.length} pageSize={pageSize}
+        onChange={(next, size) => { setPage(next); setPageSize(size); }} />
       {details && <Details DetailSection={DetailSection} item={item} row={details} onClose={() => setDetails(null)} />}
       {editor && <Editor section={section} row={editor} onClose={() => setEditor(null)} onSaved={saved} />}
       {target && <ConfirmModal isOpen title={action + " " + singular} confirmText={action}

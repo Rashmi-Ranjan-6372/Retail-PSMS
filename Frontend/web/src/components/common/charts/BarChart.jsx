@@ -1,7 +1,7 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { colors } from "../../../styles/common/colors";
 
-const BarChart = ({ data = [], color = colors.primary, formatValue = (value) => value }) => {
+const BarChart = ({ data = [], useItemColors = false, color = colors.primary, formatValue = (value) => value }) => {
   const maxValue = Math.max(1, ...data.map((item) => Number(item.value) || 0));
 
   if (!data.length) {
@@ -11,6 +11,7 @@ const BarChart = ({ data = [], color = colors.primary, formatValue = (value) => 
   return (
     <Flex align="end" gap={{ base: 2, md: 3 }} h="244px" pt={4} overflowX="auto" pb={2}>
       {data.map((item) => {
+        const barColor = useItemColors && item.color ? item.color : color;
         const value = Math.max(0, Number(item.value) || 0);
         const height = value ? Math.max(8, (value / maxValue) * 170) : 2;
         return (
@@ -26,8 +27,8 @@ const BarChart = ({ data = [], color = colors.primary, formatValue = (value) => 
               maxW="48px"
               h={`${height}px`}
               borderRadius="10px 10px 4px 4px"
-              bg={`linear-gradient(180deg, ${color} 0%, ${colors.primaryLight} 100%)`}
-              boxShadow={`0 8px 18px ${color}30, inset 0 1px 0 rgba(255,255,255,.55)`}
+              bg={useItemColors ? barColor : `linear-gradient(180deg, ${color} 0%, ${colors.primaryLight} 100%)`}
+              boxShadow={`0 8px 18px ${barColor}30, inset 0 1px 0 rgba(255,255,255,.55)`}
               transition="height .35s ease, filter .2s ease"
               _hover={{ filter: "brightness(1.08)" }}
             />

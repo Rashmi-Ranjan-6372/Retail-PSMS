@@ -1,9 +1,10 @@
+import { readPages } from "../../../api/collection.js";
 import api from "../../../api/api.js";
 import { ENDPOINTS } from "../../../api/endpoints.js";
 
 export async function loadBranches(signal) {
-  const { data } = await api.get(ENDPOINTS.BRANCHES_FILTER, { params: { status: "all" }, signal });
-  return data;
+  const { records, metadata } = await readPages(api, ENDPOINTS.BRANCHES_FILTER, signal, { status: "all" });
+  return { ...metadata, data: records };
 }
 
 export async function saveBranch(id, form) {

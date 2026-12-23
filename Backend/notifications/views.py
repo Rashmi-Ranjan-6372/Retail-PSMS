@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 from rest_framework.views import APIView
@@ -30,6 +31,7 @@ class NotificationListView(APIView):
 
         notifications = get_user_notifications(request.user)
 
+        notifications, pagination = paginate(request, notifications)
         serializer = NotificationSerializer(
             notifications,
             many=True,
@@ -39,6 +41,7 @@ class NotificationListView(APIView):
             {
                 "success": True,
                 "message": "Notifications retrieved successfully.",
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,

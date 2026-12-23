@@ -1,3 +1,4 @@
+from config.pagination import paginate
 import base64
 import json
 from hashlib import sha256
@@ -29,16 +30,12 @@ from rest_framework.views import APIView
 from accounts.permissions import IsAdmin
 from branches.mixins import BranchFilterMixin
 from inventory.access import active_branches, check_inventory_write
-from inventory.fsm import RETURN, next_state
 from inventory.models import (
     InvoiceScan,
     SupplierInvoiceFile,
     Payment,
-    PurchaseReturn,
-    PurchaseReturnItem,
     StockBatch,
     StockTransaction,
-    StockTransactionItem,
 )
 from inventory.models.constants import PAYMENT_METHOD, RETURN_CONDITION
 from inventory.serializers.purchase_return_serializers import PurchaseReturnSerializer
@@ -51,10 +48,9 @@ from inventory.services.invoice_ocr_service import (
     normalize_invoice,
     parse_supplier_text,
 )
-from inventory.services.purchase_return_item_service import process_purchase_return_item
+from inventory.services.supplier_return import post_supplier_return
 from inventory.services.purchase_service import (
     create_purchase,
-    validate_purchase_supplier,
 )
 from masters.models import Category, Manufacturer, Product, Supplier
 from masters.serializers.products_serializers import ProductSerializer
@@ -108,6 +104,7 @@ class PurchaseLine(serializers.Serializer):
 
 
 class PurchaseInput(serializers.Serializer):
+    due_date = serializers.DateField(required=False, allow_null=True)
     branch = serializers.IntegerField(min_value=1)
     supplier = serializers.IntegerField(min_value=1, required=False)
     new_supplier = NewSupplierInput(required=False)
@@ -394,6 +391,7 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
                     )
                 scan.delete()
             Payment.objects.create(
+                due_date=data.get("due_date"),
                 retailer=user.retailer,
                 branch=branch,
                 supplier=supplier,
@@ -440,48 +438,10 @@ class PostPurchaseReturnView(BranchFilterMixin, APIView):
             raise serializers.ValidationError(
                 "Return quantity exceeds available stock."
             )
-        scope = dict(retailer=user.retailer, branch=batch.branch, created_by=user)
+        if batch.is_expired or batch.expiry_date < timezone.localdate():
+            raise serializers.ValidationError("Use Expired Stock to return this batch.")
         try:
-            validate_purchase_supplier(user.retailer, batch.branch, batch.supplier)
-            record = PurchaseReturn.objects.create(
-                **scope,
-                supplier=batch.supplier,
-                remarks=data["remarks"],
-            )
-            item = PurchaseReturnItem.objects.create(
-                **scope,
-                purchase_return=record,
-                product=batch.product,
-                batch=batch,
-                unit_price=batch.purchase_price,
-                qty=qty,
-                return_condition=data["return_condition"],
-            )
-            process_purchase_return_item(item)
-            record.refresh_from_db()
-            record.status = next_state(RETURN, record.status, "complete")
-            record.save(update_fields=["status", "updated_at"])
-            movement = StockTransaction.objects.create(
-                **scope,
-                transaction_type="PURCHASE_RETURN",
-                reference_no=record.return_no,
-                supplier=batch.supplier,
-                total_amount=record.total_amount,
-                remarks=record.remarks,
-            )
-            batch.refresh_from_db()
-            StockTransactionItem.objects.create(
-                **scope,
-                transaction=movement,
-                product=batch.product,
-                batch=batch,
-                movement_type="OUT",
-                qty=qty,
-                purchase_price=batch.purchase_price,
-                sale_price=batch.sale_price,
-                expiry_date=batch.expiry_date,
-                available_after=batch.available_qty,
-            )
+            record = post_supplier_return(user, batch, qty, data)
         except (ValueError, ModelError) as exc:
             raise serializers.ValidationError(str(exc)) from exc
         return Response(PurchaseReturnSerializer(record).data, status=201)
@@ -734,20 +694,20 @@ class SupplierInvoiceView(APIView):
         purchases = purchases.select_related("branch").prefetch_related(
             Prefetch("invoice_files", queryset=files)
         )
-        return Response(
-            [
-                {
-                    "id": purchase.pk,
-                    "reference": purchase.reference_no or purchase.transaction_no,
-                    "branch": purchase.branch.name,
-                    "date": purchase.invoice_details.get("invoice_date")
-                    or timezone.localdate(purchase.created_at),
-                    "total": str(purchase.total_amount),
-                    "files": [
-                        {"id": file.pk, "name": file.filename}
-                        for file in purchase.invoice_files.all()
-                    ],
-                }
-                for purchase in purchases
-            ]
-        )
+        purchases, pagination = paginate(request, purchases)
+        rows = [
+            {
+                "id": purchase.pk,
+                "reference": purchase.reference_no or purchase.transaction_no,
+                "branch": purchase.branch.name,
+                "date": purchase.invoice_details.get("invoice_date")
+                or timezone.localdate(purchase.created_at),
+                "total": str(purchase.total_amount),
+                "files": [
+                    {"id": file.pk, "name": file.filename}
+                    for file in purchase.invoice_files.all()
+                ],
+            }
+            for purchase in purchases
+        ]
+        return Response({**pagination, "data": rows} if pagination else rows)

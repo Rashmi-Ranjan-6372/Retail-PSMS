@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import zipfile
 
+from config.pagination import paginate
 from pathlib import Path, PurePosixPath
 from config.fsm import next_state
 from .fsm import BACKUP
@@ -786,10 +787,13 @@ class BackupHistoryView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        queryset = BackupLog.objects.filter(retailer__isnull=True).order_by(
-            "-created_at"
-        )
+        ordering = request.query_params.get("ordering", "-created_at")
+        fields = {"created_at", "file_name", "file_size", "status", "backup_scope", "backup_type"}
+        if ordering.removeprefix("-") not in fields:
+            ordering = "-created_at"
+        queryset = BackupLog.objects.filter(retailer__isnull=True).order_by(ordering)
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = BackupHistorySerializer(
             queryset,
             many=True,
@@ -798,7 +802,7 @@ class BackupHistoryView(APIView):
         return Response(
             {
                 "success": True,
-                "count": queryset.count(),
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,

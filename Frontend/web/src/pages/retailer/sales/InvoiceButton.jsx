@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Alert, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Alert, Button, Flex, Select, Stack, Text } from "@chakra-ui/react";
 import { FaEye, FaPrint } from "react-icons/fa";
 import api from "../../../api/api";
 import { API_BASE_URL, ENDPOINTS } from "../../../api/endpoints";
@@ -60,6 +60,7 @@ export function SaleBill({ saleId }) {
   const [bill, setBill] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [paper, setPaper] = useState("standard");
   const [logoReady, setLogoReady] = useState(false);
 
   useEffect(() => {
@@ -77,6 +78,11 @@ export function SaleBill({ saleId }) {
     <Flex gap={2} wrap="wrap">
       <OutlineButton sx={formButton} onClick={() => navigate("/sales", { replace: true })}>Sales history</OutlineButton>
       <OutlineButton sx={formButton} onClick={() => navigate("/sales/new", { replace: true, state })}>New sale</OutlineButton>
+      <Select aria-label="Printer paper" width="auto" value={paper} onChange={e => setPaper(e.target.value)}>
+        <option value="standard">Standard paper</option>
+        <option value="80">Thermal 80 mm</option>
+        <option value="58">Thermal 58 mm</option>
+      </Select>
       <AccentButton sx={formButton} leftIcon={<FaPrint />} onClick={() => window.print()}
         isDisabled={!bill || (Boolean(bill.retailer_logo) && !logoReady)}>Print / Save PDF</AccentButton>
     </Flex>
@@ -86,6 +92,10 @@ export function SaleBill({ saleId }) {
     </Alert> : !bill && <Text role="status">Loading bill…</Text>}
     {bill && <>
       <style>{billStyles}</style>
+      {paper !== "standard" && <>
+        <Text fontSize="sm">Select {paper} mm roll paper in the print dialog and disable headers and footers.</Text>
+        <style>{thermalStyles(paper)}</style>
+      </>}
       <BillContent bill={bill} onLogoReady={() => setLogoReady(true)} />
       {createPortal(<div className="print-sale"><BillContent bill={bill} /></div>, document.body)}
     </>}
@@ -185,3 +195,25 @@ const billStyles = `
     .sale-invoice tr { break-inside: avoid }
   }
 `;
+
+function thermalStyles(paper) {
+  return `@media print {
+    @page { margin: 0 }
+    .print-sale .sale-invoice { width: ${paper === "58" ? 48 : 72}mm; margin: 0 auto;
+      font: 9pt/1.35 monospace; color: black; padding: 2mm 0; }
+    .print-sale img { display: none }
+    .print-sale .sale-invoice h1 { font-size: 12pt }
+    .print-sale .sale-invoice header { padding-bottom: 2mm; border-color: black }
+    .print-sale .invoice-meta { margin: 2mm 0; display: block }
+    .print-sale .sale-invoice table, .print-sale tbody { display: block }
+    .print-sale thead { display: none }
+    .print-sale tr { display: grid; grid-template-columns: auto auto auto;
+      border-bottom: 1px dashed black; break-inside: avoid; padding: 1mm 0 }
+    .print-sale .sale-invoice td { padding: 0; border: none; text-align: left; min-width: 0 }
+    .print-sale td:first-child { grid-column: 1 / -1 }
+    .print-sale td:nth-child(2)::after { content: " × " }
+    .print-sale td:last-child { text-align: right; font-weight: bold }
+    .print-sale .sale-invoice small { color: black; font-size: 8pt }
+    .print-sale .invoice-totals p { gap: 1mm; padding: 1mm 0 }
+  }`;
+}

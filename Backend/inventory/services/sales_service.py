@@ -2,13 +2,12 @@ from inventory.fsm import INVOICE, next_state
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.utils import timezone
 
 from inventory.models.sales_models import Sales
 from inventory.models.sales_item_models import SalesItem
 from inventory.models.stock_batch_models import StockBatch
 
-from inventory.utils.expiry_checker import is_batch_expired
+from inventory.utils.expiry_checker import is_batch_expired, sellable_batches
 
 from subscriptions.utils import (
     check_subscription_write_access,
@@ -72,12 +71,12 @@ def calculate_payment_status(net_amount, paid_amount):
 # =====================================================
 
 
-def allocate_fifo(retailer, branch, items):
-    """Lock sellable batches in receipt order, then split each requested product."""
+def allocate_fefo(retailer, branch, items):
+    """Lock sellable batches in expiry order, then split each requested product."""
     products = [item["product"] for item in items if "product" in item]
     if not products:
         return items, {}
-    # A pack and a piece of the same product must never share a FIFO queue.
+    # A pack and a piece of the same product must never share a FEFO queue.
     stock_keys = [(item["product"], item.get("loose_sale_allowed", False))
                   for item in items if "product" in item]
     if len(products) != len(items) or len(set(stock_keys)) != len(products):
@@ -85,11 +84,10 @@ def allocate_fifo(retailer, branch, items):
 
     grouped = {key: [] for key in stock_keys}
     locked = {}
-    batches = StockBatch.objects.select_for_update().select_related("product").filter(
+    scoped = StockBatch.objects.select_for_update().select_related("product").filter(
         retailer=retailer, branch=branch, product_id__in=products, product__retailer=retailer,
-        product__is_active=True, product__deleted_at__isnull=True, available_qty__gt=0,
-        is_expired=False, expiry_date__gte=timezone.localdate(),
-    ).order_by("product_id", "created_at", "pk")
+    )
+    batches = sellable_batches(scoped).order_by("product_id", "expiry_date", "created_at", "pk")
     for batch in batches:
         key = (batch.product_id, batch.loose_sale_allowed)
         if key not in grouped:
@@ -124,6 +122,7 @@ def create_sale(
     items,
     paid_amount,
     created_by,
+    previous_payment=0,
     discount=0,
     remarks=None,
     request=None,
@@ -173,7 +172,7 @@ def create_sale(
     # VALIDATE ITEMS AND LOCK BATCHES
     # =====================================================
 
-    items, locked = allocate_fifo(retailer, branch, items)
+    items, locked = allocate_fefo(retailer, branch, items)
     seen = set()
     validated_items = []
     total_amount = Decimal("0.00")
@@ -300,6 +299,17 @@ def create_sale(
 
     if not customer and due_amount:
         raise ValueError("Select a customer for an unpaid balance.")
+
+    if customer and due_amount:
+        from masters.models import Customer
+        customer = Customer.objects.select_for_update().get(pk=customer.pk, retailer=retailer)
+        if customer.credit_limit is not None:
+            invoices = Sales.objects.filter(customer=customer, retailer=retailer, status="COMPLETED",
+                is_deleted=False, due_amount__gt=0).prefetch_related("sales_returns")
+            unpaid = sum(row.outstanding for row in invoices) - previous_payment
+            if unpaid + due_amount > customer.credit_limit:
+                available = max(0, customer.credit_limit - unpaid)
+                raise ValueError(f"Credit limit exceeded. Remaining credit is ₹{available:.2f}.")
 
     dues = previous_dues(
         Sales.objects.filter(retailer=retailer), customer.pk, branch.pk

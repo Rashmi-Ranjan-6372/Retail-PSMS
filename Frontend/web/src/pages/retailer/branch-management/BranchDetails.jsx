@@ -41,9 +41,9 @@ function BranchRecords({ url, initial, money, today }) {
     return () => controller.abort();
   }, [query, url]);
 
-  function load(section, page) {
+  function load(section, page, page_size = records.page_size) {
     setError("");
-    setQuery({ section, page });
+    setQuery({ section, page, page_size });
   }
 
   function cell(row, key) {
@@ -72,10 +72,9 @@ function BranchRecords({ url, initial, money, today }) {
     {error && <Alert status="error">{error}</Alert>}
     {query ? <Spinner size="sm" /> : <>
       <Text mb={2} fontSize="sm">{records.count} {records.count === 1 ? "record" : "records"}</Text>
-      <DataTable columns={columns} data={records.rows} emptyMessage="No records for this branch." />
-      {records.pages > 1 && <Flex mt={4} justify="end">
-        <Pagination page={records.page} totalPages={records.pages} onPageChange={page => load(records.section, page)} />
-      </Flex>}
+      <DataTable paged columns={columns} data={records.rows} emptyMessage="No records for this branch." />
+      <Pagination page={records.page} count={records.count} pageSize={records.page_size}
+        onChange={(page, size) => load(records.section, page, size)} />
     </>}
   </Box>;
 }

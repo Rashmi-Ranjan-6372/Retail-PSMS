@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from .fsm import change_frequency
 from datetime import timedelta
 
@@ -39,7 +40,8 @@ class SettingsBackups(APIView):
 
     def get(self, request):
         rows = SettingsSnapshot.objects.filter(retailer=request.user.retailer)
-        return Response({"data": list(rows.values("id", "created_at", "source", "values"))})
+        rows, pagination = paginate(request, rows)
+        return Response({**pagination, "data": list(rows.values("id", "created_at", "source", "values"))})
 
     def post(self, request):
         row = snapshot(request.user.retailer, "Manual")

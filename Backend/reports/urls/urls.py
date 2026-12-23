@@ -1,3 +1,4 @@
+from reports.views.views import FinancialSummaryView
 
 from django.urls import path
 
@@ -24,6 +25,7 @@ from reports.views import (
 
 
 urlpatterns = [
+    path("financial-year/", FinancialSummaryView.as_view()),
     path("analytics/",AnalyticsView.as_view(),name="analytics-report"),
     path("customer-ledger/",CustomerLedgerView.as_view(),name="customer-ledger-report"),
     path("dashboard/",DashboardView.as_view(),name="dashboard-report"),

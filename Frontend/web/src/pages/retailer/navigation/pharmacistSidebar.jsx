@@ -68,7 +68,7 @@ const pharmacistSidebar = [
       },
       {
         id: "expiry-damages",
-        label: "Expiry Damages",
+        label: "Expiry & Damage Management",
         icon: FaClock,
         path: "/inventory/expiry-damages",
       },

@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from config.fsm import set_active
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
@@ -345,12 +346,13 @@ class SalesOfferListAPIView(APIView):
 
         queryset = queryset.order_by("-created_at")
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = SalesOfferSerializer(
             queryset, many=True, context={"request": request}
         )
 
         return Response(
-            {"success": True, "count": queryset.count(), "data": serializer.data},
+            {"success": True, **pagination, "data": serializer.data},
             status=status.HTTP_200_OK,
         )
 

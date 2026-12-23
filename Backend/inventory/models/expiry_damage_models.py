@@ -133,3 +133,36 @@ class ExpiryDamage(models.Model):
             f"{self.issue_type} - "
             f"{self.quantity}"
         )
+
+
+class ExpiredStockAction(models.Model):
+    """Keep the cost and credit at the time of the confirmed stock removal."""
+
+    retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE)
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT)
+    batch = models.ForeignKey("inventory.StockBatch", on_delete=models.PROTECT)
+    expiry_date = models.DateField()
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    cost = models.DecimalField(max_digits=12, decimal_places=2)
+    credit = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    notes = models.CharField(max_length=255)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    disposal = models.OneToOneField(ExpiryDamage, null=True, on_delete=models.PROTECT)
+    supplier_return = models.OneToOneField("inventory.PurchaseReturn", null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(credit__gte=0, credit__lte=F("cost"), quantity__gt=0),
+                name="expired_stock_valid_amounts",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(disposal__isnull=False, supplier_return__isnull=True, credit=0)
+                    | Q(disposal__isnull=True, supplier_return__isnull=False)
+                ),
+                name="expired_stock_one_action",
+            ),
+        ]

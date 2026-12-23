@@ -15,6 +15,7 @@ const definitions = {
       status: "Payment status", total_amount: "Gross", discount: "Discount", net_amount: "Net sales", ...balances
     },
     statusField: "payment_status",
+    statusColors: { Paid: "success", Partial: "warning", Unpaid: "danger" },
     currency: ["total_amount", "discount", "net_amount", "paid_amount", "due_amount"],
     totals: ["net_amount", "paid_amount", "due_amount"],
   },
@@ -33,14 +34,23 @@ const definitions = {
   },
   "profit-loss": {
     endpoint: ENDPOINTS.REPORT_PROFIT_LOSS, overall: true,
-    subtitle: "All-time totals. Net profit deducts approved operating expenses from gross profit after returns. Missing costs or restricted access can leave profit unavailable.",
-    columns: { sales: "Sales", purchase: "Purchases", gross_profit: "Gross profit", expenses: "Expenses", profit: "Net profit" },
-    currency: ["sales", "purchase", "gross_profit", "expenses", "profit"],
+    subtitle: "Net profit deducts approved expenses and recorded expiry and damage losses from gross profit after returns. Missing costs or restricted access can leave profit unavailable.",
+    columns: { sales: "Sales", purchase: "Purchases", gross_profit: "Gross profit", expenses: "Expenses", stock_losses: "Expiry & damage", profit: "Net profit" },
+    currency: ["sales", "purchase", "gross_profit", "expenses", "stock_losses", "profit"],
   },
   expiry: {
     endpoint: ENDPOINTS.REPORT_EXPIRY,
-    subtitle: "Review expired batches and remaining quantities.",
-    columns: { ...batch, date: "Expiry date" }, dateField: "expiry_date", totals: ["available_qty"],
+    subtitle: "Remaining expired stock at purchase cost. Recorded loss covers the batches shown, after supplier credits.",
+    columns: {
+      product: "Product", batch_no: "Batch", branch: "Branch", supplier: "Supplier",
+      date: "Expiry Date", available_qty: "Expired Quantity", purchase_price: "Purchase Price",
+      stock_value: "Stock Value", status: "Status",
+    },
+    dateField: "expiry_date",
+    currency: ["purchase_price", "stock_value", "recorded_loss"],
+    statusColors: { Expired: "danger" },
+    fixedStatus: true,
+    numericColumns: ["available_qty", "purchase_price", "stock_value"],
   },
   "low-stock": {
     endpoint: ENDPOINTS.REPORT_LOW_STOCK,
@@ -48,20 +58,20 @@ const definitions = {
     columns: batch, totals: ["available_qty"],
   },
   "customer-ledger": {
-    endpoint: ENDPOINTS.REPORT_CUSTOMER_LEDGER, entity: "customer",
-    subtitle: "Select a customer to review invoices and balances.",
+    endpoint: ENDPOINTS.REPORT_CUSTOMER_LEDGER, entity: "customer", allowAll: true,
+    subtitle: "Review invoices and balances for all customers or select one customer.",
     columns: { date: "Invoice date", customer: "Customer", invoice_no: "Invoice", total_amount: "Gross", ...balances },
     currency: ["total_amount", "paid_amount", "due_amount"],
   },
   "supplier-ledger": {
-    endpoint: ENDPOINTS.REPORT_SUPPLIER_LEDGER, entity: "supplier",
-    subtitle: "Select a supplier to review transactions.",
+    endpoint: ENDPOINTS.REPORT_SUPPLIER_LEDGER, entity: "supplier", allowAll: true,
+    subtitle: "Review transactions for all suppliers or select one supplier.",
     columns: { ...transaction, supplier: "Supplier", total_amount: "Transaction amount" },
     currency: ["total_amount"],
   },
   "product-ledger": {
-    endpoint: ENDPOINTS.REPORT_PRODUCT_LEDGER, entity: "product",
-    subtitle: "Select a product to review stock movements.",
+    endpoint: ENDPOINTS.REPORT_PRODUCT_LEDGER, entity: "product", allowAll: true,
+    subtitle: "Review stock movements for all products or select one product.",
     columns: { ...transaction, product: "Product", status: "Transaction type", qty: "Quantity", total_amount: "Transaction amount" },
     statusField: "transaction_type", currency: ["total_amount"], totals: ["qty", "total_amount"],
   },
@@ -81,6 +91,7 @@ export function reportRows(report, payload) {
   if (!Array.isArray(rows) || payload.next || rows.some(row => !row)) throw new Error("Invalid report data");
   const fields = Object.keys(report.columns);
   if (report.filename === "expenses") fields.push("branch");
+  if (report.filename === "expiry") fields.push("recorded_loss");
   return rows.map(row => Object.fromEntries(fields.map(key => {
     let value = row[key];
     if (key === "date") value = day(row[report.dateField ?? "created_at"]);
@@ -91,6 +102,15 @@ export function reportRows(report, payload) {
 }
 
 export function reportStats(report, rows) {
+  if (report.filename === "expiry") {
+    const totalMoney = key => money(rows.reduce((sum, row) => sum + Math.round(row[key] * 100), 0) / 100);
+    return [
+      ["Expired Batches", rows.length],
+      ["Expired Units", rows.reduce((sum, row) => sum + row.available_qty, 0)],
+      ["Expired Stock Value", totalMoney("stock_value")],
+      ["Recorded Loss", totalMoney("recorded_loss")],
+    ];
+  }
   if (report.filename === "expenses") rows = rows.filter(row => ["Approved", "Paid", "Partially Paid"].includes(row.status));
   const stats = report.overall ? [] : [[report.filename === "expenses" ? "Posted expenses" : "Records", rows.length]];
   for (const key of report.totals ?? report.currency) {

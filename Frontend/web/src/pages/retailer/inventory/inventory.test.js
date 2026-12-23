@@ -59,3 +59,24 @@ test("unverified subscription keeps history visible and prevents writes", async 
   assert.equal(result.rows.length, 1);
   assert.equal(result.actionDisabled, true);
 });
+
+test("sales lists follow custom page counts for totals and exports", async () => {
+  const client = {
+    async get(url, { params }) {
+      return { data: { data: [{ id: params.page }], page: params.page, pages: 2, count: 2 } };
+    },
+  };
+  assert.deepEqual(await allRecords("/sales/", undefined, client), [{ id: 1 }, { id: 2 }]);
+});
+
+test("Damaged Stock excludes expiry losses from its rows and totals", () => {
+  const report = inventory["expiry-damages"];
+  const rows = inventoryRows(report, [
+    { issue_type: "DAMAGE", quantity: 2, total_loss: "10.00" },
+    { issue_type: "EXPIRY", quantity: 3, total_loss: "15.00" },
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "Damaged");
+  assert.equal(rows[0].total_loss, 10);
+  assert.equal(report.stats(rows)[1][1], 2);
+});

@@ -38,6 +38,10 @@ class FinancialYear(models.Model):
     start_date = models.DateField()
     end_date = models.DateField()
     is_active = models.BooleanField(default=False)
+    closing_balances = models.JSONField(default=dict, blank=True, editable=False)
+    closed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                  null=True, blank=True, editable=False, related_name="closed_financial_years")
     remarks = models.TextField(null=True,blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name="created_financial_years")
 
@@ -134,6 +138,9 @@ class FinancialYear(models.Model):
         with transaction.atomic():
             if self.retailer_id:
                 Retailer.objects.select_for_update().get(pk=self.retailer_id)
+
+            if self.pk and FinancialYear.objects.filter(pk=self.pk, closed_at__isnull=False).exists():
+                raise ValidationError("Closed financial years cannot be changed.")
 
             update_fields = kwargs.get("update_fields")
             if self.is_active and (update_fields is None or "is_active" in update_fields):

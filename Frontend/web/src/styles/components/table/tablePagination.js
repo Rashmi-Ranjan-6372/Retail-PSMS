@@ -1,3 +1,4 @@
+import { primaryButton, secondaryButton } from "../buttons";
 import { colors } from "../../common/colors";
 import { spacing } from "../../common/spacing";
 
@@ -35,6 +36,28 @@ export const tablePaginationText = {
   fontSize: "14px",
   fontWeight: "600",
   whiteSpace: "nowrap",
+};
+
+export const paginationStyles = {
+  footer: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    flexDirection: { base: "column", md: "row" },
+    gap: 3,
+    mt: 4,
+    pt: 4,
+    borderTop: "1px solid",
+    borderColor: colors.borderLight,
+    "@media print": { display: "none" },
+  },
+  summary: { fontSize: "sm", color: colors.textSecondary },
+  controls: { alignItems: "center", justifyContent: "center", gap: 3, flexWrap: "wrap" },
+  select: { w: "auto", size: "sm", h: "40px", borderRadius: "md" },
+  navigation: tablePagination,
+  previous: { ...secondaryButton, ...tablePaginationButton },
+  next: { ...primaryButton, ...tablePaginationButton },
+  page: tablePaginationText,
 };
 
 export default tablePagination;

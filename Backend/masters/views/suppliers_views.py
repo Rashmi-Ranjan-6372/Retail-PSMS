@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from config.fsm import set_active
 from django.db import transaction
 from django.db.models import ProtectedError
@@ -271,6 +272,7 @@ class SupplierListAPIView(APIView):
 
         queryset = queryset.distinct().order_by("-id")
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = SupplierSerializer(
             queryset,
             many=True,
@@ -280,7 +282,7 @@ class SupplierListAPIView(APIView):
         return Response(
             {
                 "success": True,
-                "count": queryset.count(),
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,

@@ -1,8 +1,11 @@
 from django.db import models
+from django.core.validators import MinValueValidator
 from accounts.models import Retailer
 from branches.models import Branch
 
 class Customer(models.Model):
+    credit_limit = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(0)])
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="customers")
     branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="customers")
     name = models.CharField(max_length=150)

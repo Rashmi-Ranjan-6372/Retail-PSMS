@@ -4,7 +4,7 @@ import { addProduct, allocateLine, checkoutMobile, checkoutItems, checkoutTotal,
 import { inventoryRows } from "../inventory/catalog.js";
 import { filterRows, money } from "../../shared/reports/metrics.js";
 
-test("FIFO splits quantities by receipt date and uses the price of each batch", () => {
+test("FEFO splits quantities by expiry date and uses the price of each batch", () => {
   const row = { product: 9, branch: 2, available_qty: 3, sale_price: "6.10",
     expiry_date: "2027-04-01", created_at: "2026-10-01T01:00:00Z" };
   const products = stockByProduct([
@@ -14,9 +14,9 @@ test("FIFO splits quantities by receipt date and uses the price of each batch", 
   ], "2", "2026-12-16");
   assert.equal(products.get("9").available, 6);
   const allocations = [allocateLine({ product: "9", qty: "5" }, products)];
-  assert.equal(checkoutTotal(allocations, "1.25"), 21.75);
+  assert.equal(checkoutTotal(allocations, "1.25"), 18);
   assert.deepEqual(checkoutItems(allocations)[0].expected, [
-    { batch: 2, qty: 3, sale_price: "6.10" }, { batch: 1, qty: 2, sale_price: "2.35" },
+    { batch: 1, qty: 3, sale_price: "2.35" }, { batch: 2, qty: 2, sale_price: "6.10" },
   ]);
   assert.equal(allocateLine({ product: "9", qty: "7" }, products).parts.length, 0);
 });
@@ -168,4 +168,19 @@ test("payment method filters match split bills and individual receipts with date
   assert.equal(match(sales, "Bank Transfer").length, 0);
   assert.deepEqual(match(receipts, "Bank Transfer"), [receipts[0]]);
   assert.equal(match(receipts, "Cash", "2026-12-17").length, 0);
+});
+
+test("expired and flagged batches cannot fill a sale or increase available quantity", () => {
+  const batch = { product: 9, branch: 2, available_qty: 3, sale_price: "6.10", expiry_date: "2026-12-23" };
+  const batches = [
+    { ...batch, id: 1, expiry_date: "2026-12-22" },
+    { ...batch, id: 2, is_expired: true, expiry_date: "2027-01-01" },
+    { ...batch, id: 3 },
+  ];
+  const today = stockByProduct(batches, "2", "2026-12-23");
+  assert.deepEqual(today.get("9").batches.map(row => row.id), [3]);
+  assert.equal(allocateLine({ product: "9", qty: "4" }, today).parts.length, 0);
+  const tomorrow = stockByProduct(batches, "2", "2026-12-24");
+  assert.equal(tomorrow.size, 0);
+  assert.equal(allocateLine({ product: "9", qty: "1" }, tomorrow).parts.length, 0);
 });

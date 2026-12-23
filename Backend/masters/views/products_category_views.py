@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from config.fsm import set_active
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
@@ -70,12 +71,14 @@ class ProductCategoryListCreateAPIView(APIView):
                 Q(name__icontains=search) | Q(code__icontains=search)
             )
 
+        queryset, pagination = paginate(request, queryset)
         serializer = ProductCategorySerializer(queryset, many=True)
 
         return Response(
             {
                 "success": True,
                 "message": "Categories fetched successfully.",
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,

@@ -76,12 +76,17 @@ function AddAction({ report, disabled, onSaved }) {
 
 const sum = (rows, key) => money(rows.reduce((n, row) => n + Math.round(Number(row[key]) * 100), 0) / 100);
 const posted = row => ["Approved", "Paid", "Partially Paid"].includes(row.status);
+const expenseColumns = {
+  date: "Expense date", title: "Expense", branch_name: "Branch", category_name: "Category",
+  amount: "Total", status: "Status", remaining_amount: "Balance",
+};
+const listColumns = { ...expenseColumns, expense_number: "Reference", notes: "Notes" };
+
 const common = {
   endpoint: E.EXPENSES, action: "Add expense", filename: "expenses",
   subtitle: "Approved costs count on the expense date. Paying an expense does not deduct it again.",
   currency: ["amount", "paid_amount", "remaining_amount"],
-  columns: { date: "Expense date", title: "Expense", branch_name: "Branch", category_name: "Category",
-    amount: "Total", status: "Status", remaining_amount: "Balance", actions: "Actions" },
+  columns: { ...expenseColumns, actions: "Actions" },
   cells: { title: ExpenseTitle, actions: RowActions },
   stats(rows) {
     const costs = rows.filter(posted);
@@ -91,7 +96,7 @@ const common = {
 };
 const pages = {
   "expenses-dashboard": { ...common, overview: true },
-  "expenses-list": { ...common, columns: { ...common.columns, expense_number: "Reference", notes: "Notes" } },
+  "expenses-list": { ...common, columns: { ...listColumns, actions: "Actions" } },
   "expense-approvals": {
     ...common, approvals: true, filename: "expense-requests",
     subtitle: "Review pending requests from all branches. Use the three-dot menu to approve or cancel.",
@@ -182,7 +187,7 @@ function Breakdown({ rows }) {
 
 const branchRequests = {
   ...pages["expenses-list"], action: "Request expense",
-  columns: { ...pages["expenses-list"].columns, cancellation_reason: "Cancellation reason" },
+  columns: { ...listColumns, cancellation_reason: "Cancellation reason", actions: "Actions" },
   subtitle: "Submit expenses for your branch and track the retailer owner’s decision.",
 };
 

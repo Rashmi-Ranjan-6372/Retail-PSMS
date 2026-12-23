@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from config.fsm import set_active
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -58,6 +59,7 @@ class ProductVariantListCreateView(ProductVariantBaseView, APIView):
 
         queryset = self.get_queryset().order_by("-id")
 
+        queryset, pagination = paginate(request, queryset)
         serializer = ProductVariantSerializer(
             queryset, many=True, context={"request": request}
         )
@@ -66,6 +68,7 @@ class ProductVariantListCreateView(ProductVariantBaseView, APIView):
             {
                 "success": True,
                 "message": "Product variants retrieved successfully.",
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,

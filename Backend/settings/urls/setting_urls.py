@@ -4,6 +4,8 @@ from django.urls import path
 
 from settings.views.setting_views import (
     FinancialYearView,
+    CloseFinancialYearView,
+    ApplyYearToAllBranchesView,
     GeneralSettingView,
     PlatformSettingView,
     PlatformSettingsActivityView,
@@ -11,6 +13,8 @@ from settings.views.setting_views import (
 
 
 urlpatterns = [
+    path("financial-years/<int:pk>/apply-all/", ApplyYearToAllBranchesView.as_view()),
+    path("financial-years/<int:pk>/close/", CloseFinancialYearView.as_view()),
     path("backups/", SettingsBackups.as_view()),
     path("backups/<int:pk>/restore/", RestoreSettings.as_view()),
     path("backups/schedule/", SettingsBackupSchedule.as_view()),

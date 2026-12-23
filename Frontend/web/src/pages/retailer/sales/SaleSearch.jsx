@@ -76,6 +76,6 @@ export function SaleSearch({ name, label, placeholder, rows, title, query, onCha
       </Box>)}
       {!rows.length && <Text p={2} role="status" fontSize="sm">{emptyText || "No matching " + noun}</Text>}
     </Box>}
-    {!quickAdd && !open && !query && <Text mt={1} fontSize="xs">Walk-in · full payment</Text>}
+    {!quickAdd && !open && !query && <Text mt={1} fontSize="xs">Enter a new 10-digit mobile number to add a customer, or leave blank for a fully paid walk-in sale.</Text>}
   </Box>;
 }

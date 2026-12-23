@@ -17,7 +17,6 @@ import {
   SimpleGrid,
   Spinner,
   Switch,
-  Tbody,
   Td,
   Text,
   Th,
@@ -206,7 +205,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
         Showing {filteredPlans.length} of {plans.length} plans
       </Text>
       {loading ? <Box py={12} textAlign="center"><Spinner color="teal.500" /></Box> : (
-        <SubscriptionTable>
+        <SubscriptionTable rows={sortedPlans} header={
             <Thead><Tr>
               <SortableHeader label="Plan" sortKey="name" sort={sort} onSort={onSort} />
               <SortableHeader label="Type" sortKey="plan_type" sort={sort} onSort={onSort} />
@@ -218,7 +217,8 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
               <SortableHeader label="Status" sortKey="is_active" sort={sort} onSort={onSort} />
               <Th textAlign="right">Actions</Th>
             </Tr></Thead>
-            <Tbody>{sortedPlans.map((plan) => (
+        }>
+            {visible => <>{visible.map((plan) => (
               <Tr key={plan.id}>
                 <Td fontWeight="600">{plan.name}</Td><Td textTransform="capitalize">{plan.plan_type}</Td>
                 <Td>{formatCurrency(plan.monthly_price)}</Td><Td>{formatCurrency(plan.yearly_price)}</Td>
@@ -237,7 +237,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
             ))}
             {!sortedPlans.length && (
               <Tr><Td colSpan={9} textAlign="center">{plans.length ? "No plans match your search and filters." : "No subscription plans yet. Add a plan to get started."}</Td></Tr>
-            )}</Tbody>
+            )}</>}
         </SubscriptionTable>
       )}
       <Modal isOpen={isOpen} onClose={onClose} size="xl" isCentered>

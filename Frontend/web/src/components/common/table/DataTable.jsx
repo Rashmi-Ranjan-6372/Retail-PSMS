@@ -1,3 +1,4 @@
+import Pagination from "./Pagination";
 import { useMemo, useState } from "react";
 import { Button, Icon, Table, Thead, Tbody, Tr, Th, Td, Box } from "@chakra-ui/react";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
@@ -18,15 +19,17 @@ import {
 const DataTable = ({
   columns = [],
   page = 1,
+  paged = false,
   pageSize,
   onSortChange,
+  serverSort,
   data = [],
   emptyMessage = "No records found",
 }) => {
   const [sort, setSort] = useState({ accessor: null, direction: "asc" });
   const sortableColumns = columns.filter((column) => column.sortable !== false && typeof column.Header === "string");
   const sortedData = useMemo(() => {
-    if (!sort.accessor) return data;
+    if (serverSort || !sort.accessor) return data;
     const column = columns.find((item) => item.accessor === sort.accessor);
     const getValue = column?.sortValue || ((row) => row?.[sort.accessor]);
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -45,18 +48,23 @@ const DataTable = ({
       else comparison = collator.compare(String(a), String(b));
       return sort.direction === "asc" ? comparison : -comparison;
     });
-  }, [columns, data, sort]);
+  }, [columns, data, sort, serverSort]);
 
-  const visibleRows = pageSize ? sortedData.slice((page - 1) * pageSize, page * pageSize) : sortedData;
+  const [localPage, setLocalPage] = useState(1);
+  const [localSize, setLocalSize] = useState(10);
+  const size = pageSize ?? localSize;
+  const pages = Math.max(1, Math.ceil(data.length / size));
+  const current = Math.min(pageSize ? page : localPage, pages);
+  const visibleRows = paged ? sortedData : sortedData.slice((current - 1) * size, current * size);
   const toggleSort = (accessor) => {
-    onSortChange?.();
-    setSort((current) => ({
-      accessor,
-      direction: current.accessor === accessor && current.direction === "asc" ? "desc" : "asc",
-    }));
+    setLocalPage(1);
+    const direction = sort.accessor === accessor && sort.direction === "asc" ? "desc" : "asc";
+    onSortChange?.({ accessor, direction });
+    setSort({ accessor, direction });
   };
 
   return (
+    <>
     <Box sx={tableContainer}>
       <Table sx={table}>
         <Thead>
@@ -99,6 +107,8 @@ const DataTable = ({
                 {columns.map((column) => (
                   <Td
                     key={column.accessor}
+                    data-column={column.accessor}
+                    data-label={typeof column.Header === "string" ? column.Header : undefined}
                     sx={tableCell}
                     textAlign={column.align || "left"}
                     width={column.width}
@@ -118,6 +128,11 @@ const DataTable = ({
         </Tbody>
       </Table>
     </Box>
+    {!paged && !pageSize && (
+      <Pagination page={current} count={data.length} pageSize={size}
+        onChange={(next, limit) => { setLocalPage(next); setLocalSize(limit); }} />
+    )}
+    </>
   );
 };
 

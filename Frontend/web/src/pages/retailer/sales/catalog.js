@@ -82,7 +82,7 @@ export function stockByProduct(batches, branch, today) {
   const products = new Map();
   const eligible = batches.filter(row => String(row.branch) === branch && row.available_qty > 0
     && !row.is_expired && row.expiry_date >= today && row.product_active !== false);
-  eligible.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+  eligible.sort((a, b) => a.expiry_date.localeCompare(b.expiry_date) || Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   for (const batch of eligible) {
     const key = String(batch.product) + (batch.loose_sale_allowed ? ":piece" : "");
     const unit = batch.loose_sale_allowed ? "piece" : "pack";
@@ -105,7 +105,7 @@ export function stockByProduct(batches, branch, today) {
     if (!(size > 1) || product.batches.some(batch => batch.units_per_pack !== size)) continue;
     product.stripSize = size;
     product.fullStrips = 0;
-    // FIFO must never combine partial batches to make a whole strip.
+    // FEFO must never combine partial batches to make a whole strip.
     for (const batch of product.batches) {
       product.fullStrips += Math.floor(batch.available_qty / size);
       if (batch.available_qty % size) break;

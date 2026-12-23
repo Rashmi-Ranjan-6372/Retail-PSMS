@@ -94,6 +94,7 @@ export const ENDPOINTS = {
     SUPPLIER: (id) => `/masters/suppliers/${id}/`,
 
     // Inventory and transactions
+    EXPIRED_STOCK: "/inventory/expired-stock/",
     EXPIRY_DAMAGES: "/inventory/expiry-damage/",
     EXPIRY_DAMAGE: (id) => `/inventory/expiry-damage/${id}/`,
     PAYMENTS: "/inventory/payments/",

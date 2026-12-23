@@ -113,6 +113,9 @@ const adminSidebar = [
     icon: FaWarehouse,
     children: [
       {
+        id: "operations", label: "Daily Operations", icon: FaClipboardList, path: "/inventory/operations",
+      },
+      {
         id: "stock-overview",
         label: "Stock Overview",
         icon: FaChartBar,
@@ -144,7 +147,7 @@ const adminSidebar = [
       },
       {
         id: "expiry-damages",
-        label: "Expiry & Damages",
+        label: "Expiry & Damage Management",
         icon: FaExclamationTriangle,
         path: "/inventory/expiry-damages",
       },

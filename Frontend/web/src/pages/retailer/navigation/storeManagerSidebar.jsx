@@ -101,7 +101,7 @@ const storeManagerSidebar = [
       },
       {
         id: "expiry-damages",
-        label: "Expiry Damages",
+        label: "Expiry & Damage Management",
         icon: FaClipboardList,
         path: "/inventory/expiry-damages",
       },

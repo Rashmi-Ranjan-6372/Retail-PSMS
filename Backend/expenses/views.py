@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from uuid import uuid4
 from pathlib import Path
 from django.db import transaction
@@ -44,12 +45,14 @@ def success_response(
     message,
     data=None,
     status_code=status.HTTP_200_OK,
+    **pagination,
 ):
     return Response(
         {
             "success": True,
             "message": message,
             "data": data,
+            **pagination,
         },
         status=status_code,
     )
@@ -164,9 +167,17 @@ class ExpenseListCreateView(ExpenseView):
             "-created_at",
         )
 
+        if "financial_year" in request.query_params and request.user.retailer_id:
+            from reports.periods import resolve_year
+            branch = None if request.user.role == "superadmin" else request.user.branch
+            year = resolve_year(request, request.user.retailer, branch)
+            if year:
+                expenses = expenses.filter(expense_date__range=(year.start_date, year.end_date))
+
         if request.query_params.get("status") == "pending_approval":
             expenses = expenses.filter(status="pending_approval")
 
+        expenses, pagination = paginate(request, expenses)
         serializer = ExpenseSerializer(
             expenses,
             many=True,
@@ -176,6 +187,7 @@ class ExpenseListCreateView(ExpenseView):
         return success_response(
             "Expenses retrieved successfully.",
             serializer.data,
+            **pagination,
         )
 
     @transaction.atomic
@@ -329,6 +341,7 @@ class ExpenseCategoryListCreateView(ExpenseView):
             "name",
         )
 
+        categories, pagination = paginate(request, categories)
         serializer = ExpenseCategorySerializer(
             categories,
             many=True,
@@ -338,6 +351,7 @@ class ExpenseCategoryListCreateView(ExpenseView):
         return success_response(
             "Expense categories retrieved successfully.",
             serializer.data,
+            **pagination,
         )
 
     def post(self, request):
@@ -525,7 +539,8 @@ class RecurringView(ExpenseView):
 
     def get(self, request):
         rows = self.rows.select_related("category", "branch", "created_by", "retailer")
-        return success_response("Schedules loaded.", RecurringExpenseSerializer(rows, many=True).data)
+        rows, pagination = paginate(request, rows)
+        return success_response("Schedules loaded.", RecurringExpenseSerializer(rows, many=True).data, **pagination)
 
     @transaction.atomic
     def post(self, request):

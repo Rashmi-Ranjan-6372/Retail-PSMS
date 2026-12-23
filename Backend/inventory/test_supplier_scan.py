@@ -1,6 +1,9 @@
 from django.test import SimpleTestCase
 
-from inventory.services.invoice_ocr_service import normalize_invoice, parse_supplier_text
+from inventory.services.invoice_ocr_service import (
+    normalize_invoice,
+    parse_supplier_text,
+)
 from inventory.views.purchases import NewSupplierInput
 
 
@@ -28,7 +31,9 @@ Email: buyer@example.org
 Phone: 1234567890"""))
         self.assertEqual(result["supplier_phone"], "9876543210")
         self.assertEqual(result["supplier_alternate_phone"], "9876543211")
-        self.assertEqual(result["supplier_address"], "12 Main Road\nSecond Floor, Mumbai 400001")
+        self.assertEqual(
+            result["supplier_address"], "12 Main Road\nSecond Floor, Mumbai 400001"
+        )
         self.assertEqual(result["supplier_pincode"], "400001")
         self.assertEqual(result["supplier_drug_license_no"], "MH-123/456")
         self.assertEqual(result["supplier_gst_no"], "27ABCDE1234F1Z5")
@@ -38,9 +43,15 @@ Phone: 1234567890"""))
     def test_optional_supplier_fields(self):
         basic = {"name": "Sunrise Pharma", "phone": "9876543210"}
         self.assertTrue(NewSupplierInput(data=basic).is_valid())
-        header = parse_supplier_text("Email: sales@example.org\nCity: Mumbai State: Maharashtra")
-        details = dict(basic, email=header["supplier_email"], city=header["supplier_city"],
-                       state=header["supplier_state"])
+        header = parse_supplier_text(
+            "Email: sales@example.org\nCity: Mumbai State: Maharashtra"
+        )
+        details = dict(
+            basic,
+            email=header["supplier_email"],
+            city=header["supplier_city"],
+            state=header["supplier_state"],
+        )
         form = NewSupplierInput(data=details)
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.validated_data["email"], "sales@example.org")

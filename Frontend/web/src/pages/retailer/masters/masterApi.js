@@ -1,3 +1,4 @@
+import { readCollection } from "../../../api/collection.js";
 import api from "../../../api/api.js";
 import { ENDPOINTS } from "../../../api/endpoints.js";
 import { offers } from "./catalog.js";
@@ -64,8 +65,8 @@ export async function list(section, active, signal) {
   const url = section === "customers" && active === false
     ? ENDPOINTS.INACTIVE_CUSTOMERS
     : resources[section].list;
-  const { data } = await api.get(url, { params: { is_active: active }, signal });
-  return data.data.filter(row => active == null || row.is_active === active).map(row => {
+  const rows = await readCollection(api, url, signal, { is_active: active });
+  return rows.filter(row => active == null || row.is_active === active).map(row => {
     if (section === "customers") return { ...row.customer, ...row };
     if (section === "sales-offers") return {
       ...row, discount: row.discount_type === "FLAT" ? `₹${row.flat_discount_amount}` : `${row.discount_percentage}%`,

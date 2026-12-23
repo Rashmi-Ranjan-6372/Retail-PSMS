@@ -1,3 +1,4 @@
+import { readCollection } from "../../../../api/collection.js";
 import api from "../../../../api/api";
 import { ENDPOINTS } from "../../../../api/endpoints";
 
@@ -12,17 +13,13 @@ const endpoints = {
 };
 
 export async function loadSource(source, signal) {
-  const { data } = await api.get(endpoints[source], {
-    signal, params: source === "branches" ? { status: "all" } : undefined,
-  });
-  const payload = data?.data ?? data;
-  if (source === "settings") {
-    if (!payload?.timezone) throw new Error("Missing deployment settings");
-    return { language: payload.language, timezone: payload.timezone };
+  if (source !== "settings") {
+    return readCollection(api, endpoints[source], signal, source === "branches" ? { status: "all" } : {});
   }
-  const rows = Array.isArray(payload) ? payload : payload?.results;
-  if (!Array.isArray(rows) || payload.next || data.next) throw new Error("Incomplete report data");
-  return rows;
+  const { data } = await api.get(endpoints.settings, { signal });
+  const payload = data?.data ?? data;
+  if (!payload?.timezone) throw new Error("Missing deployment settings");
+  return { language: payload.language, timezone: payload.timezone };
 }
 
 export async function loadReport(report, signal) {

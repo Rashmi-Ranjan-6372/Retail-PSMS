@@ -94,9 +94,13 @@ def collect_payment(sale, data, scope):
             "Select a customer invoice and pay no more than the balance due."
         )
     sale.paid_amount += paid
-    sale.save(
-        update_fields=["paid_amount", "due_amount", "payment_status", "updated_at"]
-    )
+    sale._settling = True
+    try:
+        sale.save(
+            update_fields=["paid_amount", "due_amount", "payment_status", "updated_at"]
+        )
+    finally:
+        sale._settling = False
     return Receipt.objects.create(
         **scope,
         customer=sale.customer,

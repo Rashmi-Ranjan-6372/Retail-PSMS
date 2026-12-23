@@ -12,6 +12,7 @@ class CustomerSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "mobile",
+            "credit_limit",
             "email",
             "address",
             "created_at",

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge, Box } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { FaDownload, FaUndo } from "react-icons/fa";
-import { DataTable } from "../../../../components/common";
+import { DataTable, Pagination } from "../../../../components/common";
 import { BackupActions, BackupHeader } from "../../../shared/settings/BackupLayout";
-import { downloadBackup, getApiErrorMessage, getBackupHistory } from "../shared/backupApi";
+import { downloadBackup, getApiErrorMessage, getBackupPage } from "../shared/backupApi";
 
 const formatSize = (bytes = 0) => {
   if (!bytes) return "—";
@@ -18,33 +18,30 @@ const formatDate = (value) => value
 
 const BackupHistory = () => {
   const navigate = useNavigate();
-  const [backups, setBackups] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState({ page: 1, page_size: 10, ordering: "-created_at" });
+  const [result, setResult] = useState(null);
+  const loading = result?.query !== query;
   const [downloadingId, setDownloadingId] = useState(null);
   const [error, setError] = useState("");
 
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      setBackups(await getBackupHistory());
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, "Unable to load backup history."));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadHistory = () => setQuery(previous => ({ ...previous }));
 
   useEffect(() => {
-    let isCurrent = true;
-    getBackupHistory()
-      .then((items) => { if (isCurrent) setBackups(items); })
-      .catch((requestError) => {
-        if (isCurrent) setError(getApiErrorMessage(requestError, "Unable to load backup history."));
+    const controller = new AbortController();
+    const { signal } = controller;
+    getBackupPage(query, signal)
+      .then(data => {
+        if (signal.aborted) return;
+        setError("");
+        setResult({ ...data, query });
       })
-      .finally(() => { if (isCurrent) setLoading(false); });
-    return () => { isCurrent = false; };
-  }, []);
+      .catch(requestError => {
+        if (signal.aborted) return;
+        setError(getApiErrorMessage(requestError, "Unable to load backup history."));
+        setResult({ query, data: [] });
+      });
+    return () => controller.abort();
+  }, [query]);
 
   const handleDownload = async (backup) => {
     setDownloadingId(backup.id);
@@ -95,7 +92,14 @@ const BackupHistory = () => {
       <BackupHeader title="Backup History" fallback="/backups/operations" error={error}
         subtitle="Review completed and failed platform backups, then download or restore a successful backup."
         onRefresh={loadHistory} loading={loading} />
-      <DataTable columns={columns} data={backups} emptyMessage={loading ? "Loading backup history…" : "No backups have been created yet."} />
+      <DataTable paged serverSort columns={columns} data={loading ? [] : result.data}
+        onSortChange={({ accessor, direction }) => setQuery({
+          ...query, page: 1, ordering: (direction === "desc" ? "-" : "") + accessor,
+        })} emptyMessage={loading ? "Loading backup history…" : "No backups have been created yet."} />
+      {!loading && (
+        <Pagination page={result.page} count={result.count} pageSize={result.page_size}
+          onChange={(page, page_size) => setQuery({ ...query, page, page_size })} />
+      )}
     </Box>
   );
 };

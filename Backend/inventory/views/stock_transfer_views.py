@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.db import transaction
@@ -290,4 +291,5 @@ class TransferDestinationsView(APIView):
         branches = active_branches(user.retailer)
         if user.role == "admin":
             branches = branches.exclude(pk=user.branch_id)
-        return Response(list(branches.order_by("name").values("id", "name")))
+        rows, pagination = paginate(request, branches.order_by("name").values("id", "name"))
+        return Response({**pagination, "data": list(rows)} if pagination else list(rows))

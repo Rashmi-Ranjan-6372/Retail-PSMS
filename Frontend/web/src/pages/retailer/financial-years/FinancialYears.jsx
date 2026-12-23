@@ -1,10 +1,16 @@
+import { localDay } from "../../../utils/reporting";
 import PageNavigation from "../../../components/common/layout/PageNavigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert, AlertIcon, Badge, Box, Button, Checkbox, FormControl, FormHelperText,
+  IconButton, Menu, MenuButton, MenuItem, MenuList, Portal,
   HStack, SimpleGrid, Spinner, Stack, Text, useToast,
 } from "@chakra-ui/react";
 
+import { FaEdit, FaEllipsisV, FaGlobe, FaLock, FaTrashAlt } from "react-icons/fa";
+import { colors } from "../../../styles/common/colors";
+import navbarStyles from "../../../styles/components/layout/navbar";
+import { tableActionButton } from "../../../styles/components/buttons/iconButton";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
 import { TextArea, TextInput } from "../../../components/common/inputs";
@@ -39,7 +45,7 @@ export default function FinancialYears() {
   const [pageError, setPageError] = useState("");
   const [formError, setFormError] = useState("");
   const [editor, setEditor] = useState(null);
-  const [deletion, setDeletion] = useState(null);
+  const [pendingAction, setPendingAction] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback((signal) => (
@@ -127,15 +133,20 @@ export default function FinancialYears() {
     }
   }
 
-  async function deleteYear() {
+  async function confirmAction() {
     setBusy(true);
     try {
-      await api.delete(ENDPOINTS.FINANCIAL_YEAR(deletion.id));
-      setDeletion(null);
-      toast({ title: "Financial year deleted", status: "success" });
+      const endpoint = ENDPOINTS.FINANCIAL_YEAR(pendingAction.id);
+      if (pendingAction.applyAll) await api.post(endpoint + "apply-all/");
+      else if (pendingAction.close) await api.post(endpoint + "close/");
+      else await api.delete(endpoint);
+      setPendingAction(null);
+      const title = pendingAction.applyAll ? "Financial year applied to all branches"
+        : pendingAction.close ? "Financial year closed" : "Financial year deleted";
+      toast({ title, status: "success" });
       await reload();
     } catch (error) {
-      toast({ title: getError(error, "Could not delete the financial year."), status: "error" });
+      toast({ title: getError(error, "Could not complete this action."), status: "error" });
     } finally {
       setBusy(false);
     }
@@ -156,19 +167,41 @@ export default function FinancialYears() {
       Header: "Status", accessor: "is_active",
       Cell: (year) => (
         <Badge colorScheme={year.id === effectiveYearId ? "teal" : year.is_active ? "green" : "gray"}>
-          {year.id === effectiveYearId ? "In use" : year.is_active ? "Active" : "Inactive"}
+          {year.closed_at ? "Closed" : year.id === effectiveYearId ? "In use" : year.is_active ? "Active" : "Inactive"}
         </Badge>
       ),
     },
     { Header: "Remarks", accessor: "remarks", Cell: (year) => year.remarks || "—" },
     {
       Header: "Actions", accessor: "actions", sortable: false,
-      Cell: (year) => year.branch === scope?.branch_id ? (
-        <HStack spacing={1}>
-          <Button size="xs" variant="ghost" aria-label={`Edit ${year.name}`} onClick={() => openEditor(year)}>Edit</Button>
-          <Button size="xs" variant="ghost" colorScheme="red" aria-label={`Delete ${year.name}`}
-            onClick={() => setDeletion(year)}>Delete</Button>
-        </HStack>
+      Cell: (year) => !year.closed_at && year.branch === scope?.branch_id ? (
+        <Menu placement="bottom-end">
+          <MenuButton as={IconButton} icon={<FaEllipsisV />} aria-label={`Actions for ${year.name}`}
+            sx={{ ...tableActionButton, color: colors.textSecondary }} />
+          <Portal>
+            <MenuList sx={{ ...navbarStyles.menuList, minW: "200px", p: 2 }} zIndex="dropdown">
+              <MenuItem icon={<FaEdit />} sx={navbarStyles.menuItem} onClick={() => openEditor(year)}>
+                Edit
+              </MenuItem>
+              {scope.can_apply_all && (
+                <MenuItem icon={<FaGlobe />} sx={navbarStyles.menuItem}
+                  onClick={() => setPendingAction({ ...year, applyAll: true })}>
+                  Apply to all branches
+                </MenuItem>
+              )}
+              {year.end_date < localDay(new Date()) && (
+                <MenuItem icon={<FaLock />} sx={navbarStyles.menuItem}
+                  onClick={() => setPendingAction({ ...year, close: true })}>
+                  Close year
+                </MenuItem>
+              )}
+              <MenuItem icon={<FaTrashAlt />} sx={navbarStyles.menuItem} color={colors.textDanger}
+                onClick={() => setPendingAction(year)}>
+                Delete
+              </MenuItem>
+            </MenuList>
+          </Portal>
+        </Menu>
       ) : <Text fontSize="xs">View only</Text>,
     },
   ];
@@ -223,7 +256,9 @@ export default function FinancialYears() {
           footer={(
             <HStack spacing={2}>
               <Button variant="outline" onClick={() => setEditor(null)} isDisabled={busy}>Cancel</Button>
-              <Button type="submit" form="financial-year-form" isLoading={busy}>Save financial year</Button>
+              <Button type="submit" form="financial-year-form" isLoading={busy}>
+                {editor.fields.apply_all ? "Save and apply to all branches" : "Save financial year"}
+              </Button>
             </HStack>
           )}
         >
@@ -240,18 +275,40 @@ export default function FinancialYears() {
             <TextArea label="Remarks" name="remarks" value={editor.fields.remarks}
               onChange={changeField} isDisabled={busy} rows={2} />
             <FormControl>
-              <Checkbox name="is_active" isChecked={editor.fields.is_active} onChange={changeField} isDisabled={busy}>
+              <Checkbox name="is_active" isChecked={editor.fields.is_active || Boolean(editor.fields.apply_all)}
+                onChange={changeField} isDisabled={busy || editor.fields.apply_all}>
                 Set as active
               </Checkbox>
-              <FormHelperText>Activating this year deactivates the previous active year for {scopeLabel}.</FormHelperText>
+              <FormHelperText>{scope?.can_apply_all
+                ? "Sets the default for branches without their own active year."
+                : "Activating this year replaces the current branch selection."}</FormHelperText>
             </FormControl>
+            {!editor.year && scope?.can_apply_all && (
+              <FormControl>
+                <Checkbox name="apply_all" isChecked={Boolean(editor.fields.apply_all)}
+                  onChange={changeField} isDisabled={busy}>
+                  Apply to all branches
+                </Checkbox>
+                <FormHelperText>
+                  Activates this year for every branch and replaces existing branch selections. Previous years are kept.
+                </FormHelperText>
+              </FormControl>
+            )}
           </Stack>
         </AppModal>
       )}
-      {deletion && (
-        <ConfirmModal isOpen title="Delete financial year" confirmText="Delete" isDestructive
-          isLoading={busy} onClose={() => !busy && setDeletion(null)} onConfirm={deleteYear}
-          message={`Delete “${deletion.name}”?${deletion.is_active ? " This scope will have no active financial year." : ""}`}
+      {pendingAction?.applyAll && (
+        <ConfirmModal isOpen title="Apply to all branches" confirmText="Apply to all branches"
+          isLoading={busy} onClose={() => !busy && setPendingAction(null)} onConfirm={confirmAction}
+          message={`Use “${pendingAction.name}” as the active year for every branch? This replaces branch-specific selections and keeps all financial year records. Branch admins can choose another year later.`}
+        />
+      )}
+      {pendingAction && !pendingAction.applyAll && (
+        <ConfirmModal isOpen title={pendingAction.close ? "Close financial year" : "Delete financial year"} confirmText={pendingAction.close ? "Close year" : "Delete"} isDestructive
+          isLoading={busy} onClose={() => !busy && setPendingAction(null)} onConfirm={confirmAction}
+          message={pendingAction.close
+            ? `Permanently lock “${pendingAction.name}” for ${scopeLabel}? Transactions in this year will become read-only. You can still view its reports.`
+            : `Delete “${pendingAction.name}”?${pendingAction.is_active ? " This scope will have no active financial year." : ""}`}
         />
       )}
     </Box>

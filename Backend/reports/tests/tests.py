@@ -9,6 +9,7 @@ from django.test import TestCase
 from accounts.models import Retailer
 from branches.models import Branch
 
+from masters.models import Customer
 from inventory.models.sales_models import Sales
 from inventory.models.stock_transaction_models import StockTransaction
 
@@ -411,6 +412,31 @@ class StockReportTest(ReportTestBase):
 
 
 class RetailerReportEndpointTest(ReportTestBase):
+    @patch("reports.views.views.create_audit_log")
+    def test_customer_ledger_defaults_to_all_customers_in_scope(self, audit):
+        client = APIClient()
+        user = SimpleNamespace(role="admin", retailer=self.retailer, branch=self.branch,
+                               is_active=True, is_authenticated=True, is_superuser=False)
+        client.force_authenticate(user=user)
+        url = "/reports/customer-ledger/"
+        second = Branch.objects.create(retailer=self.retailer, name="Second", phone="9876543220")
+        customers = []
+        for index, branch in enumerate([self.branch, self.branch, second, self.other_branch]):
+            customer = Customer.objects.create(retailer=branch.retailer, branch=branch,
+                                               name=f"Customer {index}", mobile=f"987654323{index}")
+            customers.append(customer)
+            Sales.objects.create(retailer=branch.retailer, branch=branch, customer=customer,
+                                 total_amount=Decimal("12.00"), status="COMPLETED")
+        self.create_sale(self.retailer, self.branch, Decimal("5.00"))
+        rows = client.get(url).json()["data"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(client.get(url, {"customer": customers[0].pk}).json()["data"], rows[1:])
+        self.assertEqual(client.get(url, {"customer": customers[2].pk}).json()["data"], [])
+        self.assertEqual(client.get(url, {"customer": "bad"}).status_code, 400)
+        self.assertEqual(client.get(url, {"page": 2, "page_size": 1}).json()["data"], rows[1:])
+        user.role = "superadmin"
+        self.assertEqual(len(client.get(url).json()["data"]), 3)
+
     @patch("reports.views.views.create_audit_log")
     def test_admin_reports(self, audit):
         client = APIClient()

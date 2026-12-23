@@ -1,3 +1,5 @@
+import { damageColumns } from "./expiryColumns";
+import ExpiryManagement from "./ExpiryManagement";
 import PurchaseAction from "../purchases/PurchaseAction";
 import { purchases } from "../purchases/catalog";
 import PlanSummary from "./PlanSummary";
@@ -7,7 +9,11 @@ import { loadInventory } from "./inventoryApi";
 import InventoryAction from "./InventoryAction";
 
 const pages = Object.fromEntries(Object.entries(inventory).map(([section, config]) =>
-  [section, { ...config, filename: section }]
+  [section, {
+    ...config,
+    filename: section,
+    tableColumns: section === "expiry-damages" ? damageColumns : undefined,
+  }]
 ));
 
 const stockInReport = { ...purchases["purchases-list"], action: "Stock In" };
@@ -17,12 +23,15 @@ function StockInAction({ onSaved, disabled }) {
 }
 
 export default function Inventory({ section, title }) {
+
   const report = pages[section];
-  return (
-    <ReportPage title={title} report={report} loadReport={loadInventory}
+  const managingExpiry = section === "expiry-damages";
+  const table = (
+    <ReportPage title={managingExpiry ? "Damaged Stock" : title} embedded={managingExpiry} report={report} loadReport={loadInventory}
       Action={section === "stock-overview" ? StockInAction : report.action ? InventoryAction : undefined}
       fallback={section === "stock-overview" ? "/dashboard" : "/inventory/overview"}>
       {({ access, notice }) => <PlanSummary access={access} notice={notice} />}
     </ReportPage>
   );
+  return managingExpiry ? <ExpiryManagement title={title}>{table}</ExpiryManagement> : table;
 }

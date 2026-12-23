@@ -1,17 +1,28 @@
+import { readCollection } from "../../../api/collection.js";
 import { useSearchParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import FinancialPeriod from "./FinancialPeriod";
+import { useCallback, useEffect, useState } from "react";
 import { Box, Button } from "@chakra-ui/react";
 import api from "../../../api/api";
-import { Alert, SelectInput, Text } from "../../../components/common";
+import SearchableSelect from "../../../components/common/inputs/SearchableSelect";
+import { Alert, Text } from "../../../components/common";
 import ReportPage from "../../shared/reports/ReportPage";
 import { label } from "../../shared/reports/metrics";
 import { list } from "../masters/masterApi";
 import { reports, reportRows } from "./catalog";
 
-async function loadReport(report, signal, selection) {
-  const params = report.entity ? { [report.entity]: selection } : undefined;
-  const { data } = await api.get(report.endpoint, { signal, params });
-  const rows = reportRows(report, data.data);
+async function loadReport(report, signal, selection, year) {
+  const params = report.entity && selection ? { [report.entity]: selection } : {};
+  let summary;
+  if (year) {
+    const response = await api.get("/reports/financial-year/", { signal, params: { financial_year: year } });
+    summary = response.data.data;
+    params.financial_year = summary.selected ?? "all";
+  }
+  const payload = report.overall
+    ? (await api.get(report.endpoint, { signal, params })).data.data
+    : await readCollection(api, report.endpoint, signal, params);
+  const rows = reportRows(report, payload);
   const branches =
     report.filename === "expenses"
       ? Array.from(
@@ -22,7 +33,7 @@ async function loadReport(report, signal, selection) {
           ).values(),
         )
       : undefined;
-  return { rows, branches, refreshed: new Date() };
+  return { rows, branches, summary, refreshed: new Date() };
 }
 
 function useLedgerOptions(entity) {
@@ -48,7 +59,7 @@ function useLedgerOptions(entity) {
   return { options, retry };
 }
 
-function LedgerPicker({ entity, value, onChange, options, retry }) {
+function LedgerPicker({ entity, allowAll, value, onChange, options, retry }) {
   if (options === false)
     return (
       <Alert status="error">
@@ -58,57 +69,71 @@ function LedgerPicker({ entity, value, onChange, options, retry }) {
         </Button>
       </Alert>
     );
+  const choices = (options || []).map(row => {
+    const id = String(row.customer?.id ?? row.id);
+    const detail = row.mobile || row.phone || row.strength;
+    return { value: id, label: [row.name, detail, "#" + id].filter(Boolean).join(" · ") };
+  });
+  if (allowAll) choices.unshift({ value: "", label: "All " + entity + "s" });
+  const hint = entity === "product" ? "strength" : "phone";
   return (
     <Box maxW="md" mb={5}>
-      <SelectInput
-        label={label(entity)}
-        value={value}
-        isDisabled={!options?.length}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">{options ? "Select a " + entity : "Loading…"}</option>
-        {options?.map((row) => {
-          const id = row.customer?.id ?? row.id;
-          return (
-            <option key={row.id} value={id}>
-              {row.name} · #{id}
-            </option>
-          );
-        })}
-      </SelectInput>
+      <SearchableSelect label={label(entity)} value={value} options={choices} onChange={onChange}
+        disabled={!options?.length && !(allowAll && value)}
+        placeholder={`Search by name, ${hint} or ID`} />
       {options?.length === 0 && <Text>No {entity}s available.</Text>}
     </Box>
   );
 }
 
-export default function RetailerReports({ section, title }) {
+export default function RetailerReports(props) {
+  return <RetailerReport key={props.section} {...props} />;
+}
+
+function RetailerReport({ section, title }) {
   const [params, setParams] = useSearchParams();
-  const [otherSelection, setOtherSelection] = useState("");
-  const customerLedger = section === "customer-ledger";
-  const selection = customerLedger
-    ? params.get("customer") || ""
-    : otherSelection;
-  function setSelection(value) {
-    if (customerLedger)
-      setParams(value ? { customer: value } : {}, { replace: true });
-    else setOtherSelection(value);
-  }
   const report = reports[section];
+  const liveStock = ["stock", "low-stock", "expiry"].includes(section);
+  const year = liveStock ? null : params.get("financial_year") || "active";
+  const loadPeriod = useCallback((definition, signal, account) =>
+    loadReport(definition, signal, account, year), [year]);
+  function changeFilter(key, value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
+  const selection = report.entity ? params.get(report.entity) || "" : "";
+  function setSelection(value) {
+    changeFilter(report.entity, value);
+  }
   const ledger = useLedgerOptions(report.entity);
   return (
     <ReportPage
       report={report}
       title={title}
-      loadReport={loadReport}
+      key={year}
+      loadReport={loadPeriod}
       selection={selection}
     >
-      {report.entity && (
-        <LedgerPicker
-          {...ledger}
-          entity={report.entity}
-          value={selection}
-          onChange={setSelection}
-        />
+      {({ summary, failed }) => (
+        <>
+          {summary && (
+            <FinancialPeriod summary={summary} onChange={value => changeFilter("financial_year", value)} />
+          )}
+          {failed && !summary && year && year !== "active" && (
+            <Button onClick={() => changeFilter("financial_year", "")}>Use default year</Button>
+          )}
+          {report.entity && (
+            <LedgerPicker
+              {...ledger}
+              entity={report.entity}
+              allowAll={report.allowAll}
+              value={selection}
+              onChange={setSelection}
+            />
+          )}
+        </>
       )}
     </ReportPage>
   );

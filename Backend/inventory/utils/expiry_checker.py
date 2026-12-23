@@ -6,6 +6,18 @@ from django.utils import timezone
 
 from inventory.models.stock_batch_models import StockBatch
 
+
+def sellable_batches(queryset):
+    """Apply the same availability rules to sales search and FEFO allocation."""
+    return queryset.filter(
+        available_qty__gt=0,
+        is_expired=False,
+        expiry_date__gte=timezone.localdate(),
+        product__is_active=True,
+        product__deleted_at__isnull=True,
+    )
+
+
 # =====================================================
 # MARK EXPIRED BATCHES
 # =====================================================

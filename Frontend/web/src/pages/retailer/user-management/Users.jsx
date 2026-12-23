@@ -1,3 +1,4 @@
+import { readCollection } from "../../../api/collection.js";
 import { useEffect, useState } from "react";
 import { Alert, Button, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { AppModal, PasswordInput, SelectInput, TextInput } from "../../../components/common";
@@ -24,8 +25,8 @@ const item = {
 };
 
 async function loadUsers(signal) {
-  const { data } = await api.get(ENDPOINTS.USERS_FILTER, { signal });
-  return data.data.map(row => ({
+  const rows = await readCollection(api, ENDPOINTS.USERS_FILTER, signal);
+  return rows.map(row => ({
     ...row, name: row.username, roleLabel: row.role === "superadmin" ? "Retailer Admin" : roles[row.role] || row.role,
   }));
 }

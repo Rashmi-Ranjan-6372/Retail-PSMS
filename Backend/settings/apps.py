@@ -7,3 +7,4 @@ class SettingsConfig(AppConfig):
 
     def ready(self):
         import settings.signals
+        import settings.period_lock

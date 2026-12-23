@@ -190,6 +190,13 @@ class RetailerListQueryTests(TestCase):
         self.assertEqual(result["count"], 2)
         self.assertEqual(counts, {shop.pk: (2, 2), empty.pk: (0, 0)})
 
+        view.request.query_params = {"page": "2", "page_size": "1"}
+        with self.assertNumQueries(2):
+            page = view.list(view.request).data
+        self.assertEqual(page["count"], 2)
+        self.assertEqual(page["pages"], 2)
+        self.assertEqual(page["data"], result["data"][1:])
+
 
 class LoginEmailTests(TestCase):
     def setUp(self):

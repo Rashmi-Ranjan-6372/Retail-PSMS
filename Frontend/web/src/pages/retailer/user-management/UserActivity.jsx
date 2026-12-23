@@ -1,7 +1,7 @@
 import useAuth from "../../../hooks/useAuth";
 import { ROLES } from "../../../config/roles";
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, Flex, Text, useToast } from "@chakra-ui/react";
+import { Alert, Box, Button, Text, useToast } from "@chakra-ui/react";
 import { FaRedo, FaUsers } from "react-icons/fa";
 import { ConfirmModal, DataTable, PageHeader, PageNavigation, Pagination, StatusBadge, TableLoader } from "../../../components/common";
 import api from "../../../api/api";
@@ -56,7 +56,7 @@ export default function UserActivity({ section }) {
     const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const params = { page: filters.page, search: filters.search, status: filters.is_active };
+        const params = { page: filters.page, page_size: filters.page_size, search: filters.search, status: filters.is_active };
         const { data } = await api.get(endpoint, { signal, params });
         if (!signal.aborted) {
           setResult({ ...data, filters, version });
@@ -125,7 +125,7 @@ export default function UserActivity({ section }) {
         <Box mb={4}>
           <SearchFilter label="Search locked accounts" value={filters.search}
             placeholder="Search username or branch…"
-            onChange={event => setFilters({ ...defaults, search: event.target.value })} />
+            onChange={event => setFilters({ ...filters, page: 1, search: event.target.value })} />
         </Box>
       ) : <>
       <RecordStats title={label} icon={icon} loading={!result} labels={{ active, inactive }}
@@ -134,14 +134,13 @@ export default function UserActivity({ section }) {
         filterLabel={section === "audit-logs" ? "Action" : "Status"}
         options={[{ value: "", label: "All " + label }, ...Object.entries(options).map(([value, label]) => ({ value, label }))]}
         onFilterChange={changes => setFilters(prev => ({ ...prev, ...changes, page: 1 }))}
-        onReset={() => setFilters(defaults)} />
+        onReset={() => setFilters({ ...defaults, page_size: filters.page_size })} />
       </>}
       {loading ? <TableLoader rows={5} /> : !error && <>
         <Text mb={3} fontSize="sm" role="status">{result.count} {result.count === 1 ? "record" : "records"} found</Text>
-        <DataTable columns={table} data={result.data} emptyMessage={"No matching " + label.toLowerCase()} />
-        {result.pages > 1 && <Flex mt={4} justify="end">
-          <Pagination page={result.page} totalPages={result.pages} onPageChange={page => setFilters({ ...filters, page })} />
-        </Flex>}
+        <DataTable paged columns={table} data={result.data} emptyMessage={"No matching " + label.toLowerCase()} />
+        <Pagination page={result.page} count={result.count} pageSize={result.page_size}
+          onChange={(page, page_size) => setFilters({ ...filters, page, page_size })} />
       </>}
       {target && <ConfirmModal isOpen title={locked ? "Unlock account" : "End all sessions"}
         confirmText={locked ? "Unlock" : "End all sessions"} isDestructive={!locked}

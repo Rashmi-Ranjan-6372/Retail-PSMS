@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q
@@ -171,13 +172,14 @@ class SupportTicketListView(SupportTicketAccessMixin, APIView):
 
         queryset = self.get_accessible_tickets(request.user).order_by("-created_at")
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = SupportTicketListSerializer(queryset, many=True)
 
         return Response(
             {
                 "success": True,
                 "message": "Support tickets retrieved successfully.",
-                "count": queryset.count(),
+                **pagination,
                 "data": serializer.data,
             },
             status=status.HTTP_200_OK,

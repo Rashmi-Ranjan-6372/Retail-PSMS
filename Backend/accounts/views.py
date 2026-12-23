@@ -1,6 +1,7 @@
 import logging
 import uuid
 
+from config.pagination import paginate
 from cryptography.fernet import InvalidToken
 from django.core.exceptions import ImproperlyConfigured
 from collections.abc import Mapping
@@ -20,7 +21,6 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import update_last_login
-from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404
 from django.db.models import Count, F, OuterRef, Q
 from django.db.models.functions import Coalesce
@@ -694,8 +694,9 @@ class RetailerSubscriptionListView(ListAPIView):
 
         queryset = self.get_queryset()
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         data = self.get_serializer(queryset, many=True).data
-        return Response({"success": True, "count": len(data), "data": data})
+        return Response({"success": True, **pagination, "data": data})
 
 
 # =====================================================
@@ -967,8 +968,9 @@ class RetailerFilterView(ListAPIView):
 
         queryset = self.get_queryset()
 
+        queryset, pagination = paginate(request, queryset, include_count=True)
         data = self.get_serializer(queryset, many=True).data
-        return Response({"success": True, "count": len(data), "data": data})
+        return Response({"success": True, **pagination, "data": data})
 
 
 # =====================================================
@@ -2114,10 +2116,11 @@ class UserFilterView(ListAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()
+        queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = self.get_serializer(queryset, many=True)
 
         return Response(
-            {"success": True, "count": queryset.count(), "data": serializer.data}
+            {"success": True, **pagination, "data": serializer.data}
         )
 
 
@@ -2206,16 +2209,8 @@ class EndSessionsView(APIView):
 
 
 def paginated_activity_response(request, rows, **extra):
-    page = Paginator(rows, 10).get_page(request.query_params.get("page", 1))
-    return Response(
-        {
-            "data": list(page),
-            "page": page.number,
-            "pages": page.paginator.num_pages,
-            "count": page.paginator.count,
-            **extra,
-        }
-    )
+    rows, pagination = paginate(request, rows, always=True)
+    return Response({"data": list(rows), **pagination, **extra})
 
 
 class CanReadBranchAudit(BasePermission):

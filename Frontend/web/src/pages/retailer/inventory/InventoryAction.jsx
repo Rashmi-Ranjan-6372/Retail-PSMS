@@ -49,7 +49,7 @@ function InventoryForm({ report, close, onSaved }) {
   const increasing = adjusting && form.adjustment_type === "IN";
   const batches = options?.batches?.filter(row =>
     (increasing || row.available_qty > 0) && (!moving || row.expiry_date >= today)
-    && (!loss || form.issue_type !== "EXPIRY" || row.expiry_date < today)) ?? [];
+    && (!loss || row.expiry_date >= today)) ?? [];
   const batch = batches.find(row => String(row.id) === form.batch);
   const branches = options?.branches.filter(row => row.id !== batch?.branch) ?? [];
   const field = key => ({
@@ -124,9 +124,7 @@ function InventoryForm({ report, close, onSaved }) {
           {adjusting && <SelectInput label="Direction" {...field("adjustment_type")}>
             <option value="IN">Stock in</option><option value="OUT">Stock out</option>
           </SelectInput>}
-          {loss && <SelectInput label="Reason" {...field("issue_type")}>
-            <option value="DAMAGE">Damaged stock</option><option value="EXPIRY">Expired stock</option>
-          </SelectInput>}
+          {loss && <Alert status="info">Record damaged stock here. For expired batches, open Expiry & Damage Management → Expired Stock.</Alert>}
           <SelectInput label="Source batch" {...field("batch")}>
             <option value="">Select batch</option>
             {batches.map(row => <option key={row.id} value={row.id}>

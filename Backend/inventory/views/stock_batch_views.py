@@ -15,6 +15,7 @@ from accounts.permissions import (
     is_platform_owner,
 )
 from inventory.access import check_inventory_write
+from inventory.utils.expiry_checker import sellable_batches
 from branches.mixins import BranchFilterMixin
 
 # =====================================================
@@ -84,6 +85,12 @@ class StockBatchListCreateView(
         IsAuthenticated,
         IsSameRetailerAndBranch,
     ]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.query_params.get("sellable") == "true":
+            return sellable_batches(queryset)
+        return queryset
 
     @transaction.atomic
     def perform_create(self, serializer):

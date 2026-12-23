@@ -10,11 +10,13 @@ export default function ReportFilters({ report, filters, update, statuses, branc
   const field = key => ({
     value: filters[key], onChange: e => update({ [key]: e.target.value }),
   });
-  const status = report.columns.status;
+  const status = !report.fixedStatus && report.columns.status;
   const dated = report.dateLabel || report.columns.date;
+  const fieldCount = 1 + [branches, status, dated].filter(Boolean).length
+    + (dated && range === "Custom dates" ? 2 : 0);
   const layout = report.paymentMethods
     ? { gridAutoFlow: "column", gridAutoColumns: "minmax(11rem, 1fr)", overflowX: "auto", py: 3, px: 1 }
-    : { columns: { base: 1, sm: 2, lg: dated ? 3 : 2, xl: dated ? (range === "Custom dates" ? 5 : 3) : 2 } };
+    : { columns: { base: 1, sm: Math.min(fieldCount, 2), lg: Math.min(fieldCount, 3), xl: Math.min(fieldCount, 5) } };
   return (
     <FilterSection mb={spacing.xl} activeFilterCount={[filters.query.trim(), filters.status, filters.branch, filters.paymentMethod, range].filter(Boolean).length}
       onReset={reset} action={action}>

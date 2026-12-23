@@ -34,7 +34,7 @@ async function loadOptions(endpoint, signal, branchId) {
     return { bills: bills.filter(row => inBranch(row) && Number(row.due_amount) > 0) };
   }
   const batches = await allRecords(ENDPOINTS.STOCK_BATCHES, signal);
-  return { batches: batches.filter(row => inBranch(row) && row.supplier && row.available_qty > 0) };
+  return { batches: batches.filter(row => inBranch(row) && row.supplier && row.available_qty > 0 && row.expiry_date >= localDay(Date.now())) };
 }
 
 function Method({ label, input }) {
@@ -227,6 +227,7 @@ function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan,
       <TextInput label={scan ? "Printed supplier reference" : "Supplier invoice number"} maxLength={50}
         {...field("reference_no")} isRequired={!scan} />
       <Method label="Planned payment method" input={field("payment_method")} />
+      <TextInput label="Payment due date (default 30 days)" type="date" {...field("due_date")} isRequired={false} />
     </Grid>
     {duplicate && <Alert status="error" role="alert">{duplicate}</Alert>}
     {scan && <>
@@ -538,7 +539,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
           </SelectInput>
           <TextInput label="Reason" maxLength={255} {...field("remarks")} />
           {batch && <Text>Return value {money(Number(batch.purchase_price) * Number(form.qty || 0))}. Saving deducts stock immediately. Bill balances stay unchanged.</Text>}
-        </> : <Alert status="info">No supplier batches with available stock.</Alert>)}
+        </> : <Alert status="info">No supplier batches with available stock. For expired batches, open Expiry & Damage Management → Expired Stock.</Alert>)}
         {error && <Alert status="error">{error}</Alert>}
       </Stack>
     </AppModal>

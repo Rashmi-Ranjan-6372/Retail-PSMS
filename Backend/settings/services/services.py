@@ -21,13 +21,24 @@ class FinancialYearService:
         return queryset.order_by("-id")
 
     @staticmethod
-    def create_financial_year(validated_data, retailer, user=None):
+    def clear_branch_overrides(retailer):
+        return FinancialYear.objects.filter(
+            retailer=retailer, branch__isnull=False, is_active=True, closed_at__isnull=True
+        ).update(is_active=False, updated_at=timezone.now())
+
+    @staticmethod
+    def create_financial_year(validated_data, retailer, user=None, apply_all=False):
 
         with transaction.atomic():
 
+            if apply_all:
+                validated_data["is_active"] = True
             financial_year = FinancialYear.objects.create(
                 **validated_data, retailer=retailer, created_by=user
             )
+
+            if apply_all:
+                FinancialYearService.clear_branch_overrides(retailer)
 
         return financial_year
 

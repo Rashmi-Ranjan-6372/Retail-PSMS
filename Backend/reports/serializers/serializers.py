@@ -126,6 +126,9 @@ class DashboardSerializer(ReportSerializer):
     available_batches = serializers.IntegerField()
     recent_invoices = serializers.ListField(child=serializers.DictField())
     expiring_count = serializers.IntegerField()
+    expiring_60 = serializers.IntegerField()
+    expiring_90 = serializers.IntegerField()
+    stock_losses_today = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
     expiring_batches = serializers.ListField(child=serializers.DictField())
 
     total_sales = serializers.DecimalField(
@@ -165,7 +168,22 @@ class ExpiryReportSerializer(ReportSerializer):
         decimal_places=QUANTITY_DECIMAL_PLACES,
     )
 
-    is_expired = serializers.BooleanField()
+    supplier = serializers.CharField(source="supplier.name", allow_null=True, read_only=True)
+    purchase_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    recorded_loss = serializers.DecimalField(max_digits=22, decimal_places=2, read_only=True)
+    stock_value = serializers.SerializerMethodField()
+    is_expired = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+
+    def get_stock_value(self, batch):
+        return format(batch.available_qty * batch.purchase_price, ".2f")
+
+    # The report filters by local expiry date, even before the scheduled flag update.
+    def get_is_expired(self, batch):
+        return True
+
+    def get_status(self, batch):
+        return "Expired"
 
 
 # =====================================================
@@ -222,6 +240,7 @@ class ProductLedgerSerializer(ReportSerializer):
 
 
 class ProfitLossOverallSerializer(ReportSerializer):
+    stock_losses = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
     gross_profit = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
     expenses = serializers.DecimalField(max_digits=MONEY_MAX_DIGITS, decimal_places=2, allow_null=True)
 

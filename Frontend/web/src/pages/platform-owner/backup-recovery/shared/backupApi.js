@@ -3,6 +3,11 @@ import { ENDPOINTS } from "../../../../api/endpoints";
 
 export const createBackup = (payload) => api.post(ENDPOINTS.CREATE_BACKUP, payload);
 
+export const getBackupPage = async (params, signal) => {
+  const response = await api.get(ENDPOINTS.BACKUP_HISTORY, { params, signal });
+  return response.data;
+};
+
 export const getBackupHistory = async () => {
   const response = await api.get(ENDPOINTS.BACKUP_HISTORY);
   return response.data?.data ?? [];

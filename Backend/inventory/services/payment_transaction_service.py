@@ -52,7 +52,12 @@ def apply_payment_change(payment, delta):
     except ValueError as error:
         raise ValidationError(str(error)) from error
     payment.paid_amount = paid
-    payment.save(update_fields=["paid_amount"])
+    payment._settling = True
+    try:
+        payment.save(update_fields=["paid_amount"])
+    finally:
+        payment._settling = False
+
 
 
 # =====================================================

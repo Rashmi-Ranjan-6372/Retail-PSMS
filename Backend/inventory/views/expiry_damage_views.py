@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework.generics import (
     ListCreateAPIView,
     RetrieveUpdateDestroyAPIView,
@@ -56,7 +57,7 @@ class ExpiryDamageBaseView:
             "retailer",
             "branch",
             "product",
-            "batch",
+            "batch__supplier",
             "created_by",
         )
 
@@ -113,6 +114,10 @@ class ExpiryDamageListCreateView(
 
         self.check_write_access()
 
+        batch = serializer.validated_data["batch"]
+        if serializer.validated_data["issue_type"] == "EXPIRY" or batch.expiry_date < timezone.localdate():
+            raise ValidationError("Use Expired Stock to record a return or disposal.")
+
         try:
             serializer.instance = create_expiry_damage(serializer.validated_data, self.request.user)
         except ValueError as exc:
@@ -146,6 +151,9 @@ class ExpiryDamageDetailView(
 
         self.check_write_access()
 
+        if hasattr(serializer.instance, "expiredstockaction"):
+            raise ValidationError("Confirmed disposals cannot be edited.")
+
         instance = update_expiry_damage(
             self.get_object(),
             serializer.validated_data,
@@ -161,6 +169,9 @@ class ExpiryDamageDetailView(
     def perform_destroy(self, instance):
 
         self.check_write_access()
+
+        if hasattr(instance, "expiredstockaction"):
+            raise ValidationError("Confirmed disposals cannot be deleted.")
 
         delete_expiry_damage(
             instance,

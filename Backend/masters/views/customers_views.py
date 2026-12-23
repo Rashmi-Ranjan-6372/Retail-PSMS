@@ -1,3 +1,4 @@
+from config.pagination import paginate
 from config.fsm import set_active
 from django.db import IntegrityError, transaction
 
@@ -77,10 +78,11 @@ class CustomerListCreateAPIView(APIView):
             get_customer_queryset(request.user).filter(is_active=True).order_by("-id")
         )
 
+        customers, pagination = paginate(request, customers, include_count=True)
         serializer = RetailerCustomerSerializer(customers, many=True)
 
         return Response(
-            {"success": True, "count": customers.count(), "data": serializer.data},
+            {"success": True, **pagination, "data": serializer.data},
             status=status.HTTP_200_OK,
         )
 
@@ -517,9 +519,10 @@ class InactiveCustomerListAPIView(APIView):
             get_customer_queryset(request.user).filter(is_active=False).order_by("-id")
         )
 
+        customers, pagination = paginate(request, customers, include_count=True)
         serializer = RetailerCustomerSerializer(customers, many=True)
 
         return Response(
-            {"success": True, "count": customers.count(), "data": serializer.data},
+            {"success": True, **pagination, "data": serializer.data},
             status=status.HTTP_200_OK,
         )

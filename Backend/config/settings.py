@@ -227,7 +227,7 @@ REST_FRAMEWORK = {
         "accounts.authentication.CustomJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
-    "DEFAULT_PAGINATION_CLASS": ("rest_framework.pagination.PageNumberPagination"),
+    "DEFAULT_PAGINATION_CLASS": ("config.pagination.TablePagination"),
     "PAGE_SIZE": 20,
 }
 
@@ -318,6 +318,15 @@ CELERY_ENABLE_UTC = True
 
 # Check the saved backup schedule without restarting Beat when it changes.
 CELERY_BEAT_SCHEDULE = {
+    "daily-branch-checks": {
+        "task": "inventory.tasks.daily_branch_checks",
+        "schedule": 3600.0,
+    },
+    "inventory-expiry-alerts": {
+        "task": "inventory.tasks.check_batch_expiry",
+        "schedule": 3600.0,
+        "options": {"expires": 3600},
+    },
     "recurring-retailer-expenses": {
         "task": "expenses.tasks.generate_recurring_expenses",
         "schedule": 3600.0,

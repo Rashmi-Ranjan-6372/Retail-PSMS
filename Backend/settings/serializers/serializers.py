@@ -7,7 +7,7 @@ class FinancialYearSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FinancialYear
-        fields = "__all__"
+        exclude = ("closing_balances",)
 
         read_only_fields = (
             "id",
@@ -39,6 +39,10 @@ class FinancialYearSerializer(serializers.ModelSerializer):
                 )
 
         return attrs
+
+
+class CreateFinancialYearSerializer(FinancialYearSerializer):
+    apply_all = serializers.BooleanField(default=False, write_only=True)
 
 
 class GeneralSettingSerializer(serializers.ModelSerializer):

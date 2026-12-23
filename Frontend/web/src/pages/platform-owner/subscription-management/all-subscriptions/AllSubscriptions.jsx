@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Spinner,
-  Tbody,
   Td,
   Th,
   Thead,
@@ -105,7 +104,7 @@ const AllSubscriptions = () => {
         </SelectInput>
       </Box>
       {loading ? <Box py={12} textAlign="center"><Spinner color="teal.500" /></Box> : (
-        <SubscriptionTable>
+        <SubscriptionTable rows={sortedRows} header={
             <Thead><Tr>
               <SortableHeader label="Retailer" sortKey="retailer_name" sort={sort} onSort={onSort} />
               <SortableHeader label="Plan" sortKey="plan_name" sort={sort} onSort={onSort} />
@@ -117,7 +116,8 @@ const AllSubscriptions = () => {
               <SortableHeader label="Auto renew" sortKey="auto_renew" sort={sort} onSort={onSort} />
               <Th>Actions</Th>
             </Tr></Thead>
-            <Tbody>{sortedRows.map((row) => (
+        }>
+            {visible => <>{visible.map((row) => (
               <Tr key={row.id}>
                 <Td fontWeight="600">{row.retailer_name || "Retailer name unavailable"}</Td><Td>{row.plan_name || "—"}</Td><Td textTransform="capitalize">{row.billing_cycle}</Td><Td>{money(row.amount)}</Td><Td>{row.start_date || "—"}</Td><Td>{row.expiry_date || "—"}</Td>
                 <Td><Badge colorScheme={statusColors[row.status] || "gray"}>{row.status}</Badge></Td><Td>{row.auto_renew ? "On" : "Off"}</Td>
@@ -136,7 +136,7 @@ const AllSubscriptions = () => {
             ))}
             {!sortedRows.length && (
               <Tr><Td colSpan={9} textAlign="center">No subscriptions match this status.</Td></Tr>
-            )}</Tbody>
+            )}</>}
         </SubscriptionTable>
       )}
       <ConfirmModal

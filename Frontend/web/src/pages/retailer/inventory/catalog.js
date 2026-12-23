@@ -89,11 +89,14 @@ export const inventory = {
     },
   },
   "expiry-damages": {
-    endpoint: ENDPOINTS.EXPIRY_DAMAGES, action: "Record loss",
-    subtitle: "Track units removed from available stock due to expiry or damage.",
-    columns: { ...fields, status: "Reason", quantity: "Units", total_loss: "Loss", remarks: "Remarks" },
+    endpoint: ENDPOINTS.EXPIRY_DAMAGES, action: "Record damage",
+    subtitle: "Record damage to unexpired stock and review the cost.",
+    columns: { ...fields, supplier_name: "Supplier", status: "Reason", quantity: "Units",
+      total_loss: "Loss", recorded_by: "Recorded by", remarks: "Remarks" },
     currency: ["total_loss"],
-    rows: rows => rows.map(row => ({ ...row, status: display(row.issue_type) })),
+    rows: rows => rows.filter(row => row.issue_type === "DAMAGE").map(row => ({
+      ...row, status: "Damaged", recorded_by: row.recorded_by || "Not recorded",
+    })),
     stats: rows => [["Records", rows.length], ["Units removed", sum(rows, "quantity")], ["Total loss", value(rows, "total_loss")]],
   },
 };

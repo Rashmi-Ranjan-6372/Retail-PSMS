@@ -211,8 +211,18 @@ function Details({ data, access }) {
       color: chartPalette[2],
     },
     {
-      label: "After 30 days",
-      value: data.available_batches - data.expiring_count,
+      label: "31–60 days",
+      value: data.expiring_60 - data.expiring_count,
+      color: chartPalette[1],
+    },
+    {
+      label: "61–90 days",
+      value: data.expiring_90 - data.expiring_60,
+      color: chartPalette[3],
+    },
+    {
+      label: "After 90 days",
+      value: data.available_batches - data.expiring_90,
       color: chartPalette[0],
     },
   ];
@@ -278,13 +288,13 @@ function Details({ data, access }) {
           icon={FaCalendarAlt}
           tone="amber"
           title="Upcoming expirations"
-          action={<PanelLink to="/reports/expiry" />}
+          action={<PanelLink to="/inventory/operations" />}
         >
           <Stack spacing={spacing.sm}>
             <Text variant="muted">
-              {data.expiring_count
-                ? `Next 30 days · Showing ${data.expiring_batches.length} of ${data.expiring_count}`
-                : "No available batches expire in the next 30 days."}
+              {data.expiring_90
+                ? `Next 90 days · Showing ${data.expiring_batches.length} of ${data.expiring_90}`
+                : "No available batches expire in the next 90 days."}
             </Text>
             {data.expiring_batches.map((batch) => (
               <PanelRow
@@ -425,6 +435,9 @@ function AdminDashboard({ branch }) {
                 ],
               ]}
             />
+          )}
+          {Number(data?.stock_losses_today) > 0 && (
+            <Text mb={spacing.md} fontSize="sm">Recorded expiry and damage losses deducted today · {money(data.stock_losses_today)}</Text>
           )}
           {data && data.gross_profit_today == null && (
             <Alert status="warning" mb={spacing.lg}>
