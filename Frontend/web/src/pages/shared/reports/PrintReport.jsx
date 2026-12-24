@@ -3,7 +3,15 @@ import { createPortal, flushSync } from "react-dom";
 import { Heading, Text } from "../../../components/common";
 import { money } from "./metrics.js";
 
-export default function PrintReport({ title, report, filters, stats, rows, settings, refreshed }) {
+export default function PrintReport({
+  title,
+  report,
+  filters,
+  stats,
+  rows,
+  settings,
+  refreshed,
+}) {
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     const before = () => flushSync(() => setPrinting(true));
@@ -16,7 +24,7 @@ export default function PrintReport({ title, report, filters, stats, rows, setti
     };
   }, []);
   if (!printing) return null;
-  const fields = Object.keys(report.columns).filter(key => key !== "actions");
+  const fields = Object.keys(report.columns).filter((key) => key !== "actions");
   return createPortal(
     <section className="platform-print">
       <style>{`
@@ -32,15 +40,44 @@ export default function PrintReport({ title, report, filters, stats, rows, setti
       <Heading>{title}</Heading>
       <Text>{report.subtitle}</Text>
       <Text>Last refreshed {refreshed.toLocaleString()}</Text>
-      {settings && <Text>{settings.language} · {settings.timezone}</Text>}
-      <Text>{Object.entries(filters).filter(([, value]) => value).map(([field, value]) => field + " · " + value).join(" / ")}</Text>
-      <Text>{stats.map(([key, value]) => key + " · " + value).join(" / ")}</Text>
+      {settings && (
+        <Text>
+          {settings.language} · {settings.timezone}
+        </Text>
+      )}
+      <Text>
+        {Object.entries(filters)
+          .filter(([, value]) => value)
+          .map(([field, value]) => field + " · " + value)
+          .join(" / ")}
+      </Text>
+      <Text>
+        {stats.map(([key, value]) => key + " · " + value).join(" / ")}
+      </Text>
       <table>
-        <thead><tr>{fields.map(field => <th key={field}>{report.columns[field]}</th>)}</tr></thead>
-        <tbody>{rows.map((row, i) => <tr key={i}>
-          {fields.map(field => <td key={field}>{row[field] != null && (field === "amount" || report.currency?.includes(field)) ? money(row[field]) : row[field] ?? "—"}</td>)}
-        </tr>)}</tbody>
+        <thead>
+          <tr>
+            {fields.map((field) => (
+              <th key={field}>{report.columns[field]}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {fields.map((field) => (
+                <td key={field}>
+                  {row[field] != null &&
+                  (field === "amount" || report.currency?.includes(field))
+                    ? money(row[field])
+                    : (row[field] ?? "—")}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
       </table>
-    </section>, document.body
+    </section>,
+    document.body,
   );
 }

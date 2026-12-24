@@ -1,4 +1,10 @@
-import adminSidebar, { inventoryMenu, purchaseMenu, salesMenu, reportMenu } from "./adminSidebar";
+import { supportMenu } from "../support/menu";
+import adminSidebar, {
+  inventoryMenu,
+  purchaseMenu,
+  salesMenu,
+  reportMenu,
+} from "./adminSidebar";
 import { settingsMenu, backupMenu, backups } from "../settings/menu";
 import { userMenu, retailerAuditMenu } from "../user-management/menu";
 import { catalog } from "../masters/catalog";
@@ -22,21 +28,44 @@ import {
 } from "react-icons/fa";
 
 const masterIcons = {
-  products: FaCapsules, variants: FaBoxes, categories: FaBoxes, manufacturers: FaIndustry,
-  suppliers: FaTruck, customers: FaUserFriends, "sales-offers": FaPercentage,
+  products: FaCapsules,
+  variants: FaBoxes,
+  categories: FaBoxes,
+  manufacturers: FaIndustry,
+  suppliers: FaTruck,
+  customers: FaUserFriends,
+  "sales-offers": FaPercentage,
 };
 
 export const masterMenu = Object.entries(catalog).map(([id, section]) => ({
-  id, label: section.title, icon: masterIcons[id], path: "/masters/" + id,
+  id,
+  label: section.title,
+  icon: masterIcons[id],
+  path: "/masters/" + id,
 }));
 
 const retailerReports = reportMenu;
-const expenses = adminSidebar.find(item => item.id === "expenses");
-export const expenseMenu = expenses.children.filter(item =>
-  ["expenses-dashboard", "expenses-list", "expense-approvals", "expense-categories", "expense-payments", "recurring-expenses"].includes(item.id)
-).map(item => ({ ...item, label: ({
-  "expenses-dashboard": "Expense Overview", "expenses-list": "All Expenses", "expense-payments": "Expense Payments",
-})[item.id] || item.label }));
+const expenses = adminSidebar.find((item) => item.id === "expenses");
+export const expenseMenu = expenses.children
+  .filter((item) =>
+    [
+      "expenses-dashboard",
+      "expenses-list",
+      "expense-approvals",
+      "expense-categories",
+      "expense-payments",
+      "recurring-expenses",
+    ].includes(item.id),
+  )
+  .map((item) => ({
+    ...item,
+    label:
+      {
+        "expenses-dashboard": "Expense Overview",
+        "expenses-list": "All Expenses",
+        "expense-payments": "Expense Payments",
+      }[item.id] || item.label,
+  }));
 
 const superAdminSidebar = [
   {
@@ -125,7 +154,7 @@ const superAdminSidebar = [
     id: "users",
     label: "User Management",
     icon: FaUsers,
-    children: userMenu.filter(item => item.id === "users-list"),
+    children: userMenu.filter((item) => item.id === "users-list"),
   },
   {
     id: "audit-security",
@@ -150,17 +179,31 @@ const superAdminSidebar = [
     icon: FaCog,
     children: settingsMenu,
   },
-
+  adminSidebar.find((item) => item.id === "subscriptions"),
+  supportMenu,
 ];
 
 // Keep planned modules visible without routing their links to the login fallback.
 const available = new Set([
   "/dashboard",
-  ...[...expenseMenu, ...settingsMenu, ...backupMenu, ...userMenu, ...masterMenu, ...inventoryMenu, ...purchaseMenu, ...salesMenu, ...retailerReports,
-    ...Object.values(retailerPages)].map(page => page.path),
+  "/subscriptions/mine",
+  ...[
+    ...supportMenu.children,
+    ...expenseMenu,
+    ...settingsMenu,
+    ...backupMenu,
+    ...userMenu,
+    ...masterMenu,
+    ...inventoryMenu,
+    ...purchaseMenu,
+    ...salesMenu,
+    ...retailerReports,
+    ...Object.values(retailerPages),
+  ].map((page) => page.path),
 ]);
 function markAvailability(item) {
-  if (item.children) return { ...item, children: item.children.map(markAvailability) };
+  if (item.children)
+    return { ...item, children: item.children.map(markAvailability) };
   return { ...item, disabled: !available.has(item.path) };
 }
 

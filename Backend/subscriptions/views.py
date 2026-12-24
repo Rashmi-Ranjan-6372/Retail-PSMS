@@ -1,3 +1,5 @@
+from .pauses import sync_pauses, OPEN
+from rest_framework.exceptions import ValidationError
 from config.pagination import paginate
 from django.db import IntegrityError, transaction
 
@@ -272,6 +274,7 @@ class RetailerSubscriptionListAPIView(APIView):
 
     def get(self, request):
 
+        sync_pauses()
         subscriptions = RetailerSubscription.objects.select_related(
             "retailer", "plan"
         ).all()
@@ -365,11 +368,13 @@ class RetailerSubscriptionDetailAPIView(APIView):
 
     def get_object(self, pk):
 
-        return (
-            RetailerSubscription.objects.select_related("retailer", "plan")
-            .filter(id=pk)
-            .first()
-        )
+        queryset = RetailerSubscription.objects.select_related("retailer", "plan")
+        if self.request.method != "GET":
+            queryset = queryset.select_for_update()
+        sub = queryset.filter(pk=pk).first()
+        if sub and self.request.method != "GET" and sub.pauses.filter(state__in=OPEN).exists():
+            raise ValidationError("Resolve the open pause request before changing this subscription.")
+        return sub
 
     def get(self, request, pk):
 
@@ -406,6 +411,7 @@ class RetailerSubscriptionDetailAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @transaction.atomic
     def put(self, request, pk):
 
         subscription = self.get_object(pk)
@@ -447,6 +453,7 @@ class RetailerSubscriptionDetailAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @transaction.atomic
     def patch(self, request, pk):
 
         subscription = self.get_object(pk)
@@ -488,6 +495,7 @@ class RetailerSubscriptionDetailAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @transaction.atomic
     def delete(self, request, pk):
 
         subscription = self.get_object(pk)
@@ -630,6 +638,7 @@ class PaymentHistoryCreateAPIView(APIView):
 # ==========================================================
 # PAYMENT HISTORY DETAIL
 # ==========================================================
+
 
 class PaymentHistoryDetailAPIView(APIView):
 

@@ -9,6 +9,7 @@ import {
 import { colors } from "../../../../../styles/common/colors";
 
 const getSubscriptionStatus = (subscription) => {
+  if (subscription.status === "paused") return "Paused";
   if (subscription.status === "suspended") return "Suspended";
   if (subscription.status === "expired" || subscription.is_expired) return "Expired";
   if (subscription.is_active || subscription.status === "active") return "Active";
@@ -54,6 +55,7 @@ const SubscriptionDashboard = ({ subscriptions }) => {
   const statusChartData = [
     { label: "Active", value: statusCounts.Active || 0, color: colors.success },
     { label: "Expired", value: statusCounts.Expired || 0, color: colors.warning },
+    { label: "Paused", value: statusCounts.Paused || 0, color: colors.info },
     { label: "Suspended", value: statusCounts.Suspended || 0, color: colors.danger },
     { label: "Other", value: statusCounts.Other || 0, color: colors.secondary },
   ];

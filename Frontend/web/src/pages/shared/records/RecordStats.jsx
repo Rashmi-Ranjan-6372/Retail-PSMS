@@ -1,8 +1,5 @@
 import { Grid, Flex, Box, Skeleton, Text } from "@chakra-ui/react";
-import {
-  FaCheckCircle,
-  FaPauseCircle,
-} from "react-icons/fa";
+import { FaCheckCircle, FaPauseCircle } from "react-icons/fa";
 
 import StatCard from "../../../components/common/cards/StatCard";
 import { colors } from "../../../styles/common/colors";
@@ -16,7 +13,14 @@ import {
   statValue,
 } from "../../../styles/components/cards";
 
-const RecordStats = ({ stats = {}, loading = false, title, icon, extra, labels = {} }) => {
+const RecordStats = ({
+  stats = {},
+  loading = false,
+  title,
+  icon,
+  extra,
+  labels = {},
+}) => {
   const statItems = [
     {
       key: "total",

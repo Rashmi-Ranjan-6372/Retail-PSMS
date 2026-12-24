@@ -17,18 +17,32 @@ from .models import GeneralSetting, SettingsSchedule, SettingsSnapshot
 from .serializers.serializers import GeneralSettingSerializer
 from .services.services import GeneralSettingService
 
-FIELDS = ("currency", "timezone", "low_stock_limit", "enable_gst", "enable_barcode",
-          "enable_expiry_alert", "enable_loose_sale", "enable_negative_stock")
+FIELDS = (
+    "currency",
+    "timezone",
+    "low_stock_limit",
+    "enable_gst",
+    "enable_barcode",
+    "enable_expiry_alert",
+    "enable_loose_sale",
+    "enable_negative_stock",
+)
 INTERVAL = {"daily": timedelta(days=1), "weekly": timedelta(days=7)}
 
 
 @transaction.atomic
 def snapshot(retailer, source):
     Retailer.objects.select_for_update().get(pk=retailer.pk)
-    current = GeneralSetting.objects.select_for_update().filter(retailer=retailer).first() or GeneralSetting()
+    current = (
+        GeneralSetting.objects.select_for_update().filter(retailer=retailer).first()
+        or GeneralSetting()
+    )
     rows = SettingsSnapshot.objects.filter(retailer=retailer)
-    saved = rows.create(retailer=retailer, source=source,
-                        values={key: getattr(current, key) for key in FIELDS})
+    saved = rows.create(
+        retailer=retailer,
+        source=source,
+        values={key: getattr(current, key) for key in FIELDS},
+    )
     expired = list(rows.values_list("pk", flat=True)[30:])
     if expired:
         rows.filter(pk__in=expired).delete()
@@ -41,11 +55,23 @@ class SettingsBackups(APIView):
     def get(self, request):
         rows = SettingsSnapshot.objects.filter(retailer=request.user.retailer)
         rows, pagination = paginate(request, rows)
-        return Response({**pagination, "data": list(rows.values("id", "created_at", "source", "values"))})
+        return Response(
+            {
+                **pagination,
+                "data": list(rows.values("id", "created_at", "source", "values")),
+            }
+        )
 
     def post(self, request):
         row = snapshot(request.user.retailer, "Manual")
-        create_audit_log(request.user, "create", "SettingsSnapshot", row.pk, "Saved settings backup", request)
+        create_audit_log(
+            request.user,
+            "create",
+            "SettingsSnapshot",
+            row.pk,
+            "Saved settings backup",
+            request,
+        )
         return Response({"id": row.pk}, status=201)
 
 
@@ -60,9 +86,17 @@ class RestoreSettings(APIView):
         form = GeneralSettingSerializer(data=row.values)
         form.is_valid(raise_exception=True)
         snapshot(shop, "Before restore")
-        current, _ = GeneralSettingService.create_or_update_settings(shop, form.validated_data, request.user)
-        create_audit_log(request.user, "update", "GeneralSetting", current.pk,
-                         f"Restored settings backup {pk}", request)
+        current, _ = GeneralSettingService.create_or_update_settings(
+            shop, form.validated_data, request.user
+        )
+        create_audit_log(
+            request.user,
+            "update",
+            "GeneralSetting",
+            current.pk,
+            f"Restored settings backup {pk}",
+            request,
+        )
         return Response({"data": GeneralSettingSerializer(current).data})
 
 
@@ -74,7 +108,10 @@ class SettingsBackupSchedule(APIView):
     permission_classes = [IsRetailerOwner]
 
     def get(self, request):
-        row = SettingsSchedule.objects.filter(retailer=request.user.retailer).first() or SettingsSchedule()
+        row = (
+            SettingsSchedule.objects.filter(retailer=request.user.retailer).first()
+            or SettingsSchedule()
+        )
         return Response({"frequency": row.frequency, "next_run": row.next_run})
 
     @transaction.atomic
@@ -90,6 +127,12 @@ class SettingsBackupSchedule(APIView):
         if frequency in INTERVAL:
             row.next_run = timezone.now() + INTERVAL[frequency]
         row.save(update_fields=["frequency", "next_run"])
-        create_audit_log(request.user, "update", "SettingsSchedule", row.pk,
-                         f"Settings backup frequency set to {frequency}", request)
+        create_audit_log(
+            request.user,
+            "update",
+            "SettingsSchedule",
+            row.pk,
+            f"Settings backup frequency set to {frequency}",
+            request,
+        )
         return self.get(request)

@@ -17,7 +17,32 @@ from accounts.models import Retailer
 # ==========================================================
 
 
+class PauseRules(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    approval = serializers.BooleanField()
+    attempts = serializers.IntegerField(min_value=1, max_value=365)
+    days = serializers.IntegerField(min_value=1, max_value=365)
+    minimum = serializers.IntegerField(min_value=1, max_value=365)
+    maximum = serializers.IntegerField(min_value=1, max_value=365)
+    cooldown = serializers.IntegerField(min_value=0, max_value=365)
+
+    def validate(self, data):
+        if not data["minimum"] <= data["maximum"] <= data["days"]:
+            raise serializers.ValidationError("Minimum days must fit within the per-pause and total limits.")
+        return data
+
+
+class PausePolicy(serializers.Serializer):
+    monthly = PauseRules()
+    yearly = PauseRules()
+
+
 class SubscriptionPlanSerializer(serializers.ModelSerializer):
+    def validate_pause_policy(self, value):
+        policy = PausePolicy(data=value)
+        policy.is_valid(raise_exception=True)
+        return policy.validated_data
+
 
     class Meta:
         model = SubscriptionPlan
@@ -31,6 +56,7 @@ class SubscriptionPlanSerializer(serializers.ModelSerializer):
             "max_users",
             "max_branches",
             "max_products",
+            "pause_policy",
             "is_active",
             "created_at",
             "updated_at",
@@ -155,6 +181,9 @@ class RetailerSubscriptionCreateSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if attrs.get("status") == "paused":
+            raise serializers.ValidationError("Use the subscription pause workflow.")
+
 
         start_date = attrs.get("start_date")
         expiry_date = attrs.get("expiry_date")
@@ -206,6 +235,9 @@ class RetailerSubscriptionUpdateSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if attrs.get("status") == "paused":
+            raise serializers.ValidationError("Use the subscription pause workflow.")
+
 
         instance = self.instance
 

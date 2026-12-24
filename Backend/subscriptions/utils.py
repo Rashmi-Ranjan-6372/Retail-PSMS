@@ -20,6 +20,8 @@ def get_subscription(retailer):
     if not retailer:
         return None
 
+    from .pauses import sync_pauses
+    sync_pauses(retailer.pk)
     return (
         RetailerSubscription.objects.select_related("plan", "retailer")
         .filter(retailer=retailer)
@@ -59,6 +61,9 @@ def check_subscription_write_access(retailer):
         )
 
     today = timezone.localdate()
+
+    if subscription.status == "paused":
+        raise PermissionDenied("Subscription paused. Resume it in My Subscription to make changes.")
 
     if subscription.status == "suspended":
 

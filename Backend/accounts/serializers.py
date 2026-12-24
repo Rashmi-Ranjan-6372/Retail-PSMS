@@ -211,6 +211,7 @@ class AssignSubscriptionSerializer(serializers.Serializer):
 
         return attrs
 
+    @transaction.atomic
     def save(self):
 
         retailer = self.validated_data["retailer"]
@@ -220,6 +221,10 @@ class AssignSubscriptionSerializer(serializers.Serializer):
         start_date = timezone.now().date()
         expiry_date = start_date + timedelta(days=duration_days)
 
+        from subscriptions.pauses import OPEN
+        current = RetailerSubscription.objects.select_for_update().filter(retailer=retailer).first()
+        if current and current.pauses.filter(state__in=OPEN).exists():
+            raise serializers.ValidationError("Resolve the open pause request before reassigning this plan.")
         subscription, created = RetailerSubscription.objects.update_or_create(
             retailer=retailer,
             defaults={

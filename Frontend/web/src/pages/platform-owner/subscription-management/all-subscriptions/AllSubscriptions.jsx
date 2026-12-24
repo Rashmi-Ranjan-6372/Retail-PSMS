@@ -26,7 +26,7 @@ import {
   updateRetailerSubscription,
 } from "../shared/subscriptionApi";
 
-const statusColors = { active: "green", expired: "red", suspended: "gray" };
+const statusColors = { paused: "orange", active: "green", expired: "red", suspended: "gray" };
 const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value || 0));
 
 const AllSubscriptions = () => {
@@ -100,6 +100,7 @@ const AllSubscriptions = () => {
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="expired">Expired</option>
+          <option value="paused">Paused</option>
           <option value="suspended">Suspended</option>
         </SelectInput>
       </Box>

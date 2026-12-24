@@ -6,12 +6,25 @@ import {
   MenuList,
   Portal,
 } from "@chakra-ui/react";
-import { FaCheckCircle, FaEdit, FaEllipsisV, FaEye, FaPauseCircle } from "react-icons/fa";
+import {
+  FaCheckCircle,
+  FaEdit,
+  FaEllipsisV,
+  FaEye,
+  FaPauseCircle,
+} from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import navbarStyles from "../../../styles/components/layout/navbar";
 import { tableActionButton } from "../../../styles/components/buttons/iconButton";
 
-const RecordActions = ({ record, editLabel, onView, onEdit, onDeactivate, onReactivate }) => (
+const RecordActions = ({
+  record,
+  editLabel,
+  onView,
+  onEdit,
+  onDeactivate,
+  onReactivate,
+}) => (
   <Menu placement="bottom-end">
     <MenuButton
       as={IconButton}

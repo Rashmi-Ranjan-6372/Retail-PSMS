@@ -41,7 +41,7 @@ function History({ entries, activity = false }) {
   ));
 }
 
-export default function TicketDetails({ id, onClose, refresh, contacts }) {
+export default function TicketDetails({ id, onClose, refresh, contacts, retailerView = false }) {
   const toast = useToast();
   const [tab, setTab] = useState("conversation");
   const [ticket, setTicket] = useState(null);
@@ -113,11 +113,12 @@ export default function TicketDetails({ id, onClose, refresh, contacts }) {
             <StatusBadge status={tones[ticket.priority]}>{priorities[ticket.priority]}</StatusBadge>
             <Text>{category(ticket)}</Text>
           </Flex>
-          <RetailerContact ticket={ticket} contacts={contacts} detail />
+          {retailerView ? <Text>{ticket.ticket_number} · {ticket.branch_name || ticket.retailer_name}</Text>
+            : <RetailerContact ticket={ticket} contacts={contacts} detail />}
           <Text>Submitted by {ticket.created_by_name || "Unknown user"} · {dateTime(ticket.created_at)}</Text>
           <Text variant="muted">{ticket.assigned_to_name ? "Assigned to " + ticket.assigned_to_name : "Unassigned"}</Text>
           <Text whiteSpace="pre-wrap">{ticket.description}</Text>
-          <FilterButtons label="Ticket sections" options={tabs} value={tab}
+          <FilterButtons label="Ticket sections" options={retailerView ? tabs.filter(item => item.value !== "status") : tabs} value={tab}
             onChange={value => { if (!busy) { setTab(value); setFile(null); setError(""); } }} />
           {error && <Alert status="error">{error}</Alert>}
           {tab === "activity" && <History activity entries={ticket.activities} />}
@@ -125,7 +126,7 @@ export default function TicketDetails({ id, onClose, refresh, contacts }) {
             <History entries={ticket.messages} />
             {ticket.attachments.length > 0 && <Heading variant="card">Attachments</Heading>}
             {ticket.attachments.map(item => <Attachment key={item.id} attachment={item} />)}
-            {ticket.status === "closed" ? <Alert>Reopen this ticket to send a reply.</Alert> : (
+            {ticket.status === "closed" ? <Alert>{retailerView ? "This ticket is closed. Create a new ticket if you need more help." : "Reopen this ticket to send a reply."}</Alert> : (
               <Stack as="form" onSubmit={submit} spacing={spacing.md}>
                 <TextArea label="Reply" value={reply} onChange={e => setReply(e.target.value)} isDisabled={busy} />
                 <Text as="label" variant="muted">
@@ -139,7 +140,7 @@ export default function TicketDetails({ id, onClose, refresh, contacts }) {
               </Stack>
             )}
           </>}
-          {tab === "status" && (
+          {!retailerView && tab === "status" && (
             <Stack as="form" onSubmit={submit} spacing={spacing.md}>
               <StatusFilter label="Status" options={options(statuses)} value={status}
                 onChange={e => setStatus(e.target.value)} isDisabled={busy} />

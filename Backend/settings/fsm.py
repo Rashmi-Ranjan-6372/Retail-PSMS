@@ -2,7 +2,6 @@
 
 from config.fsm import next_state
 
-
 SCHEDULE = {
     "off": {"daily": "daily", "weekly": "weekly"},
     "daily": {"off": "off", "weekly": "weekly"},

@@ -1,5 +1,4 @@
 from django.urls import path
-from .branding import RetailerBrandingView
 from .views import *
 
 urlpatterns = [

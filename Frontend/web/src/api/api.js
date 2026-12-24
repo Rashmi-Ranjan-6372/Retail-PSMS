@@ -63,7 +63,7 @@ function refreshAccess(refresh) {
     })
     .catch((error) => {
       if ([400, 401, 403].includes(error.response?.status) &&
-          localStorage.getItem("refreshToken") === refresh) {
+        localStorage.getItem("refreshToken") === refresh) {
         endSession();
       }
       throw error;
@@ -106,7 +106,7 @@ api.interceptors.response.use(
     if (sent !== current) {
       // A late 401 can arrive after another request has rotated the tokens.
       if (config._retry || !current || lastRotation?.previous !== sent ||
-          lastRotation?.current !== current) throw error;
+        lastRotation?.current !== current) throw error;
       config._retry = current;
     } else {
       const refresh = localStorage.getItem("refreshToken");

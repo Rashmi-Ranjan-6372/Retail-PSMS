@@ -318,6 +318,7 @@ CELERY_ENABLE_UTC = True
 
 # Check the saved backup schedule without restarting Beat when it changes.
 CELERY_BEAT_SCHEDULE = {
+    "subscription-pauses": {"task": "subscriptions.tasks.update_subscription_pauses", "schedule": 60.0},
     "daily-branch-checks": {
         "task": "inventory.tasks.daily_branch_checks",
         "schedule": 3600.0,

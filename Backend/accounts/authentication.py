@@ -7,6 +7,21 @@ import datetime
 
 class CustomJWTAuthentication(JWTAuthentication):
 
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result and result[0].retailer_id and not result[0].is_superuser:
+            from subscriptions.pauses import sync_pauses
+            from subscriptions.models import RetailerSubscription
+            from rest_framework.exceptions import PermissionDenied
+            retailer_id = result[0].retailer_id
+            sync_pauses(retailer_id)
+            allowed = ("/subscriptions/pauses/", "/supports/", "/notifications/", "/auth/logout",
+                       "/auth/token/", "/auth/profile/", "/auth/admin-reset-password/")
+            if request.method not in ("GET", "HEAD", "OPTIONS") and not request.path_info.startswith(allowed):
+                if RetailerSubscription.objects.filter(retailer_id=retailer_id, status="paused").exists():
+                    raise PermissionDenied("Subscription paused. Resume it in My Subscription to make changes.")
+        return result
+
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
 

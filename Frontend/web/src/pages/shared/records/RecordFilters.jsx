@@ -6,19 +6,34 @@ import FilterSection from "../../../components/common/filters/FilterSection";
 import AccentButton from "../../../components/common/buttons/AccentButton";
 import { spacing } from "../../../styles/common/spacing";
 
-const RecordFilters = ({ title, createLabel, placeholder, filters, onFilterChange, onReset, onCreate, options, filterLabel, extraCount = 0 }) => {
+const RecordFilters = ({
+  title,
+  createLabel,
+  placeholder,
+  filters,
+  onFilterChange,
+  onReset,
+  onCreate,
+  options,
+  filterLabel,
+  extraCount = 0,
+}) => {
   const statusOptions = [
     { value: "", label: `All ${title}` },
     { value: "true", label: "Active" },
     { value: "false", label: "Inactive" },
   ];
-  const activeFilterCount = [
-    Boolean(filters.search?.trim()),
-    (filters.is_active ?? "") !== "",
-  ].filter(Boolean).length + extraCount;
+  const activeFilterCount =
+    [Boolean(filters.search?.trim()), (filters.is_active ?? "") !== ""].filter(
+      Boolean,
+    ).length + extraCount;
 
   return (
-    <FilterSection activeFilterCount={activeFilterCount} onReset={onReset} mb={spacing.xl}>
+    <FilterSection
+      activeFilterCount={activeFilterCount}
+      onReset={onReset}
+      mb={spacing.xl}
+    >
       <Flex
         direction={{ base: "column", md: "row" }}
         gap={spacing.md}
@@ -42,17 +57,20 @@ const RecordFilters = ({ title, createLabel, placeholder, filters, onFilterChang
                 is_active: event.target.value,
               })
             }
-            label={filterLabel} options={options ?? statusOptions}
+            label={filterLabel}
+            options={options ?? statusOptions}
           />
         </Box>
 
-        {onCreate && <AccentButton
-          leftIcon={<FaPlus />}
-          onClick={onCreate}
-          sx={{ width: { base: "100%", md: "auto" } }}
-        >
-          {createLabel}
-        </AccentButton>}
+        {onCreate && (
+          <AccentButton
+            leftIcon={<FaPlus />}
+            onClick={onCreate}
+            sx={{ width: { base: "100%", md: "auto" } }}
+          >
+            {createLabel}
+          </AccentButton>
+        )}
       </Flex>
     </FilterSection>
   );

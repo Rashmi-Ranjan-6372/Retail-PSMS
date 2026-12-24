@@ -174,6 +174,7 @@ export const ENDPOINTS = {
     BACKUP_SCHEDULE: "/backups/schedule/",
 
     // Subscriptions
+    SUBSCRIPTION_PAUSES: "/subscriptions/pauses/",
     SUBSCRIPTION_PLANS: "/subscriptions/plans/",
     SUBSCRIPTION_PLAN: (id) => `/subscriptions/plans/${id}/`,
     RETAILER_SUBSCRIPTIONS: "/subscriptions/retailer-subscriptions/",

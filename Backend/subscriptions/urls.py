@@ -1,3 +1,4 @@
+from .pause_views import PauseView
 from django.urls import path
 
 from .views import (
@@ -12,6 +13,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("pauses/", PauseView.as_view(), name="subscription-pauses"),
     # =====================================================
     # PLANS
     # =====================================================

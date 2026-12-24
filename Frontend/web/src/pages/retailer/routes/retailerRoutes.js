@@ -1,3 +1,4 @@
+import { supportMenu } from "../support/menu";
 import { expenseMenu } from "../navigation/superAdminSidebar";
 import { Navigate } from "react-router-dom";
 import { backupMenu, settingsMenu } from "../settings/menu";
@@ -9,6 +10,8 @@ import { masterRoutes } from "./masterRoutes.jsx";
 
 import { reportMenu } from "../navigation/adminSidebar";
 
+const MySubscription = lazy(() => import("../../shared/subscriptions/SubscriptionPauses"));
+const RetailerSupport = lazy(() => import("../support/RetailerSupport"));
 const Expenses = lazy(() => import("../expenses/Expenses"));
 const RetailerReports = lazy(() => import("../reports/RetailerReports"));
 
@@ -26,6 +29,18 @@ const RetailerAnalytics = lazy(() => import("../management/retailer-analytics/Re
 
 export const retailerRoutes = [
   ...masterRoutes,
+  { path: "/subscriptions/mine", component: MySubscription, roles: [ROLES.ADMIN, ROLES.SUPER_ADMIN] },
+  { path: supportMenu.children[0].path, component: RetailerSupport, roles: [ROLES.ADMIN, ROLES.SUPER_ADMIN] },
+  ...Object.entries({
+    "/support": "",
+    "/support/create": "?panel=create",
+    "/support/contact": "?panel=contact",
+    "/support/open-tickets": "?view=active",
+    "/support/resolved-tickets": "?view=resolved",
+  }).map(([path, query]) => ({
+    path, component: Navigate, props: { to: supportMenu.children[0].path + query, replace: true },
+    roles: [ROLES.ADMIN, ROLES.SUPER_ADMIN],
+  })),
   ...expenseMenu.map(({ path, label, id }) => ({
     path, component: Expenses, props: { section: id, title: label },
     roles: id === "expenses-list" ? [ROLES.ADMIN, ROLES.SUPER_ADMIN] : [ROLES.SUPER_ADMIN],

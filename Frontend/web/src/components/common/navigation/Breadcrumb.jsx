@@ -1,3 +1,4 @@
+import { supportMenu } from "../../../pages/retailer/support/menu";
 import { inventoryMenu, purchaseMenu, salesMenu, reportMenu } from "../../../pages/retailer/navigation/adminSidebar";
 import { settingsMenu, backupMenu, backups } from "../../../pages/retailer/settings/menu";
 import useAuth from "../../../hooks/useAuth";
@@ -53,6 +54,8 @@ const Breadcrumbs = ({ mb = 6 }) => {
     [backups.label, backupMenu],
     ["Communication Center", communication],
     ["System Settings", settings],
+    ["Support", supportMenu.children],
+    ["Subscriptions", [{ path: "/subscriptions/mine", label: "My Subscription" }]],
     ["Support Center", supportCenter],
     ["Platform Reports", platformReports],
     ["Reports", reportMenu],

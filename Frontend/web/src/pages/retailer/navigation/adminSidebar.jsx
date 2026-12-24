@@ -1,3 +1,4 @@
+import { supportMenu } from "../support/menu";
 import {
   FaTachometerAlt,
   FaBoxes,
@@ -25,7 +26,6 @@ import {
   FaBell,
   FaCog,
   FaDatabase,
-  FaHeadset,
   FaCreditCard,
   FaShieldAlt,
   FaCalendarAlt,
@@ -113,7 +113,10 @@ const adminSidebar = [
     icon: FaWarehouse,
     children: [
       {
-        id: "operations", label: "Daily Operations", icon: FaClipboardList, path: "/inventory/operations",
+        id: "operations",
+        label: "Daily Operations",
+        icon: FaClipboardList,
+        path: "/inventory/operations",
       },
       {
         id: "stock-overview",
@@ -380,22 +383,10 @@ const adminSidebar = [
     icon: FaCreditCard,
     children: [
       {
-        id: "subscription-plans",
-        label: "Subscription Plans",
+        id: "my-subscription",
+        label: "My Subscription",
         icon: FaFileAlt,
-        path: "/subscriptions/plans",
-      },
-      {
-        id: "retailer-subscriptions",
-        label: "Retailer Subscriptions",
-        icon: FaStore,
-        path: "/subscriptions/retailers",
-      },
-      {
-        id: "subscription-payments",
-        label: "Subscription Payments",
-        icon: FaMoneyCheckAlt,
-        path: "/subscriptions/payments",
+        path: "/subscriptions/mine",
       },
     ],
   },
@@ -443,19 +434,22 @@ const adminSidebar = [
         icon: FaDatabase,
         path: "/backups",
       },
-      {
-        id: "support",
-        label: "Support",
-        icon: FaHeadset,
-        path: "/support",
-      },
     ],
   },
+  supportMenu,
 ];
 
-export const salesMenu = adminSidebar.find(item => item.id === "sales").children;
-export const purchaseMenu = adminSidebar.find(item => item.id === "purchases").children;
-export const inventoryMenu = adminSidebar.find(item => item.id === "inventory").children;
-export const reportMenu = adminSidebar.find(item => item.id === "reports").children;
+export const salesMenu = adminSidebar.find(
+  (item) => item.id === "sales",
+).children;
+export const purchaseMenu = adminSidebar.find(
+  (item) => item.id === "purchases",
+).children;
+export const inventoryMenu = adminSidebar.find(
+  (item) => item.id === "inventory",
+).children;
+export const reportMenu = adminSidebar.find(
+  (item) => item.id === "reports",
+).children;
 
 export default adminSidebar;

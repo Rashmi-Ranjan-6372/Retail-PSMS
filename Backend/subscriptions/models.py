@@ -13,7 +13,16 @@ from accounts.models import Retailer
 # SUBSCRIPTION PLAN
 # ==========================================================
 
+def default_pause_policy():
+    return {
+        "monthly": dict(enabled=True, approval=True, attempts=1, days=7, minimum=2, maximum=7, cooldown=7),
+        "yearly": dict(enabled=True, approval=True, attempts=3, days=30, minimum=2, maximum=15, cooldown=15),
+    }
+
+
 class SubscriptionPlan(models.Model):
+    pause_policy = models.JSONField(default=default_pause_policy)
+
 
     PLAN_TYPES = (
         ("trial", "Trial"),
@@ -78,11 +87,14 @@ class SubscriptionPlan(models.Model):
 # ==========================================================
 
 class RetailerSubscription(models.Model):
+    pause_cycle = models.PositiveIntegerField(default=1, editable=False)
+
 
     STATUS_CHOICES = (
         ("active", "Active"),
         ("expired", "Expired"),
         ("suspended", "Suspended"),
+        ("paused", "Paused"),
     )
 
     BILLING_CYCLE_CHOICES = (
@@ -124,7 +136,7 @@ class RetailerSubscription(models.Model):
 
     def is_expired(self):
 
-        return self.expiry_date < timezone.localdate()
+        return self.status != "paused" and self.expiry_date < timezone.localdate()
 
     def is_active(self):
 
@@ -290,3 +302,37 @@ class PaymentHistory(models.Model):
                 name="unique_payment_transaction_id"
             ),
         ]
+
+class SubscriptionPause(models.Model):
+    subscription = models.ForeignKey(RetailerSubscription, on_delete=models.CASCADE, related_name="pauses")
+    cycle = models.PositiveIntegerField()
+    requested_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    reason = models.CharField(max_length=500)
+    start = models.DateField()
+    resume_on = models.DateField()
+    state = models.CharField(max_length=20, choices=[
+        ("owner_review", "Owner review"), ("pending", "Platform review"),
+        ("scheduled", "Scheduled"), ("paused", "Paused"), ("resumed", "Resumed"),
+        ("rejected", "Rejected"), ("cancelled", "Cancelled"),
+    ])
+    used_days = models.PositiveIntegerField(default=0)
+    resumed_on = models.DateField(null=True)
+    owner = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, related_name="+")
+    reviewer = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, related_name="+")
+    resumed_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, related_name="+")
+    decision = models.CharField(max_length=500, blank=True)
+    exception = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["subscription"],
+            condition=Q(state__in=["owner_review", "pending", "scheduled", "paused"]),
+            name="one_open_subscription_pause")]
+
+
+class SubscriptionRenewal(models.Model):
+    payment = models.OneToOneField(PaymentHistory, on_delete=models.PROTECT)
+    verified_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expiry_date = models.DateField()

@@ -1,3 +1,4 @@
+import PausePolicy from "../../../shared/subscriptions/PausePolicy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -51,7 +52,13 @@ import {
   updateSubscriptionPlan,
 } from "../shared/subscriptionApi";
 
+const defaultPolicy = {
+  monthly: { enabled: true, approval: true, attempts: 1, days: 7, minimum: 2, maximum: 7, cooldown: 7 },
+  yearly: { enabled: true, approval: true, attempts: 3, days: 30, minimum: 2, maximum: 15, cooldown: 15 },
+};
+
 const initialForm = {
+  pause_policy: defaultPolicy,
   name: "",
   plan_type: "starter",
   monthly_price: "0",
@@ -124,8 +131,10 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
   const { sortedRows: sortedPlans, sort, onSort } = useSortableRows(filteredPlans, "name");
 
   const openForm = (plan = null) => {
+    setError("");
     setEditingPlan(plan);
     setForm(plan ? {
+      pause_policy: plan.pause_policy || defaultPolicy,
       name: plan.name,
       plan_type: plan.plan_type,
       monthly_price: String(plan.monthly_price),
@@ -141,6 +150,13 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
   const savePlan = async (event) => {
     event.preventDefault();
     setSaving(true);
+    for (const [cycle, rule] of Object.entries(form.pause_policy)) {
+      if (!(Number(rule.minimum) <= Number(rule.maximum) && Number(rule.maximum) <= Number(rule.days))) {
+        setError("Check " + cycle + " minimum, maximum and total pause days.");
+        setSaving(false);
+        return;
+      }
+    }
     const payload = {
       ...form,
       monthly_price: Number(form.monthly_price),
@@ -240,7 +256,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
             )}</>}
         </SubscriptionTable>
       )}
-      <Modal isOpen={isOpen} onClose={onClose} size="xl" isCentered>
+      <Modal isOpen={isOpen} onClose={onClose} size="xl" isCentered scrollBehavior="inside">
         <ModalOverlay sx={modalOverlay} />
         <ModalContent as="form" onSubmit={savePlan} sx={modalContent}>
           <ModalHeader sx={modalHeader}>{editingPlan ? "Edit subscription plan" : "Create subscription plan"}</ModalHeader>
@@ -270,6 +286,8 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
                 />
               ))}
             </SimpleGrid>
+            <PausePolicy value={form.pause_policy} onChange={value => setField("pause_policy", value)} />
+            {error && <Alert status="error">{error}</Alert>}
             <FormControl display="flex" alignItems="center"><FormLabel mb="0">Active plan</FormLabel><Switch isChecked={form.is_active} onChange={(event) => setField("is_active", event.target.checked)} /></FormControl>
           </VStack></ModalBody>
           <ModalFooter sx={modalFooter}><Button mr={3} variant="ghost" onClick={onClose}>Cancel</Button><Button colorScheme="teal" type="submit" isLoading={saving}>Save plan</Button></ModalFooter>
