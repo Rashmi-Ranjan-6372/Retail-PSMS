@@ -8,13 +8,11 @@ const email = { key: "email", label: "Email", type: "email" };
 const address = { key: "address", label: "Address", type: "area" };
 const gst = text("gst_no", "GST number", 20);
 const category = relation("category", "categories");
-const manufacturer = relation("manufacturer", "manufacturers");
 const product = relation("product", "products");
 
 export const offers = {
   PRODUCT_DISCOUNT: ["Product discount", product],
   CATEGORY_DISCOUNT: ["Category discount", category],
-  MANUFACTURER_DISCOUNT: ["Manufacturer discount", manufacturer],
   BUY_X_GET_Y: ["Buy X get Y", quantity("buy_quantity", "Buy quantity"), quantity("free_quantity", "Free quantity")],
   QUANTITY_DISCOUNT: ["Quantity discount", quantity("minimum_quantity", "Minimum quantity")],
   BILL_AMOUNT_DISCOUNT: ["Bill amount discount", amount("minimum_bill_amount", "Minimum bill (₹)")],
@@ -31,26 +29,17 @@ const offerFields = Object.entries(offers).flatMap(([type, [, ...fields]]) =>
 export const catalog = {
   products: {
     singular: "Product", title: "Products",
-    fields: [name(), text("strength", "Strength", 100), category, manufacturer,
+    fields: [name(), text("strength", "Strength", 100), category,
+    { ...quantity("minimum_stock", "Minimum stock (default 10)"), min: 0, required: false },
+    { ...quantity("reorder_quantity", "Reorder quantity (optional)"), required: false },
+    { ...relation("preferred_supplier", "suppliers"), label: "Preferred supplier", required: false },
     { key: "prescription_required", label: "Prescription required", type: "checkbox" }],
-    columns: { name: "Product", strength: "Strength", category_name: "Category", manufacturer_name: "Manufacturer", prescription_required: "Prescription" },
-  },
-  variants: {
-    singular: "Variant", title: "Product Variants",
-    fields: [product, text("variant_name", "Variant name", 100, true),
-      { ...quantity("units_per_pack", "Units per pack"), initial: 1 },
-      text("sku", "SKU", 100), text("barcode", "Barcode", 100),
-      { key: "loose_sale_allowed", label: "Allow loose sales", type: "checkbox", initial: true }],
-    columns: { variant_name: "Variant", product_name: "Product", units_per_pack: "Units per pack", sku: "SKU", barcode: "Barcode" },
+    columns: { name: "Product", strength: "Strength", category_name: "Category", packaging: "Packaging", prescription_required: "Prescription" },
   },
   categories: {
     singular: "Category", title: "Categories",
     fields: [name(100), text("code", "Category code", 20), { key: "description", label: "Description", type: "area" }],
     columns: { name: "Category", code: "Code", description: "Description" },
-  },
-  manufacturers: {
-    singular: "Manufacturer", title: "Manufacturers", fields: [name(), gst],
-    columns: { name: "Manufacturer", gst_no: "GST number", branch_name: "Branch" },
   },
   suppliers: {
     singular: "Supplier", title: "Suppliers",

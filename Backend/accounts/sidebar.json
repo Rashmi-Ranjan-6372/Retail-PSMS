@@ -1,0 +1,481 @@
+{
+  "platform_owner": [
+    { "id": "dashboard", "label": "Dashboard", "path": "/dashboard" },
+    {
+      "id": "retailer-management",
+      "label": "Retailers",
+      "children": [
+        { "id": "retailers", "label": "All Retailers", "path": "/retailers" },
+        { "id": "retailer-statistics", "label": "Retailer Analytics", "path": "/retailers/statistics" }
+      ]
+    },
+    {
+      "id": "subscription-management",
+      "label": "Subscriptions",
+      "children": [
+        { "id": "subscription-plans", "label": "Subscription Plans", "path": "/subscriptions/plans" },
+        { "id": "retailer-subscriptions", "label": "All Subscriptions", "path": "/subscriptions/retailers" },
+        { "id": "subscription-requests", "label": "Subscription Requests", "path": "/subscriptions/requests" }
+      ]
+    },
+    {
+      "id": "payment-management",
+      "label": "Payments",
+      "children": [
+        { "id": "payment-history", "label": "Payment History", "path": "/payments/history" },
+        { "id": "pending-payments", "label": "Pending Payments", "path": "/payments/pending" },
+        { "id": "failed-payments", "label": "Failed Payments", "path": "/payments/failed" },
+        { "id": "refund-requests", "label": "Refund Requests", "path": "/payments/refunds" },
+        { "id": "payment-invoices", "label": "Invoices", "path": "/payments/invoices" },
+        { "id": "payment-revenue-overview", "label": "Revenue Overview", "path": "/payments/revenue" },
+        { "id": "tax-report", "label": "Tax Report", "path": "/payments/tax" }
+      ]
+    },
+    {
+      "id": "support-center",
+      "label": "Support",
+      "children": [
+        { "id": "support-dashboard", "label": "Support Dashboard", "path": "/support/dashboard" },
+        { "id": "support-tickets", "label": "All Support Tickets", "path": "/support/tickets" },
+        { "id": "ticket-analytics", "label": "Ticket Analytics", "path": "/support/analytics" }
+      ]
+    },
+    {
+      "id": "backup",
+      "label": "Backups",
+      "children": [
+        { "id": "backup-operations", "label": "Backup Operations", "path": "/backups/operations" },
+        { "id": "backup-history", "label": "Backup History", "path": "/backups/history" },
+        { "id": "restore-backup", "label": "Restore Backup", "path": "/backups/restore" }
+      ]
+    },
+    {
+      "id": "audit-security",
+      "label": "Audit & Security",
+      "children": [
+        { "id": "audit-logs", "label": "Audit Logs", "path": "/audit/logs" },
+        { "id": "login-logs", "label": "Login History", "path": "/audit/login-logs" },
+        { "id": "user-sessions", "label": "User Sessions", "path": "/audit/sessions" },
+        { "id": "locked-accounts", "label": "Locked Accounts", "path": "/audit/locked-accounts" },
+        { "id": "security-reports", "label": "Security Reports", "path": "/audit/security-reports" }
+      ]
+    },
+    {
+      "id": "communication-center",
+      "label": "Communications",
+      "children": [
+        { "id": "announcements", "label": "Announcements", "path": "/communication/announcements" },
+        { "id": "email-broadcast", "label": "Email Broadcast", "path": "/communication/email" },
+        { "id": "communication-history", "label": "Communication History", "path": "/communication/history" }
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "children": [
+        { "id": "platform-overview-report", "label": "Platform Overview", "path": "/reports/overview" },
+        { "id": "retailer-report", "label": "Retailer Report", "path": "/reports/retailers" },
+        { "id": "branch-report", "label": "Branch Report", "path": "/reports/branches" },
+        { "id": "subscription-report", "label": "Subscription Report", "path": "/reports/subscriptions" },
+        { "id": "platform-revenue-report", "label": "Revenue & Payment Report", "path": "/reports/revenue" },
+        { "id": "user-report", "label": "User Report", "path": "/reports/users" },
+        { "id": "system-report", "label": "System Report", "path": "/reports/system" }
+      ]
+    },
+    {
+      "id": "system-settings",
+      "label": "Settings",
+      "children": [
+        { "id": "general-settings", "label": "General Settings", "path": "/settings/platform" },
+        { "id": "platform-email", "label": "Email Configuration", "path": "/settings/email" },
+        { "id": "notification-templates", "label": "Notification Templates", "path": "/settings/notification-templates" }
+      ]
+    }
+  ],
+  "superadmin": [
+    { "id": "dashboard", "label": "Dashboard", "path": "/dashboard" },
+    {
+      "id": "masters",
+      "label": "Masters",
+      "children": [
+        { "id": "products", "label": "Products", "path": "/masters/products" },
+        { "id": "categories", "label": "Categories", "path": "/masters/categories" },
+        { "id": "suppliers", "label": "Suppliers", "path": "/masters/suppliers" },
+        { "id": "customers", "label": "Customers", "path": "/masters/customers" },
+        { "id": "sales-offers", "label": "Sales Offers", "path": "/masters/sales-offers" }
+      ]
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "children": [
+        { "id": "operations", "label": "Daily Operations", "path": "/inventory/operations" },
+        { "id": "stock-overview", "label": "Stock Overview", "path": "/inventory/overview" },
+        { "id": "stock-transactions", "label": "Stock Transactions", "path": "/inventory/transactions" },
+        { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" },
+        { "id": "stock-adjustments", "label": "Stock Adjustments", "path": "/inventory/adjustments" },
+        { "id": "stock-transfers", "label": "Stock Transfers", "path": "/inventory/transfers" },
+        { "id": "expiry-damages", "label": "Expiry & Damage Management", "path": "/inventory/expiry-damages" }
+      ]
+    },
+    {
+      "id": "purchases",
+      "label": "Purchases",
+      "children": [
+        { "id": "purchases-list", "label": "Purchases", "path": "/purchases" },
+        { "id": "purchase-returns", "label": "Purchase Returns", "path": "/purchase-returns" },
+        { "id": "purchase-payments", "label": "Purchase Payments", "path": "/purchase-payments" }
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Sales",
+      "children": [
+        { "id": "sales-list", "label": "Sales", "path": "/sales" },
+        { "id": "sales-returns", "label": "Sales Returns", "path": "/sales-returns" },
+        { "id": "receipts", "label": "Receipts", "path": "/receipts" }
+      ]
+    },
+    {
+      "id": "expenses",
+      "label": "Expenses",
+      "children": [
+        { "id": "expenses-dashboard", "label": "Expense Overview", "path": "/expenses/dashboard" },
+        { "id": "expenses-list", "label": "All Expenses", "path": "/expenses" },
+        { "id": "expense-categories", "label": "Expense Categories", "path": "/expenses/categories" },
+        { "id": "expense-approvals", "label": "Approvals", "path": "/expenses/approvals" },
+        { "id": "expense-payments", "label": "Expense Payments", "path": "/expenses/payments" },
+        { "id": "recurring-expenses", "label": "Recurring Expenses", "path": "/expenses/recurring" }
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "children": [
+        { "id": "sales-report", "label": "Sales Reports", "path": "/reports/sales" },
+        { "id": "purchase-report", "label": "Purchase Reports", "path": "/reports/purchases" },
+        { "id": "stock-report", "label": "Stock Reports", "path": "/reports/stock" },
+        { "id": "profit-loss", "label": "Profit & Loss", "path": "/reports/profit-loss" },
+        { "id": "expiry-report", "label": "Expiry Reports", "path": "/reports/expiry" },
+        { "id": "low-stock-report", "label": "Low Stock Reports", "path": "/reports/low-stock" },
+        { "id": "customer-ledger", "label": "Customer Ledger", "path": "/reports/customer-ledger" },
+        { "id": "supplier-ledger", "label": "Supplier Ledger", "path": "/reports/supplier-ledger" },
+        { "id": "product-ledger", "label": "Product Ledger", "path": "/reports/product-ledger" },
+        { "id": "expense-report", "label": "Expense Reports", "path": "/reports/expenses" }
+      ]
+    },
+    {
+      "id": "branches",
+      "label": "Branch Management",
+      "children": [
+        { "id": "branch-list", "label": "Branches", "path": "/branches" }
+      ]
+    },
+    {
+      "id": "users",
+      "label": "User Management",
+      "children": [
+        { "id": "users-list", "label": "Users", "path": "/users" }
+      ]
+    },
+    {
+      "id": "audit-security",
+      "label": "Audit & Security",
+      "children": [
+        { "id": "audit-logs", "label": "Audit Logs", "path": "/users/audit-logs" },
+        { "id": "login-logs", "label": "Login History", "path": "/users/login-logs" },
+        { "id": "user-sessions", "label": "User Sessions", "path": "/users/sessions" },
+        { "id": "locked-accounts", "label": "Locked Accounts", "path": "/users/locked-accounts" }
+      ]
+    },
+    {
+      "id": "backup",
+      "label": "Backups",
+      "children": [
+        { "id": "backup-operations", "label": "Backup Operations", "path": "/settings/backup/create" },
+        { "id": "backup-history", "label": "Backup History", "path": "/settings/backup/history" },
+        { "id": "restore-backup", "label": "Restore Backup", "path": "/settings/backup/restore" }
+      ]
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "children": [
+        { "id": "general-settings", "label": "General Settings", "path": "/settings/general" },
+        { "id": "retailer-email-settings", "label": "Email", "path": "/email-config/retailers" },
+        { "id": "financial-years", "label": "Financial Years", "path": "/settings/financial-years" },
+        { "id": "tax-settings", "label": "GST / Tax Settings", "path": "/settings/tax" },
+        { "id": "system-preferences", "label": "System Preferences", "path": "/settings/preferences" }
+      ]
+    },
+    {
+      "id": "subscriptions",
+      "label": "Subscriptions",
+      "children": [
+        { "id": "my-subscription", "label": "My Subscription", "path": "/subscriptions/mine" }
+      ]
+    },
+    {
+      "id": "retailer-support",
+      "label": "Support",
+      "children": [
+        { "id": "support-desk", "label": "Support Desk", "path": "/support/my-tickets" }
+      ]
+    }
+  ],
+  "admin": [
+    { "id": "dashboard", "label": "Dashboard", "path": "/dashboard" },
+    {
+      "id": "masters",
+      "label": "Masters",
+      "children": [
+        { "id": "products", "label": "Products", "path": "/masters/products" },
+        { "id": "categories", "label": "Categories", "path": "/masters/categories" },
+        { "id": "suppliers", "label": "Suppliers", "path": "/masters/suppliers" },
+        { "id": "customers", "label": "Customers", "path": "/masters/customers" },
+        { "id": "sales-offers", "label": "Sales Offers", "path": "/masters/sales-offers" }
+      ]
+    },
+    {
+      "id": "branches",
+      "label": "Branch Management",
+      "children": [
+        { "id": "branches-list", "label": "Branches", "path": "/branches" },
+        { "id": "branch-assignments", "label": "Branch Assignments", "path": "/branches/assignments" }
+      ]
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "children": [
+        { "id": "operations", "label": "Daily Operations", "path": "/inventory/operations" },
+        { "id": "stock-overview", "label": "Stock Overview", "path": "/inventory/overview" },
+        { "id": "stock-transactions", "label": "Stock Transactions", "path": "/inventory/transactions" },
+        { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" },
+        { "id": "stock-adjustments", "label": "Stock Adjustments", "path": "/inventory/adjustments" },
+        { "id": "stock-transfers", "label": "Stock Transfers", "path": "/inventory/transfers" },
+        { "id": "expiry-damages", "label": "Expiry & Damage Management", "path": "/inventory/expiry-damages" }
+      ]
+    },
+    {
+      "id": "purchases",
+      "label": "Purchases",
+      "children": [
+        { "id": "purchases-list", "label": "Purchases", "path": "/purchases" },
+        { "id": "purchase-returns", "label": "Purchase Returns", "path": "/purchase-returns" },
+        { "id": "purchase-payments", "label": "Purchase Payments", "path": "/purchase-payments" }
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Sales",
+      "children": [
+        { "id": "sales-list", "label": "Sales", "path": "/sales" },
+        { "id": "sales-returns", "label": "Sales Returns", "path": "/sales-returns" },
+        { "id": "receipts", "label": "Receipts", "path": "/receipts" }
+      ]
+    },
+    {
+      "id": "expenses",
+      "label": "Expenses",
+      "children": [
+        { "id": "expenses-list", "label": "Expenses", "path": "/expenses" }
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "children": [
+        { "id": "sales-report", "label": "Sales Reports", "path": "/reports/sales" },
+        { "id": "purchase-report", "label": "Purchase Reports", "path": "/reports/purchases" },
+        { "id": "stock-report", "label": "Stock Reports", "path": "/reports/stock" },
+        { "id": "profit-loss", "label": "Profit & Loss", "path": "/reports/profit-loss" },
+        { "id": "expiry-report", "label": "Expiry Reports", "path": "/reports/expiry" },
+        { "id": "low-stock-report", "label": "Low Stock Reports", "path": "/reports/low-stock" },
+        { "id": "customer-ledger", "label": "Customer Ledger", "path": "/reports/customer-ledger" },
+        { "id": "supplier-ledger", "label": "Supplier Ledger", "path": "/reports/supplier-ledger" },
+        { "id": "product-ledger", "label": "Product Ledger", "path": "/reports/product-ledger" },
+        { "id": "expense-report", "label": "Expense Reports", "path": "/reports/expenses" }
+      ]
+    },
+    {
+      "id": "users",
+      "label": "User Management",
+      "children": [
+        { "id": "users-list", "label": "Users", "path": "/users" },
+        { "id": "roles-permissions", "label": "Roles & Permissions", "path": "/users/roles" },
+        { "id": "user-sessions", "label": "User Sessions", "path": "/users/sessions" },
+        { "id": "login-logs", "label": "Login Logs", "path": "/users/login-logs" },
+        { "id": "audit-logs", "label": "Audit Logs", "path": "/users/audit-logs" }
+      ]
+    },
+    {
+      "id": "subscriptions",
+      "label": "Subscriptions",
+      "children": [
+        { "id": "my-subscription", "label": "My Subscription", "path": "/subscriptions/mine" }
+      ]
+    },
+    {
+      "id": "notifications",
+      "label": "Notifications",
+      "children": [
+        { "id": "notifications-list", "label": "Notifications", "path": "/notifications" },
+        { "id": "notification-templates", "label": "Notification Templates", "path": "/notifications/templates" }
+      ]
+    },
+    {
+      "id": "system",
+      "label": "System",
+      "children": [
+        { "id": "general-settings", "label": "General Settings", "path": "/settings" },
+        { "id": "financial-years", "label": "Financial Years", "path": "/settings/financial-years" },
+        { "id": "backup-management", "label": "Backup Management", "path": "/backups" }
+      ]
+    },
+    {
+      "id": "retailer-support",
+      "label": "Support",
+      "children": [
+        { "id": "support-desk", "label": "Support Desk", "path": "/support/my-tickets" }
+      ]
+    }
+  ],
+  "pharmacist": [
+    { "id": "dashboard", "label": "Dashboard", "path": "/dashboard" },
+    {
+      "id": "masters",
+      "label": "Masters",
+      "children": [
+        { "id": "products", "label": "Products", "path": "/masters/products" },
+        { "id": "categories", "label": "Categories", "path": "/masters/categories" },
+        { "id": "customers", "label": "Customers", "path": "/masters/customers" }
+      ]
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "children": [
+        { "id": "stock-transactions", "label": "Stock Transactions", "path": "/inventory/transactions" },
+        { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" },
+        { "id": "expiry-damages", "label": "Expiry & Damage Management", "path": "/inventory/expiry-damages" }
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Sales",
+      "children": [
+        { "id": "sales-list", "label": "Sales", "path": "/sales" },
+        { "id": "sales-returns", "label": "Sales Returns", "path": "/sales-returns" },
+        { "id": "receipts", "label": "Receipts", "path": "/receipts" }
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "children": [
+        { "id": "stock-report", "label": "Stock Report", "path": "/reports/stock" },
+        { "id": "expiry-report", "label": "Expiry Report", "path": "/reports/expiry" },
+        { "id": "product-ledger", "label": "Product Ledger", "path": "/reports/product-ledger" }
+      ]
+    }
+  ],
+  "cashier": [
+    { "id": "dashboard", "label": "Dashboard", "path": "/dashboard" },
+    {
+      "id": "sales",
+      "label": "Sales",
+      "children": [
+        { "id": "sales", "label": "Sales", "path": "/sales" },
+        { "id": "sales-returns", "label": "Sales Returns", "path": "/sales-returns" },
+        { "id": "receipts", "label": "Receipts", "path": "/receipts" }
+      ]
+    },
+    { "id": "customers", "label": "Customers", "path": "/masters/customers" },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "children": [
+        { "id": "daily-sales-summary", "label": "Daily Sales Summary", "path": "/reports/daily-sales" }
+      ]
+    }
+  ],
+  "staff": [
+    { "id": "dashboard", "label": "Dashboard", "path": "/dashboard" },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "children": [
+        { "id": "view-stock", "label": "View Stock", "path": "/inventory/view-stock" },
+        { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" }
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "children": [
+        { "id": "stock-report", "label": "Stock Report", "path": "/reports/stock" },
+        { "id": "low-stock-report", "label": "Low Stock Report", "path": "/reports/low-stock" },
+        { "id": "expiry-report", "label": "Expiry Report", "path": "/reports/expiry" }
+      ]
+    }
+  ],
+  "store_manager": [
+    { "id": "dashboard", "label": "Dashboard", "path": "/dashboard" },
+    {
+      "id": "masters",
+      "label": "Masters",
+      "children": [
+        { "id": "products", "label": "Products", "path": "/masters/products" },
+        { "id": "categories", "label": "Categories", "path": "/masters/categories" },
+        { "id": "suppliers", "label": "Suppliers", "path": "/masters/suppliers" },
+        { "id": "customers", "label": "Customers", "path": "/masters/customers" },
+        { "id": "sales-offers", "label": "Sales Offers", "path": "/masters/sales-offers" }
+      ]
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "children": [
+        { "id": "stock-transactions", "label": "Stock Transactions", "path": "/inventory/transactions" },
+        { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" },
+        { "id": "stock-adjustments", "label": "Stock Adjustments", "path": "/inventory/adjustments" },
+        { "id": "stock-transfers", "label": "Stock Transfers", "path": "/inventory/transfers" },
+        { "id": "expiry-damages", "label": "Expiry & Damage Management", "path": "/inventory/expiry-damages" }
+      ]
+    },
+    {
+      "id": "purchases",
+      "label": "Purchases",
+      "children": [
+        { "id": "purchases-list", "label": "Purchases", "path": "/purchases" },
+        { "id": "purchase-returns", "label": "Purchase Returns", "path": "/purchase-returns" },
+        { "id": "purchase-payments", "label": "Payments", "path": "/purchase-payments" }
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Sales",
+      "children": [
+        { "id": "sales-list", "label": "Sales", "path": "/sales" },
+        { "id": "sales-returns", "label": "Sales Returns", "path": "/sales-returns" },
+        { "id": "receipts", "label": "Receipts", "path": "/receipts" }
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "children": [
+        { "id": "sales-report", "label": "Sales Report", "path": "/reports/sales" },
+        { "id": "purchase-report", "label": "Purchase Report", "path": "/reports/purchases" },
+        { "id": "stock-report", "label": "Stock Report", "path": "/reports/stock" },
+        { "id": "profit-loss", "label": "Profit & Loss", "path": "/reports/profit-loss" },
+        { "id": "expiry-report", "label": "Expiry Report", "path": "/reports/expiry" },
+        { "id": "low-stock-report", "label": "Low Stock Report", "path": "/reports/low-stock" },
+        { "id": "customer-ledger", "label": "Customer Ledger", "path": "/reports/customer-ledger" },
+        { "id": "supplier-ledger", "label": "Supplier Ledger", "path": "/reports/supplier-ledger" },
+        { "id": "product-ledger", "label": "Product Ledger", "path": "/reports/product-ledger" }
+      ]
+    }
+  ]
+}

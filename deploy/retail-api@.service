@@ -1,0 +1,14 @@
+[Unit]
+Description=Retail PSMS API on port %i
+After=network.target
+
+[Service]
+User=retail
+WorkingDirectory=/srv/retail/Backend
+EnvironmentFile=/etc/retail/runtime.env
+ExecStart=/srv/retail/venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:%i --workers 2 --threads 4 --timeout 120
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -7,6 +7,7 @@ import { Outlet } from "react-router-dom";
 
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
+import { SidebarContext, useSidebarMenu } from "../../../config/navigation/useSidebar";
 import useBranding from "../../../pages/shared/branding/useBranding";
 import usePageActivity from "../../../pages/shared/account/usePageActivity";
 import useNotifications from "../../../pages/shared/notifications/useNotifications";
@@ -38,12 +39,14 @@ function CompactNavigation({ notifications, branding }) {
 
 const Layout = () => {
   const branding = useBranding();
-  const activity = usePageActivity();
+  const menus = useSidebarMenu();
+  const activity = usePageActivity(menus);
   const notifications = useNotifications();
   const [desktop] = useMediaQuery(`(min-width: ${breakpoints.xl})`, { ssr: false });
   const [docked, setDocked] = useState(true);
 
   return (
+    <SidebarContext.Provider value={menus}>
     <Flex sx={layoutWrapper}>
       {desktop && <Sidebar branding={branding} isOpen={docked} />}
       <Flex sx={contentWrapper}>
@@ -66,6 +69,7 @@ const Layout = () => {
         </Box>
       </Flex>
     </Flex>
+    </SidebarContext.Provider>
   );
 };
 

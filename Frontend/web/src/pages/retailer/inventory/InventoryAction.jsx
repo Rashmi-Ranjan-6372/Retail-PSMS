@@ -109,7 +109,7 @@ function InventoryForm({ report, close, onSaved }) {
           <SelectInput label="Product" {...field("product")}>
             <option value="">Select product</option>
             {options.products.map(row => <option key={row.id} value={row.id}>
-              {[row.name, row.strength, row.manufacturer_name].filter(Boolean).join(" · ")}
+              {[row.name, row.strength].filter(Boolean).join(" · ")}
             </option>)}
           </SelectInput>
           <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>

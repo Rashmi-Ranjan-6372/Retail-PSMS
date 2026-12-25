@@ -2,7 +2,6 @@ import {
   FaTachometerAlt,
   FaBoxes,
   FaCapsules,
-  FaIndustry,
   FaTruck,
   FaUserFriends,
   FaWarehouse,
@@ -41,12 +40,6 @@ const storeManagerSidebar = [
         label: "Categories",
         icon: FaBoxes,
         path: "/masters/categories",
-      },
-      {
-        id: "manufacturers",
-        label: "Manufacturers",
-        icon: FaIndustry,
-        path: "/masters/manufacturers",
       },
       {
         id: "suppliers",

@@ -95,6 +95,10 @@ form.onsubmit = async event => {
   try {
     const response = await fetch(location.pathname, {method:"POST", headers, body})
     const result = await response.json()
+    if (response.status === 202) {
+      message.textContent = "Upload received. Check your computer for the processing result."
+      return
+    }
     message.textContent = response.ok ? "Upload complete. Review the {% if prescription %}prescription{% else %}invoice{% endif %} on your computer." : result.detail
   } catch {
     message.textContent = "Upload interrupted. Check your computer and start another scan if necessary."

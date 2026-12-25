@@ -46,7 +46,7 @@ class RetailerMastersTests(TestCase):
                 self.call("patch", root + detail, {"is_active": active})
         else:
             method = "post" if section == "products-categories" else "patch"
-            restore = "restore" if section in ["products-categories", "manufacturers"] else "activate"
+            restore = "restore" if section == "products-categories" else "activate"
             self.call(method, root + "deactivate/" + detail)
             inactive = self.call("get", root + ("inactive/" if section == "customers" else "?is_active=false"))
             self.assertEqual([row["id"] for row in inactive], [pk])
@@ -56,8 +56,7 @@ class RetailerMastersTests(TestCase):
 
     def test_catalog(self):
         category = self.exercise("products-categories", {"name": "Tablets"}, True)
-        maker = self.exercise("manufacturers", {"name": "Maker"})
-        product = self.exercise("products", dict(name="Sample", category=category, manufacturer=maker))
+        product = self.exercise("products", dict(name="Sample", category=category))
         self.exercise("product-variant", dict(product=product, variant_name="Box", units_per_pack=10), True)
         self.exercise("sales-offers", dict(
             name="Discount", offer_type="PRODUCT_DISCOUNT", product=product,
@@ -65,7 +64,7 @@ class RetailerMastersTests(TestCase):
             start_date=self.today.isoformat(), end_date=(self.today + timedelta(days=10)).isoformat(),
         ))
         self.login("two")
-        for path in ("products", "manufacturers", "products-categories", "product-variant", "sales-offers"):
+        for path in ("products", "products-categories", "product-variant", "sales-offers"):
             self.assertEqual(self.call("get", path + "/"), [])
         denied = self.api.post("/masters/product-variant/", {"product": product, "variant_name": "Box2"})
         self.assertEqual(denied.status_code, 400)

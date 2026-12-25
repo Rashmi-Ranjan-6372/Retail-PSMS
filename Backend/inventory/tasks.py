@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from celery import shared_task
+from inventory.invoice_jobs import process_invoice  # noqa: F401 - register the OCR task with Celery
 from django.db.models import Q
 from django.utils import timezone
 
@@ -59,6 +60,7 @@ def daily_branch_checks():
     from rest_framework.exceptions import PermissionDenied
     from inventory.access import check_inventory_write
     from inventory.models import OrderSchedule, Payment
+    from branches.models import Branch
     from inventory.services.operations import generate_orders
 
     today = timezone.localdate()
@@ -69,8 +71,9 @@ def daily_branch_checks():
         created_by__is_active=True,
         created_by__is_deleted=False,
     )
-    for key in schedules.exclude(last_run=today).values_list("pk", flat=True):
+    for key, branch_id in schedules.exclude(last_run=today).values_list("pk", "branch_id"):
         with transaction.atomic():
+            Branch.objects.select_for_update().get(pk=branch_id)
             schedule = (
                 schedules.select_for_update()
                 .exclude(last_run=today)

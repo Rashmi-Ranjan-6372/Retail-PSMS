@@ -43,6 +43,12 @@ export default function NotificationList({ notifications, limit, onNavigate }) {
           </Text>
         </Box>
       ))}
+      {!limit && notifications.nextPage && (
+        <Button size="sm" variant="outline" isDisabled={loading || updating}
+          onClick={() => notifications.load(notifications.nextPage)}>
+          Load older notifications
+        </Button>
+      )}
     </Stack>
   );
 }

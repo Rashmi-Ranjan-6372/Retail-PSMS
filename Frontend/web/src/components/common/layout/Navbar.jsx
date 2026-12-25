@@ -38,6 +38,7 @@ import navbar from "../../../styles/components/layout/navbar";
 import { breakpoints } from "../../../styles/common/spacing";
 import { notificationButton } from "../../../styles/components/buttons";
 import NotificationBell from "./NotificationBell";
+import { ConfirmModal } from "../modal";
 import { colors } from "../../../styles/common/colors";
 
 function clockFormatters(timeZone) {
@@ -109,6 +110,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
   const navigate = useNavigate();
   const toast = useToast();
   const [signingOut, setSigningOut] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [showClock] = useMediaQuery(`(min-width: ${breakpoints["2xl"]})`, { ssr: false });
 
   const userRole = user?.role?.toLowerCase() || "";
@@ -265,13 +267,27 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
               icon={<FaSignOutAlt />}
               sx={navbar.logoutItem}
               isDisabled={signingOut}
-              onClick={handleLogout}
+              onClick={() => setConfirmLogout(true)}
             >
               Logout
             </MenuItem>
           </MenuList>
         </Menu>
       </HStack>
+      {confirmLogout && (
+        <ConfirmModal
+          isOpen
+          title="Log out?"
+          message="Are you sure you want to log out on this device?"
+          confirmText="Log out"
+          isDestructive
+          isLoading={signingOut}
+          onClose={() => {
+            if (!signingOut) setConfirmLogout(false);
+          }}
+          onConfirm={handleLogout}
+        />
+      )}
     </Flex>
   );
 };

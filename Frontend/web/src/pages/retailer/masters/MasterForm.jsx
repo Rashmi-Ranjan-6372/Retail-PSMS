@@ -17,6 +17,7 @@ import {
   TextArea,
   TextInput,
 } from "../../../components/common/inputs";
+import { PackagingEditor } from "./Packaging";
 import useAuth from "../../../hooks/useAuth";
 import { catalog, initialValues, payload } from "./catalog";
 import { errorText } from "../../shared/records/errorText";
@@ -43,7 +44,7 @@ function Lookup({ field, input, choices }) {
         <option value="">{records ? "Select…" : "Loading…"}</option>
         {records?.map((row) => (
           <option key={row.id} value={row.id}>
-            {[row.name, row.strength, row.manufacturer_name]
+            {[row.name, row.strength]
               .filter(Boolean)
               .join(" · ")}
           </option>
@@ -71,6 +72,7 @@ function Lookup({ field, input, choices }) {
 export default function MasterForm({ section, row, onClose, onSaved, lookupOptions, invoiceBranch }) {
   const { user } = useAuth();
   const { fields, singular } = catalog[section];
+  const [packs, setPacks] = useState(row.variants ?? []);
   const [values, setValues] = useState(() => initialValues(fields, row));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -84,6 +86,10 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
     setError("");
     try {
       const data = payload(fields, values);
+      if (section === "products") {
+        const changes = packs.filter(pack => !row.variants?.includes(pack));
+        if (changes.length) data.variants = changes;
+      }
       if (chooseBranch) data.branches = [Number(branch)];
       if (invoiceBranch && section === "suppliers" && !row.id) {
         data.branches = [Number(invoiceBranch.id)];
@@ -92,7 +98,15 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
       const response = await save(section, row.id, data);
       onSaved(response.data?.data);
     } catch (err) {
-      setError(errorText(err));
+      const errors = err.response?.data?.variants;
+      if (Array.isArray(errors)) {
+        const messages = errors.flatMap(item =>
+          typeof item === "string" ? [item] : Object.values(item).flat(),
+        );
+        setError("Packaging: " + messages.join(" "));
+      } else {
+        setError(errorText(err));
+      }
       setSaving(false);
     }
   }
@@ -199,6 +213,9 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
             />
           )}
         </Grid>
+        {section === "products" && (
+          <PackagingEditor packs={packs} onChange={setPacks} />
+        )}
         {error && (
           <Alert status="error" role="alert">
             {error}

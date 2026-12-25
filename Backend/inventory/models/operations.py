@@ -20,6 +20,8 @@ class StockCount(BranchRecord):
 
 
 class PurchaseOrder(BranchRecord):
+    # Lines for one supplier share the first line's ID. Legacy orders use their own ID.
+    order_number = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
     supplier = models.ForeignKey("masters.Supplier", on_delete=models.PROTECT)
     product = models.ForeignKey("masters.Product", on_delete=models.PROTECT)
     quantity = models.PositiveIntegerField()

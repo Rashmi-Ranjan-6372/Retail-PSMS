@@ -7,6 +7,12 @@ from .pagination import paginate
 
 
 class PaginationTests(SimpleTestCase):
+    def test_large_implicit_collection_is_bounded(self):
+        rows, meta = paginate(SimpleNamespace(query_params={}), list(range(215)))
+        self.assertEqual(len(rows), 100)
+        self.assertTrue(meta["auto_paginated"])
+        self.assertEqual(meta["pages"], 3)
+
     def test_page_and_total(self):
         rows, meta = paginate(SimpleNamespace(query_params={"page": "2", "page_size": "2"}), [1, 2, 3])
         self.assertEqual(rows, [3])

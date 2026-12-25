@@ -14,7 +14,6 @@ import {
   FaTachometerAlt,
   FaBoxes,
   FaCapsules,
-  FaIndustry,
   FaTruck,
   FaUserFriends,
   FaWarehouse,
@@ -29,9 +28,7 @@ import {
 
 const masterIcons = {
   products: FaCapsules,
-  variants: FaBoxes,
   categories: FaBoxes,
-  manufacturers: FaIndustry,
   suppliers: FaTruck,
   customers: FaUserFriends,
   "sales-offers": FaPercentage,

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { getSidebarByRole } from "../../../config/navigation";
 import { accountMenu } from "./menu";
-import useAuth from "../../../hooks/useAuth";
 
 function findLabel(items, path) {
   for (const item of items) {
@@ -12,13 +10,12 @@ function findLabel(items, path) {
   }
 }
 
-export default function usePageActivity() {
+export default function usePageActivity(menus) {
   const { pathname, key } = useLocation();
-  const { role } = useAuth();
   const [activity, setActivity] = useState([]);
   useEffect(() => {
-    if (pathname === "/account/activity") return;
-    const name = findLabel(accountMenu, pathname) || findLabel(getSidebarByRole(role), pathname)
+    if (!menus || pathname === "/account/activity") return;
+    const name = findLabel(accountMenu, pathname) || findLabel(menus, pathname)
       || (pathname === "/notifications" && "Notifications")
       || (pathname === "/retailers/create" && "Create Retailer")
       || (pathname.startsWith("/retailers/") && "Retailer Details")
@@ -30,6 +27,6 @@ export default function usePageActivity() {
       setActivity(list => list[0]?.key === key ? list : [entry, ...list].slice(0, 50));
     });
     return () => cancelAnimationFrame(frame);
-  }, [pathname, key, role, setActivity]);
+  }, [pathname, key, menus]);
   return activity;
 }

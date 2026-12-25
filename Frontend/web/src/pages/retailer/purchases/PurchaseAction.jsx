@@ -199,7 +199,7 @@ function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan,
 
   const products = useMemo(() => new Map(options.products.map(product => [
     String(product.id),
-    { id: product.id, label: [product.name, product.strength, product.manufacturer_name].filter(Boolean).join(" · ") },
+    { id: product.id, label: [product.name, product.strength].filter(Boolean).join(" · ") },
   ])), [options.products]);
   const branchField = (
     <SelectInput label="Branch" {...field("branch")} isDisabled={Boolean(scan)}>

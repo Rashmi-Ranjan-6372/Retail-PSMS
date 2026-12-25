@@ -100,7 +100,7 @@ def get_offer_branch(user, retailer, request, existing_offer=None):
 def get_sales_offer_queryset(user, request):
 
     queryset = SalesOffer.objects.select_related(
-        "product", "category", "manufacturer", "retailer", "branch"
+        "product", "category", "retailer", "branch"
     )
 
     # =====================================================

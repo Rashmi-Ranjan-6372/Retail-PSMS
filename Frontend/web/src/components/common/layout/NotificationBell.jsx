@@ -13,7 +13,7 @@ export default function NotificationBell({ notifications }) {
   const { unreadCount, load, preferences } = notifications;
 
   return (
-    <Popover placement="bottom-end" onOpen={load} isLazy>
+    <Popover placement="bottom-end" onOpen={() => load()} isLazy>
       {({ onClose }) => (
         <>
           <Box sx={navbar.notificationWrapper}>

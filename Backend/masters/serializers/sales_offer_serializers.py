@@ -16,11 +16,6 @@ class SalesOfferSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True
     )
-    manufacturer_name = serializers.CharField(
-        source="manufacturer.name",
-        read_only=True,
-        allow_null=True
-    )
     retailer_name = serializers.CharField(
         source="retailer.name",
         read_only=True
@@ -47,8 +42,6 @@ class SalesOfferSerializer(serializers.ModelSerializer):
             "product_name",
             "category",
             "category_name",
-            "manufacturer",
-            "manufacturer_name",
             "discount_percentage",
             "flat_discount_amount",
             "buy_quantity",
@@ -158,11 +151,6 @@ class SalesOfferSerializer(serializers.ModelSerializer):
             getattr(self.instance, "category", None)
         )
 
-        manufacturer = attrs.get(
-            "manufacturer",
-            getattr(self.instance, "manufacturer", None)
-        )
-
         start_date = attrs.get(
             "start_date",
             getattr(self.instance, "start_date", None)
@@ -256,22 +244,6 @@ class SalesOfferSerializer(serializers.ModelSerializer):
                 })
 
         # =================================================
-        # MANUFACTURER VALIDATION
-        # =================================================
-
-        if manufacturer:
-
-            if manufacturer.retailer_id != retailer.id:
-                raise serializers.ValidationError({
-                    "manufacturer": "Manufacturer does not belong to this retailer."
-                })
-
-            if not manufacturer.is_active:
-                raise serializers.ValidationError({
-                    "manufacturer": "Inactive manufacturer cannot be used."
-                })
-
-        # =================================================
         # DATE VALIDATION
         # =================================================
 
@@ -332,13 +304,6 @@ class SalesOfferSerializer(serializers.ModelSerializer):
             if not category:
                 raise serializers.ValidationError({
                     "category": "Category is required for category discount."
-                })
-
-        elif offer_type == "MANUFACTURER_DISCOUNT":
-
-            if not manufacturer:
-                raise serializers.ValidationError({
-                    "manufacturer": "Manufacturer is required for manufacturer discount."
                 })
 
         elif offer_type == "BUY_X_GET_Y":

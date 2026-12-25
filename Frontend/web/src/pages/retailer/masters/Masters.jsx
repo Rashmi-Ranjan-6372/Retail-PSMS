@@ -9,13 +9,12 @@ import RecordList from "../../shared/records/RecordList";
 import { masterMenu } from "../navigation/superAdminSidebar";
 import { catalog } from "./catalog";
 import { list, toggle } from "./masterApi";
+import { PackagingDetails } from "./Packaging";
 import MasterForm from "./MasterForm";
 
 const descriptions = {
-  products: "Manage products, strengths and prescription requirements.",
-  variants: "Manage pack sizes, loose sales, SKUs and barcodes.",
+  products: "Manage products, packaging and prescription requirements.",
   categories: "Organize products by category and code.",
-  manufacturers: "Manage product manufacturers and GST numbers.",
   suppliers: "Manage supplier contacts, licenses and opening balances.",
   customers: "Manage customer contact details and branch associations.",
   "sales-offers": "Manage discounts, eligibility and offer dates.",
@@ -34,7 +33,7 @@ export default function Masters({ section }) {
       icon={masterMenu.find((menu) => menu.id === section).icon}
       loadRows={loadRows}
       changeActive={(row) => toggle(section, row)}
-      DetailSection={section === "suppliers" ? SupplierInvoices : undefined}
+      DetailSection={{ suppliers: SupplierInvoices, products: PackagingDetails }[section]}
       Editor={MasterForm}
     />
   );

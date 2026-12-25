@@ -239,7 +239,7 @@ class LoginEmailTests(TestCase):
 class PurgeTests(TestCase):
     def setUp(self):
         from .models import Retailer
-        from masters.models import Category, Manufacturer, Product, ProductVariant
+        from masters.models import Category, Product, ProductVariant
 
         self.first, self.other = [
             Retailer.objects.create(name=name, email=name + "@example.org")
@@ -250,7 +250,6 @@ class PurgeTests(TestCase):
             retailer=self.first,
             name="product",
             category=self.category,
-            manufacturer=Manufacturer.objects.create(retailer=self.first, name="maker"),
         )
         self.variant = ProductVariant.objects.create(
             product=self.product, variant_name="box"

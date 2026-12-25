@@ -5,13 +5,12 @@ from rest_framework.exceptions import ValidationError
 
 
 def paginate(request, rows, *, include_count=False, always=False):
-    """Keep existing full-list consumers working until they request a page."""
+    """Bound implicit requests while preserving small legacy responses."""
     params = getattr(request, "query_params", {})
-    if not always and "page" not in params and "page_size" not in params:
-        return rows, {"count": len(rows)} if include_count else {}
+    implicit = not always and "page" not in params and "page_size" not in params
     try:
         number = int(params.get("page", 1))
-        size = int(params.get("page_size", 10))
+        size = int(params.get("page_size", 100 if implicit else 10))
         if number < 1 or not 1 <= size <= 100:
             raise ValueError
     except (TypeError, ValueError, OverflowError):
@@ -21,8 +20,11 @@ def paginate(request, rows, *, include_count=False, always=False):
         ordering = rows.query.order_by or rows.model._meta.ordering or ()
         rows = rows.order_by(*ordering, "pk")
     paginator = Paginator(rows, size)
+    if implicit and paginator.count <= size:
+        return rows, {"count": paginator.count} if include_count else {}
     page = paginator.get_page(number)
     return page.object_list, {
+        **({"auto_paginated": True} if implicit else {}),
         "count": paginator.count,
         "page": page.number,
         "page_size": size,

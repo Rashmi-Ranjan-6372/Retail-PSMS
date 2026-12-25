@@ -1,8 +1,6 @@
 from config.pagination import paginate
 import base64
 import json
-from hashlib import sha256
-import subprocess
 from datetime import timedelta
 from decimal import Decimal
 from io import BytesIO
@@ -15,12 +13,11 @@ from django.core import signing
 from django.core.exceptions import ValidationError as ModelError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import F, Prefetch
+from django.db.models import Prefetch
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
 from rest_framework import serializers
 from rest_framework.generics import ListCreateAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -42,9 +39,11 @@ from inventory.serializers.purchase_return_serializers import PurchaseReturnSeri
 from inventory.serializers.stock_transaction_serializers import (
     StockTransactionSerializer,
 )
+from inventory.invoice_jobs import PENDING, RUNNING, enqueue_invoice
 from inventory.services.invoice_ocr_service import (
     SUPPLIER_FIELDS,
-    extract_invoice,
+    MAX_BYTES,
+    MAX_PAGES,
     normalize_invoice,
     parse_supplier_text,
 )
@@ -52,7 +51,7 @@ from inventory.services.supplier_return import post_supplier_return
 from inventory.services.purchase_service import (
     create_purchase,
 )
-from masters.models import Category, Manufacturer, Product, Supplier
+from masters.models import Category, Product, Supplier
 from masters.serializers.products_serializers import ProductSerializer
 from masters.serializers.suppliers_serializers import SupplierSerializer
 from accounts.models import Retailer
@@ -69,7 +68,6 @@ class NewSupplierInput(serializers.ModelSerializer):
 class NewProductInput(serializers.Serializer):
     name = serializers.CharField(max_length=255)
     category = serializers.IntegerField(min_value=1)
-    manufacturer = serializers.IntegerField(min_value=1)
     strength = serializers.CharField(max_length=100, allow_blank=True, default="")
     prescription_required = serializers.BooleanField(required=True)
 
@@ -195,7 +193,6 @@ def save_invoice_masters(request, branch, data):
             continue
         identity = (
             details["name"].casefold(),
-            details["manufacturer"],
             details["strength"].casefold(),
         )
         product = created_products.get(identity)
@@ -291,9 +288,6 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
                     "categories": list(
                         Category.objects.filter(**active).values("id", "name")
                     ),
-                    "manufacturers": list(
-                        Manufacturer.objects.filter(**active).values("id", "name")
-                    ),
                 }
             )
         return super().list(request, *args, **kwargs)
@@ -318,7 +312,7 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
                 )
                 .first()
             )
-            if not scan or not scan.files.exists():
+            if not scan or "items" not in scan.result or not scan.files.exists():
                 raise serializers.ValidationError(
                     "Invoice upload unavailable. Scan it again for this branch."
                 )
@@ -546,7 +540,7 @@ class InvoiceScanView(APIView):
             branch__in=permitted_scan_branches(request.user),
             expires_at__gt=timezone.now(),
         )
-        result = scan.result
+        result = {} if scan.result in (PENDING, RUNNING) else scan.result
         if result.get("prescription"):
             return Response(status=404)
         if result and result.get("text"):
@@ -575,7 +569,6 @@ class InvoiceScanView(APIView):
                         "id",
                         "name",
                         "strength",
-                        manufacturer_name=F("manufacturer__name"),
                     )
                 )
                 result["suppliers"] = list(
@@ -615,47 +608,21 @@ class InvoiceUploadView(APIView):
         except signing.BadSignature:
             return Response({"detail": "Invalid or expired upload link."}, status=403)
 
-        scans = InvoiceScan.objects.filter(pk=scan_id, expires_at__gt=timezone.now())
-        if not scans.filter(claimed=False).update(claimed=True):
-            return Response(
-                {"detail": "This link expired or was already used."}, status=410
-            )
-        scan = scans.first()
-        if not scan:
-            return Response(status=410)
-        try:
-            pages = request.FILES.getlist("pages")
-            result = extract_invoice(pages, scan.use_vision)
-        except (
-            ValueError,
-            OSError,
-            subprocess.SubprocessError,
-            Image.DecompressionBombError,
-        ):
-            result = {
-                "error": "Could not read the invoice. Check file type, size, and server OCR tools."
-            }
-        if "error" in result:
-            scans.update(result=result)
-            return Response({"detail": result["error"]}, status=400)
-        fingerprint = sha256()
-        for page in pages:
-            page.seek(0)
-            for chunk in page.chunks():
-                fingerprint.update(chunk)
-        result["invoice_number"] = "INV-" + fingerprint.hexdigest()[:16].upper()
-        # The QR expires after ten minutes. Allow time to verify a long invoice.
+        scans = InvoiceScan.objects.filter(pk=scan_id, expires_at__gt=timezone.now(), claimed=False)
+        if not scans.exists():
+            return Response({"detail": "This link expired or was already used."}, status=410)
+        pages = request.FILES.getlist("pages")
+        if not pages or len(pages) > MAX_PAGES or sum(page.size for page in pages) > MAX_BYTES:
+            return Response({"detail": "Upload up to five pages, 15 MB combined."}, status=400)
         with transaction.atomic():
-            if not scans.update(
-                result=result, expires_at=timezone.now() + timedelta(hours=2)
-            ):
-                return Response(status=410)
+            if not scans.update(claimed=True, result=PENDING, expires_at=timezone.now() + timedelta(minutes=15)):
+                return Response({"detail": "This link expired or was already used."}, status=410)
             for page in pages:
-                page.seek(0)
                 SupplierInvoiceFile.objects.create(
-                    scan=scan, filename=page.name, content=page.read()
+                    scan_id=scan_id, filename=page.name, content=page.read()
                 )
-        return Response({"success": True})
+            transaction.on_commit(lambda: enqueue_invoice(str(scan_id)))
+        return Response({"success": True, "processing": True}, status=202)
 
 
 # =====================================================
@@ -710,4 +677,6 @@ class SupplierInvoiceView(APIView):
             }
             for purchase in purchases
         ]
+        if pagination.get("auto_paginated"):
+            pagination["plain_list"] = True
         return Response({**pagination, "data": rows} if pagination else rows)

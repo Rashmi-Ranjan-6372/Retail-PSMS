@@ -79,7 +79,7 @@ class InvoiceReceiptService:
 
 
 # =====================================================
-# Prepare invoice pages without keeping original uploads.
+# Decode stored invoice pages in the OCR worker.
 # =====================================================
 
 MAX_PAGES = 5

@@ -1,7 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import F, Q, Sum, Window
+from django.db.models.functions import RowNumber
+from masters.models.suppliers_models import Supplier
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -85,23 +87,110 @@ def supplier_prices(scope):
     return sorted(latest.values(), key=lambda row: (row["product"], row["unit"], row["price"]))
 
 
-def generate_orders(scope, user):
-    stocks = stock_totals(scope)
-    added = 0
-    pending = set(PurchaseOrder.objects.filter(**scope, status__in=["Draft", "Ordered"])
-                  .values_list("product_id", "loose"))
-    for row in supplier_prices(scope):
-        key = row["product_id"], row["loose"]
-        available = stocks.get(key, {}).get("available", 0)
-        if available > 10 or key in pending:
+def reorder_options(scope):
+    suppliers = dict(Supplier.objects.filter(
+        retailer=scope["retailer"], branches=scope["branch"], is_active=True,
+        deleted_at__isnull=True,
+    ).order_by("name").values_list("pk", "name"))
+    pending = {
+        (product, loose): (number or pk, status)
+        for product, loose, number, pk, status in PurchaseOrder.objects.filter(
+            **scope, status__in=["Draft", "Ordered"]
+        ).values_list("product_id", "loose", "order_number", "pk", "status")
+    }
+    stocks = StockBatch.objects.filter(
+        **scope, product__retailer=scope["retailer"], product__is_active=True,
+        product__deleted_at__isnull=True,
+    ).values(
+        "product_id", "loose_sale_allowed", "product__name", "product__strength",
+        "product__minimum_stock", "product__reorder_quantity", "product__preferred_supplier_id",
+    ).annotate(available=Sum("available_qty", filter=Q(
+        is_expired=False, expiry_date__gte=timezone.localdate(), available_qty__gt=0,
+    ), default=0)).order_by("available", "product__name", "product_id", "loose_sale_allowed")
+    rows = {}
+    for stock in stocks:
+        available = stock["available"]
+        minimum = stock["product__minimum_stock"]
+        if available > (10 if minimum is None else minimum):
             continue
-        _, created = PurchaseOrder.objects.get_or_create(
-            **scope, product_id=key[0], loose=key[1], status="Draft",
-            defaults=dict(created_by=user, supplier_id=row["supplier_id"],
-                          quantity=30 - available, price=row["price"]))
-        pending.add(key)
-        added += int(created)
-    return f"Created {added} purchase order drafts."
+        key = stock["product_id"], stock["loose_sale_allowed"]
+        preferred = stock["product__preferred_supplier_id"]
+        number, status = pending.get(key, (None, None))
+        rows[key] = dict(
+            product_id=key[0], product=" ".join(filter(None, [
+                stock["product__name"], stock["product__strength"],
+            ])), loose=key[1], unit=unit(key[1]), available=available,
+            quantity=stock["product__reorder_quantity"] or max(1, 30 - available),
+            preferred=preferred if preferred in suppliers else None,
+            prices={}, pending=number, status=status,
+        )
+    # Only fetch the latest posted cost per product, stock unit and supplier.
+    if rows and suppliers:
+        lines = StockTransactionItem.objects.filter(
+            **scope, transaction__transaction_type="PURCHASE", transaction__status="POSTED",
+            transaction__supplier_id__in=suppliers.keys(), product_id__in={k[0] for k in rows},
+            batch__branch=scope["branch"], batch__retailer=scope["retailer"],
+        ).annotate(position=Window(
+            expression=RowNumber(),
+            partition_by=[F("product_id"), F("batch__loose_sale_allowed"), F("transaction__supplier_id")],
+            order_by=[F("transaction__created_at").desc(), F("id").desc()],
+        )).filter(position=1).order_by("-transaction__created_at", "-id").values_list(
+            "product_id", "batch__loose_sale_allowed", "transaction__supplier_id",
+            "purchase_price", "batch__units_per_pack",
+        )
+        for product, loose, supplier, price, size in lines:
+            row = rows.get((product, loose))
+            if row and price and price > 0:
+                row.setdefault("last_supplier", supplier)
+                row["prices"][supplier] = dict(price=price, size=size)
+    for row in rows.values():
+        prices = row["prices"]
+        best = min(prices, key=lambda pk: prices[pk]["price"], default=None)
+        row["supplier_id"] = row["preferred"] or best
+    return rows, suppliers, len({v[0] for v in pending.values()})
+
+
+def create_orders(scope, user, items=None, status="Draft"):
+    rows, suppliers, _ = reorder_options(scope)
+    automatic = items is None
+    if automatic:
+        items = list(rows.values())
+    groups = {}
+    seen = set()
+    for item in items:
+        key = item["product_id"], item["loose"]
+        row = rows.get(key)
+        supplier = item["supplier_id"]
+        if not row or row["pending"] or key in seen:
+            if automatic:
+                continue
+            raise ValidationError("Stock or pending orders changed. Refresh and review your selection.")
+        seen.add(key)
+        quote = row["prices"].get(supplier)
+        if automatic and not quote:
+            continue
+        if supplier not in suppliers:
+            raise ValidationError("Choose an active supplier for this branch.")
+        price = quote["price"] if quote else item.get("price")
+        if not price or (not automatic and (item["price"] != price or item["available"] != row["available"])):
+            raise ValidationError("Price or stock changed. Refresh and review the order.")
+        groups.setdefault(supplier, []).append(PurchaseOrder(
+            **scope, product_id=key[0], loose=key[1], supplier_id=supplier,
+            quantity=item["quantity"], price=price, created_by=user, status=status,
+        ))
+    for lines in groups.values():
+        first = lines[0]
+        first.save()
+        first.order_number = first.pk
+        first.save(update_fields=["order_number"])
+        for line in lines[1:]:
+            line.order_number = first.pk
+        PurchaseOrder.objects.bulk_create(lines[1:])
+    return f"Created {len(groups)} purchase orders ({status.lower()})."
+
+
+def generate_orders(scope, user):
+    return create_orders(scope, user)
 
 
 def reminders(scope, today):

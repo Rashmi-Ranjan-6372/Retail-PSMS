@@ -255,7 +255,7 @@ def prescription_result(branch, text, use_vision):
         retailer_id=branch.retailer_id,
         deleted_at__isnull=True,
         is_active=True,
-    ).select_related("manufacturer")
+    )
     return {
         "text": text,
         "use_vision": use_vision,
@@ -263,7 +263,6 @@ def prescription_result(branch, text, use_vision):
             {
                 "id": product.pk,
                 "name": str(product),
-                "manufacturer": product.manufacturer.name,
             }
             for product in products
         ],

@@ -292,4 +292,6 @@ class TransferDestinationsView(APIView):
         if user.role == "admin":
             branches = branches.exclude(pk=user.branch_id)
         rows, pagination = paginate(request, branches.order_by("name").values("id", "name"))
+        if pagination.get("auto_paginated"):
+            pagination["plain_list"] = True
         return Response({**pagination, "data": list(rows)} if pagination else list(rows))

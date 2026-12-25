@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import Retailer, User
 from branches.models import Branch
-from masters.models.products_models import Category, Manufacturer, Product
+from masters.models.products_models import Category, Product
 from masters.models import Supplier, Customer, RetailerCustomer
 from inventory.models import Payment, PurchaseReturn, Sales, Receipt
 from inventory.models.stock_batch_models import StockBatch
@@ -38,7 +38,6 @@ class InventoryTests(TestCase):
             retailer=shop,
             name="Example",
             category=Category.objects.create(retailer=shop, name="General"),
-            manufacturer=Manufacturer.objects.create(retailer=shop, name="Maker"),
         )
         self.plan = SubscriptionPlan.objects.create(
             name="Professional", plan_type="professional", max_branches=5
@@ -68,6 +67,82 @@ class InventoryTests(TestCase):
         self.fields = dict(
             branch=self.source.pk, product=product.pk, batch=self.batch.pk
         )
+
+    def test_reorder_threshold_and_branch_isolation(self):
+        from inventory.models import PurchaseOrder
+
+        url = "/inventory/operations/"
+        supplier = Supplier.objects.create(retailer=self.source.retailer, name="Stockist", phone="8000000003")
+        supplier.branches.add(self.source)
+        product = self.batch.product
+        product.minimum_stock = 0
+        product.save()
+        self.assertFalse(self.client.get(url, {"section": "reorder"}).data["data"])
+        self.batch.expiry_date = timezone.localdate() - timedelta(days=1)
+        self.batch.save()
+        line = self.client.get(url, {"section": "reorder"}).data["data"][0]
+        self.assertEqual(line["available"], 0)
+        payload = dict(action="reorder", branch=self.target.pk, status="Ordered",
+                       items=[dict(line, supplier_id=supplier.pk, price=4, quantity=12)])
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 403)
+        payload["branch"] = self.source.pk
+        payload["items"][0]["available"] = 1
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+        payload["items"][0]["available"] = 0
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 200)
+        order = PurchaseOrder.objects.get()
+        self.assertEqual((order.quantity, order.status), (12, "Ordered"))
+        self.assertEqual(self.client.get(url, {"section": "reorder"}).data["pending"], 1)
+
+    def test_quick_reorder_groups_lines_and_protects_pending_stock(self):
+        from inventory.models import PurchaseOrder, StockTransactionItem
+
+        url = "/inventory/operations/"
+        shop = self.source.retailer
+        supplier = Supplier.objects.create(retailer=shop, name="Local", phone="8000000001")
+        supplier.branches.add(self.source)
+        other = Supplier.objects.create(retailer=shop, name="Other", phone="8000000002")
+        other.branches.add(self.target)
+        product = self.batch.product
+        product.preferred_supplier = supplier
+        product.reorder_quantity = 25
+        product.save()
+        purchase = StockTransaction.objects.create(
+            retailer=shop, branch=self.source, transaction_type="PURCHASE", supplier=supplier,
+        )
+        StockTransactionItem.objects.create(
+            retailer=shop, branch=self.source, transaction=purchase, product=product,
+            batch=self.batch, purchase_price=5, sale_price=6, qty=10, movement_type="IN",
+        )
+        second = Product.objects.create(retailer=shop, category=product.category, name="Second")
+        StockBatch.objects.create(
+            retailer=shop, branch=self.source, product=second, batch_no="B2",
+            expiry_date=self.batch.expiry_date, purchase_price=3, sale_price=4, mrp=5,
+        )
+        response = self.client.get(url, {"section": "reorder"})
+        self.assertEqual(response.status_code, 200, response.data)
+        empty, low = response.data["data"]
+        self.assertEqual((empty["available"], empty["quantity"]), (0, 30))
+        self.assertEqual((low["supplier_id"], low["quantity"]), (supplier.pk, 25))
+        self.assertEqual(low["prices"][supplier.pk]["price"], 5)
+        payload = dict(action="reorder", branch=self.source.pk, status="Draft", items=[
+            dict(empty, supplier_id=other.pk, price=3), dict(low, price=5),
+        ])
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+        self.assertFalse(PurchaseOrder.objects.exists())
+        payload["items"][0]["supplier_id"] = supplier.pk
+        result = self.client.post(url, payload, format="json")
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+        orders = PurchaseOrder.objects.all()
+        self.assertEqual(orders.count(), 2)
+        self.assertEqual(orders.first().order_number, orders.last().order_number)
+        for action in ("Ordered", "Received"):
+            response = self.client.post(url, {"action": action, "id": orders.first().pk})
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(orders.filter(status=action).count(), 2)
+        self.batch.refresh_from_db()
+        self.assertEqual(self.batch.available_qty, 10)
 
     def test_expired_stock_is_visible_only_in_inventory_and_cannot_be_sold(self):
         batches = "/inventory/stock-batches/"
@@ -140,7 +215,6 @@ class InventoryTests(TestCase):
                 retailer=self.source.retailer,
                 name=f"Medicine {qty}",
                 category=self.batch.product.category,
-                manufacturer=self.batch.product.manufacturer,
             )
             batch = StockBatch.objects.create(
                 retailer=self.source.retailer,
@@ -614,7 +688,6 @@ class InventoryTests(TestCase):
             {
                 "name": "Extra",
                 "category": product.category_id,
-                "manufacturer": product.manufacturer_id,
             },
         )
         self.assertEqual(response.status_code, 400, response.data)
@@ -1356,14 +1429,19 @@ class InventoryTests(TestCase):
             self.client.post(url, {"branch": self.target.pk}).status_code, 404
         )
         headers = {"HTTP_X_INVOICE_TOKEN": start.data["token"]}
-        with patch(
-            "inventory.views.purchases.extract_invoice",
-            return_value={"items": [{"name": "DRESIN OINT"}]},
-        ):
+        from inventory.invoice_jobs import process_invoice
+        with patch("inventory.views.purchases.enqueue_invoice") as enqueue, self.captureOnCommitCallbacks(execute=True):
             result = phone.post(
                 upload, {"pages": SimpleUploadedFile("bill.jpg", b"test")}, **headers
             )
-        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.status_code, 202)
+        enqueue.assert_called_once_with(str(start.data["id"]))
+        self.assertEqual(self.client.get(poll).data, {"result": None, "processing": True})
+        with patch("inventory.invoice_jobs.extract_invoice",
+                   return_value={"items": [{"name": "DRESIN OINT"}]}) as extract:
+            process_invoice.run(str(start.data["id"]))
+            process_invoice.run(str(start.data["id"]))
+            extract.assert_called_once()
         self.assertNotIn("items", result.data)
         self.assertEqual(phone.post(upload, **headers).status_code, 410)
         self.assertEqual(
@@ -1444,14 +1522,15 @@ Basic Amt    Discount   Bill Total
             SimpleUploadedFile("front.jpg", b"front"),
             SimpleUploadedFile("back.jpg", b"back"),
         ]
-        with patch(
-            "inventory.views.purchases.extract_invoice", return_value={"items": []}
-        ):
+        from inventory.invoice_jobs import process_invoice
+        with patch("inventory.invoice_jobs.extract_invoice", return_value={"items": []}), \
+                patch("inventory.views.purchases.enqueue_invoice", side_effect=process_invoice.run), \
+                self.captureOnCommitCallbacks(execute=True):
             upload = APIClient().post(
                 "/inventory/invoice-upload/",
                 {"token": start.data["token"], "pages": pages},
             )
-        self.assertEqual(upload.status_code, 200)
+        self.assertEqual(upload.status_code, 202)
         supplier_url = f"/inventory/suppliers/{purchase['supplier']}/invoices/"
         self.assertEqual(self.client.get(supplier_url).data, [])
         purchase.update(
@@ -1561,7 +1640,6 @@ Basic Amt    Discount   Bill Total
             "new_product": {
                 "name": "New ointment",
                 "category": product.category_id,
-                "manufacturer": product.manufacturer_id,
                 "prescription_required": True,
             },
             "batch_no": "B20",
@@ -1613,23 +1691,17 @@ Basic Amt    Discount   Bill Total
         other = Retailer.objects.create(
             name="Elsewhere", email="elsewhere@example.org", mobile="9876543290"
         )
-        Manufacturer.objects.create(retailer=other, name="Other manufacturer")
         Category.objects.create(retailer=other, name="Other category")
         choices = self.client.get("/inventory/purchases/?product_options=1")
         self.assertEqual(choices.status_code, 200)
         self.assertEqual(
             [row["id"] for row in choices.data["categories"]], [product.category_id]
         )
-        self.assertEqual(
-            [row["id"] for row in choices.data["manufacturers"]],
-            [product.manufacturer_id],
-        )
         created = self.client.post(
             "/masters/products/create/",
             {
                 "name": "Scanned ointment",
                 "category": product.category_id,
-                "manufacturer": product.manufacturer_id,
                 "strength": "2%",
                 "prescription_required": True,
             },

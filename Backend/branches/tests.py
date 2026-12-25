@@ -58,7 +58,7 @@ class BranchManagementTests(TestCase):
 
     def test_overview(self):
         from inventory.models import Sales, SalesReturn, StockBatch
-        from masters.models import Category, Manufacturer, Product
+        from masters.models import Category, Product
 
         url = f"/branches/{self.main.pk}/overview/"
         self.assertEqual(self.api.get(url).data["finance"]["revenue"], 0)
@@ -69,7 +69,7 @@ class BranchManagementTests(TestCase):
         User.objects.create(**scope, username="cashier", is_active=False)
         product = Product.objects.create(retailer=self.shop, name="Item",
             category=Category.objects.create(**scope, name="Category"),
-            manufacturer=Manufacturer.objects.create(**scope, name="Maker"))
+            )
         for days, qty in [(12, 8), (-2, 3)]:
             StockBatch.objects.create(**scope, product=product, batch_no=str(days), quantity=qty,
                 available_qty=qty-1, reserved_qty=1, purchase_price=5, sale_price=9, mrp=10,

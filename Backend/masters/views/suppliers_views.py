@@ -164,7 +164,7 @@ class SupplierCreateAPIView(APIView):
                 pk=scan_id, requested_by=user, expires_at__gt=timezone.now(),
                 branch__retailer=retailer, branch__is_active=True, branch__deleted_at__isnull=True,
             ).first()
-            if (not scan or not scan.result or scan.result.get("prescription")
+            if (not scan or "items" not in scan.result or scan.result.get("prescription")
                     or scan.result.get("error") or request.data.get("branches") != [scan.branch_id]
                     or (user.role != "superadmin" and user.branch_id != scan.branch_id)):
                 raise ValidationError({"branches": "Select a valid invoice for this branch."})

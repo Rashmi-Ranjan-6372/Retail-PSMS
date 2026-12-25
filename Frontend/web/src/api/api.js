@@ -1,5 +1,6 @@
 
 import axios from "axios";
+import { completeCollection } from "./collection.js";
 import { API_BASE_URL, ENDPOINTS } from "./endpoints.js";
 
 const api = axios.create({
@@ -94,7 +95,7 @@ api.interceptors.request.use(async (config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => completeCollection(api, response),
   async (error) => {
     const config = error.config;
     if (!config || error.response?.status !== 401 || isPublicAuthRequest(config.url)) {

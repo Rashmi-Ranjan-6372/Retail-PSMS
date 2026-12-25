@@ -7,6 +7,7 @@ import {
   Text,
   VStack,
   Collapse,
+  Spinner,
   Image,
 } from "@chakra-ui/react";
 
@@ -14,7 +15,7 @@ import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 
 import useAuth from "../../../hooks/useAuth";
-import { getSidebarByRole } from "../../../config/navigation";
+import { useSidebar } from "../../../config/navigation/useSidebar";
 
 
 
@@ -254,16 +255,11 @@ const Sidebar = ({ isOpen = true, onNavigate, branding }) => {
 
   const { role } = useAuth();
 
-  // Get role-based sidebar menus
-  const sidebarMenus = useMemo(() => {
-    if (!role) return [];
-
-    return getSidebarByRole(role);
-  }, [role]);
+  const sidebarMenus = useSidebar();
 
   // Get default open state based on current route
   const defaultOpenState = useMemo(
-    () => getDefaultOpenState(sidebarMenus, location.pathname),
+    () => getDefaultOpenState(sidebarMenus ?? [], location.pathname),
     [sidebarMenus, location.pathname],
   );
 
@@ -301,7 +297,7 @@ const Sidebar = ({ isOpen = true, onNavigate, branding }) => {
         ...sidebar.sidebarMenuWrapper,
         ...(!branding.showName && { pt: "6px" }),
       }}>
-        <SidebarMenuList
+        {sidebarMenus === null ? <Spinner aria-label="Loading menu" /> : <SidebarMenuList
           key={`${role}:${location.pathname}`}
           menus={sidebarMenus}
           defaultOpenState={defaultOpenState}
@@ -309,7 +305,7 @@ const Sidebar = ({ isOpen = true, onNavigate, branding }) => {
             navigate(path);
             onNavigate?.();
           }}
-        />
+        />}
       </Box>
     </Box>
   );

@@ -41,6 +41,7 @@ import { spacing } from "../../../styles/common/spacing";
 import useAuth from "../../../hooks/useAuth";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
+import QuickReorder from "../inventory/QuickReorder";
 import { ROLES } from "../../../config/roles";
 import { invoiceDateTime } from "../sales/catalog";
 import { dashboard } from "../../../styles/components/layout";
@@ -389,6 +390,7 @@ function AdminDashboard({ branch }) {
           </AccentButton>
         </Flex>
       </PageHeader>
+      <QuickReorder branch={branch} refresh={result?.time} />
       {!result ? (
         <TableLoader rows={5} />
       ) : (
@@ -475,6 +477,7 @@ export default function RetailerDashboard() {
     <AdminDashboard key={branch} branch={branch} />
   ) : (
     <Box sx={dashboard.dashboardWrapper}>
+      {role === ROLES.ADMIN && <QuickReorder />}
       <Heading sx={dashboard.dashboardTitle}>Dashboard</Heading>
       <Text sx={dashboard.dashboardSubtitle}>Welcome back 👋</Text>
     </Box>

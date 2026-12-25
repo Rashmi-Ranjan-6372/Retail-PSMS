@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import useAuth from "../../../hooks/useAuth";
 import api from "../../../api/api";
@@ -69,19 +69,26 @@ export default function useNotifications() {
     };
   }, [refreshCount]);
 
-  const load = useCallback(async () => {
+  const [nextPage, setNextPage] = useState(null);
+  const latest = useRef(0);
+  const load = useCallback(async (page = 1) => {
+    const request = ++latest.current;
     setLoading(true);
     setError("");
     try {
       const [response] = await Promise.all([
-        api.get(ENDPOINTS.NOTIFICATIONS),
+        api.get(ENDPOINTS.NOTIFICATIONS, { params: { page, page_size: 20 } }),
         refreshCount(),
       ]);
-      setItems(response.data.data);
+      if (request !== latest.current) return;
+      const { data, pages, page: current } = response.data;
+      setNextPage(current < pages ? current + 1 : null);
+      setItems(previous => page === 1 ? data :
+        [...new Map([...previous, ...data].map(item => [item.id, item])).values()]);
     } catch {
-      setError("Could not load notifications.");
+      if (request === latest.current) setError("Could not load notifications.");
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [refreshCount]);
 
@@ -92,7 +99,9 @@ export default function useNotifications() {
       await api.patch(
         id == null ? ENDPOINTS.MARK_ALL_NOTIFICATIONS_READ : ENDPOINTS.MARK_NOTIFICATION_READ(id),
       );
-      await load();
+      setItems(previous => previous.map(item =>
+        id == null || item.id === id ? { ...item, is_read: true } : item));
+      await refreshCount();
     } catch {
       setError("Could not mark notifications as read.");
     } finally {
@@ -100,5 +109,5 @@ export default function useNotifications() {
     }
   };
 
-  return { preferences, updatePreferences, storageError, unreadCount, items, loading, updating, error, load, markRead };
+  return { preferences, updatePreferences, storageError, unreadCount, items, loading, updating, error, load, nextPage, markRead };
 }

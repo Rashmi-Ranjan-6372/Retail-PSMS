@@ -1,0 +1,14 @@
+[Unit]
+Description=Retail PSMS invoice OCR
+After=network.target
+
+[Service]
+User=retail
+WorkingDirectory=/srv/retail/Backend
+EnvironmentFile=/etc/retail/runtime.env
+ExecStart=/srv/retail/venv/bin/celery -A config worker -Q ocr -n ocr@%%h --concurrency=2 --prefetch-multiplier=1 --loglevel=WARNING
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

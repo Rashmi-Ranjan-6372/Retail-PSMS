@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
   Alert, Badge, Box, Button, Flex, IconButton, Menu, MenuButton, MenuItem, MenuList,
@@ -22,7 +23,7 @@ const sections = {
     "date product batch expected counted difference staff"],
   prices: ["Supplier prices", "Latest purchase price from each supplier, lowest first for each product and unit.",
     "product unit supplier price date"],
-  orders: ["Purchase orders", "For stock of 10 units or less, generate drafts to reach 30 using the lowest latest supplier price. Record purchases separately before marking orders received. Nothing is sent to suppliers.",
+  orders: ["Purchase orders", "Generate drafts using product settings (default: 10 or fewer, replenish to 30). Lines with the same PO number change status together. Record purchases separately before marking orders received. Nothing is sent to suppliers.",
     "number date supplier product unit quantity price total status"],
   dues: ["Payment reminders", "Unpaid bills due within 7 days are flagged. Bills without a due date use 30 days from purchase.",
     "supplier bill due amount status"],
@@ -85,7 +86,10 @@ function message(error) {
 }
 
 export default function Operations() {
-  const [query, setQuery] = useState({ section: "expiry", page: 1, page_size: 10, search: "" });
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState({
+    section: params.get("section") === "orders" ? "orders" : "expiry",
+    branch: params.get("branch") || "", page: 1, page_size: 10, search: "" });
   const [result, setResult] = useState(null);
   const [selected, setSelected] = useState(null);
   const [count, setCount] = useState("");

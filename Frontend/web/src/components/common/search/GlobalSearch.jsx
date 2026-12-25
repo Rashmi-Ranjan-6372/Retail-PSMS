@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { SearchInput } from "../inputs";
 import * as styles from "../../../styles/components/layout/globalSearch";
 import { searchPages } from "./search";
+import { useSidebar } from "../../../config/navigation/useSidebar";
 import useSearchRecords from "./useSearchRecords";
 
 function readRecent(key) {
@@ -26,10 +27,11 @@ export default function GlobalSearch({ role, account }) {
   const [value, setValue] = useState("");
   const [active, setActive] = useState(-1);
   const term = value.trim();
+  const menus = useSidebar();
   const { groups, failed, loading, reset } = useSearchRecords(open, role, term);
   const sections = {
     Recent: term ? [] : recent.map(label => ({ label })),
-    [term ? "Pages" : "Quick links"]: searchPages(role, term),
+    [term ? "Pages" : "Quick links"]: searchPages(role, term, menus ?? []),
     ...groups,
   };
   const items = Object.values(sections).flat();

@@ -173,7 +173,7 @@ export default function PrescriptionScanner({ branch, products, lines, close, ba
         <Text fontSize="sm">The scan may miss medicines or misread strengths. Compare every line with the original. Search for missing items and tick only verified products.</Text>
         <SaleSearch name="prescription-product" label="Search medicine catalogue" placeholder="Enter medicine name or strength"
           query={query} rows={suggestions} quickAdd noun="medicines" emptyText="No additional matches"
-          title={item => [item.name, item.manufacturer].filter(Boolean).join(" · ")} getValue={item => item.id}
+          title={item => item.name} getValue={item => item.id}
           onChange={(value, id) => {
             const match = suggestions.find(item => item.id === id);
             setQuery(match ? "" : value);
@@ -186,7 +186,7 @@ export default function PrescriptionScanner({ branch, products, lines, close, ba
           return <Stack key={index} borderWidth="1px" borderRadius="lg" p={3} spacing={2}>
             {row.raw ? <Text fontSize="sm">Scanned line · {row.raw}</Text> :
               <Button type="button" size="xs" alignSelf="end" onClick={() => setRows(rows.filter(item => item !== row))}>Remove</Button>}
-            <Text fontWeight="semibold">{row.match.name} · {row.match.manufacturer}</Text>
+            <Text fontWeight="semibold">{row.match.name}</Text>
             <Flex gap={2} align="center" wrap="wrap">
               {row.choices.length > 1 && <Select maxW="12rem" aria-label={"Selling unit for " + row.match.name}
                 value={row.product} onChange={e => change(index, { product: e.target.value, qty: "" })}>

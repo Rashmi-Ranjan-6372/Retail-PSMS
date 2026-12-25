@@ -15,3 +15,26 @@ export async function readPages(client, endpoint, signal, params = {}) {
 export async function readCollection(...args) {
   return (await readPages(...args)).records;
 }
+
+// Older pickers and exports require a complete list. Explicit page requests
+// never enter this path. Reuse page one and keep the original response shape.
+export async function completeCollection(client, response) {
+  const { data, config } = response;
+  if (!data?.auto_paginated || config.method !== "get") return response;
+  const nested = !Array.isArray(data.data);
+  const records = nested ? data.data.data : data.data;
+  const account = globalThis.localStorage?.getItem("user");
+  for (let page = 2; page <= data.pages; page++) {
+    const next = await client.get(config.url, {
+      signal: config.signal,
+      params: { ...config.params, page, page_size: data.page_size },
+    });
+    if (account !== globalThis.localStorage?.getItem("user") || next.data.page !== page) {
+      throw new Error("Collection changed. Refresh to reload.");
+    }
+    records.push(...(nested ? next.data.data.data : next.data.data));
+  }
+  if (data.plain_list) response.data = records;
+  else for (const key of ["auto_paginated", "page", "page_size", "pages"]) delete data[key];
+  return response;
+}

@@ -1,5 +1,9 @@
 from reports.periods import resolve_year
 from config.pagination import paginate
+from django.conf import settings
+from django.core.cache import cache
+from django.db import connection
+from reports.dashboard_cache import dashboard_key
 from django.db.models import QuerySet
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -244,14 +248,20 @@ class DashboardView(BaseReportView):
             if not branch:
                 raise ValidationError("Branch unavailable. Select another branch.")
 
-        data = DashboardService.get_dashboard(
-            include_profit=request.user.role == "superadmin",
-            retailer=retailer,
-            branch=branch,
-        )
-
-        if request.user.role == "superadmin":
-            data["sections"] = DashboardService.admin_sections(retailer, branch)
+        # Resolve permissions before lookup and audit every view, including hits.
+        # A transaction may see uncommitted changes that cannot be shared.
+        ttl = 0 if connection.in_atomic_block else settings.DASHBOARD_CACHE_SECONDS
+        key = dashboard_key(request.user, retailer, branch) if ttl > 0 else None
+        data = cache.get(key) if ttl > 0 else None
+        if data is None:
+            owner = request.user.role == "superadmin"
+            data = DashboardService.get_dashboard(
+                include_profit=owner, retailer=retailer, branch=branch,
+            )
+            if owner:
+                data["sections"] = DashboardService.admin_sections(retailer, branch)
+            if ttl > 0:
+                cache.set(key, data, ttl)
 
         self.audit_report(
             request,

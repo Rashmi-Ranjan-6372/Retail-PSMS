@@ -39,7 +39,7 @@ def check_product_subscription(user):
 
 def get_product_queryset(user, request):
 
-    queryset = Product.objects.select_related("category", "manufacturer", "retailer")
+    queryset = Product.objects.select_related("category", "retailer", "preferred_supplier")
 
     if user.is_superuser:
 
@@ -96,7 +96,7 @@ class ProductCreateAPIView(APIView):
                 retailer = user.retailer
 
             serializer = ProductSerializer(
-                data=request.data, context={"request": request}
+                data=request.data, context={"request": request, "retailer_id": retailer.pk}
             )
 
             serializer.is_valid(raise_exception=True)
@@ -146,7 +146,6 @@ class ProductListAPIView(APIView):
 
         is_active = request.query_params.get("is_active")
         category = request.query_params.get("category")
-        manufacturer = request.query_params.get("manufacturer")
         search = request.query_params.get("search")
         prescription_required = request.query_params.get("prescription_required")
 
@@ -165,9 +164,6 @@ class ProductListAPIView(APIView):
 
         if category:
             queryset = queryset.filter(category_id=category)
-
-        if manufacturer:
-            queryset = queryset.filter(manufacturer_id=manufacturer)
 
         if prescription_required is not None:
 
@@ -189,10 +185,9 @@ class ProductListAPIView(APIView):
                 Q(name__icontains=search)
                 | Q(strength__icontains=search)
                 | Q(category__name__icontains=search)
-                | Q(manufacturer__name__icontains=search)
             )
 
-        queryset = queryset.order_by("name")
+        queryset = queryset.order_by("name").prefetch_related("variants")
 
         queryset, pagination = paginate(request, queryset, include_count=True)
         serializer = ProductSerializer(queryset, many=True)

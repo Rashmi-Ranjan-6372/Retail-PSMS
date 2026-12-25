@@ -91,6 +91,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "reports.dashboard_cache.invalidate_dashboard",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Add SessionValidationMiddleware only after
@@ -222,7 +223,31 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 #                     DRF CONFIGURATION
 # ============================================================
 
+CACHE_URL = config("CACHE_URL", default="")
+CACHES = {"default": {
+    "BACKEND": ("django.core.cache.backends.redis.RedisCache" if CACHE_URL
+                else "django.core.cache.backends.locmem.LocMemCache"),
+    "LOCATION": CACHE_URL or "retail-local",
+    "KEY_PREFIX": "retail-psms",
+}}
+DASHBOARD_CACHE_SECONDS = config("DASHBOARD_CACHE_SECONDS", default=10, cast=int)
+INVOICE_OCR_QUEUE = config("INVOICE_OCR_QUEUE", default="local" if DEBUG else "celery")
+if INVOICE_OCR_QUEUE not in ("local", "celery"):
+    raise ValueError("INVOICE_OCR_QUEUE must be local or celery")
+
+if config("TRUST_TLS_PROXY", default=False, cast=bool):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 REST_FRAMEWORK = {
+    "NUM_PROXIES": config("API_PROXY_COUNT", default=0, cast=int),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "config.throttles.AccountRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": config("API_ANON_RATE", default="120/min"),
+        "user": config("API_USER_RATE", default="600/min"),
+    },
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "accounts.authentication.CustomJWTAuthentication",
     ),

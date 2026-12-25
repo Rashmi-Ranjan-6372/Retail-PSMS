@@ -1,29 +1,24 @@
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
-import platformOwnerSidebar from "../../../config/navigation/platformOwnerSidebar";
 import { accountMenu } from "../../../pages/shared/account/menu";
 
-export function searchPages(role, term) {
+export function searchPages(role, term, menus) {
   const pages = [
     { label: "Dashboard", path: "/dashboard" },
     { label: "Notifications", path: "/notifications" },
     ...accountMenu,
   ];
-  if (role === "platform_owner") {
-    for (const section of platformOwnerSidebar) {
-      if (section.id === "payment-management") continue;
-      for (const item of section.children ?? []) {
+  for (const section of menus) {
+    if (section.disabled || section.id === "payment-management") continue;
+    for (const item of section.children ?? [section]) {
+      if (!item.disabled && item.path && !pages.some(page => page.path === item.path)) {
         pages.push({ ...item, detail: section.label });
       }
     }
+  }
+  if (role === "platform_owner") {
     pages.push({ label: "Add Retailer", path: "/retailers/create" },
       { label: "Payment History", path: "/subscriptions/history" });
-  }
-  if (["admin", "superadmin"].includes(role)) {
-    pages.push({ label: "Financial Years", path: "/settings/financial-years" });
-  }
-  if (role === "superadmin") {
-    pages.push({ label: "Retailer Email Configuration", path: "/email-config/retailers" });
   }
   if (!term) return pages.slice(0, 3);
   const words = term.toLowerCase().split(/\s+/);

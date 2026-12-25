@@ -3,7 +3,6 @@ from django.contrib import admin
 from .models.customers_models import RetailerCustomer
 from masters.models import (
     Supplier,
-    Manufacturer,
     Category,
     Product,
     ProductVariant,
@@ -237,48 +236,6 @@ class SupplierAdmin(BaseRetailerBranchAdmin):
 
 
 # =========================================================
-# MANUFACTURER ADMIN
-# =========================================================
-
-
-@admin.register(Manufacturer)
-class ManufacturerAdmin(BaseRetailerBranchAdmin):
-
-    list_display = (
-        "id",
-        "name",
-        "retailer",
-        "is_active",
-        "created_at",
-    )
-
-    search_fields = ("name",)
-
-    list_filter = (
-        "retailer",
-        "is_active",
-        "created_at",
-    )
-
-    ordering = ("name",)
-
-    fieldsets = (
-        ("Retailer Info", {"fields": ("retailer",)}),
-        ("Basic Info", {"fields": ("name",)}),
-        ("Status", {"fields": ("is_active",)}),
-        (
-            "Timestamps",
-            {
-                "fields": (
-                    "created_at",
-                    "updated_at",
-                )
-            },
-        ),
-    )
-
-
-# =========================================================
 # CATEGORY ADMIN
 # =========================================================
 
@@ -339,7 +296,6 @@ class ProductAdmin(admin.ModelAdmin):
         "name",
         "strength",
         "category",
-        "manufacturer",
         "retailer",
         "prescription_required",
         "is_active",
@@ -349,7 +305,6 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = (
         "retailer",
         "category",
-        "manufacturer",
         "prescription_required",
         "is_active",
         "created_at",
@@ -359,7 +314,6 @@ class ProductAdmin(admin.ModelAdmin):
         "name",
         "strength",
         "category__name",
-        "manufacturer__name",
         "retailer__name",
     )
 
@@ -376,7 +330,6 @@ class ProductAdmin(admin.ModelAdmin):
     autocomplete_fields = (
         "retailer",
         "category",
-        "manufacturer",
     )
 
 @admin.register(ProductVariant)
@@ -466,7 +419,6 @@ class SalesOfferAdmin(BaseRetailerBranchAdmin):
                 "fields": (
                     "product",
                     "category",
-                    "manufacturer",
                 )
             },
         ),

@@ -20,7 +20,7 @@ function overview(rows, today) {
   for (const row of rows) {
     const key = row.branch + "/" + row.product + "/" + Boolean(row.loose_sale_allowed);
     if (!groups.has(key)) groups.set(key, {
-      product_name: row.product_name, branch_name: row.branch_name, stock_unit: row.loose_sale_allowed ? "Piece" : "Pack",
+      branch: row.branch, product: row.product, product_name: row.product_name, branch_name: row.branch_name, stock_unit: row.loose_sale_allowed ? "Piece" : "Pack",
       batchNumbers: [], available_qty: 0, expired: 0, reserved_qty: 0,
     });
     const group = groups.get(key);
@@ -41,6 +41,7 @@ export const inventory = {
     subtitle: "Stock by product and branch. Available units exclude expired batches.",
     columns: { product_name: "Product", batch_no: "Batch number", branch_name: "Branch", stock_unit: "Unit", batches: "Batches",
       available_qty: "Available", reserved_qty: "Reserved", expired: "Expired units", status: "Availability" },
+    extraFields: ["branch", "product"],
     rows: overview,
     stats: rows => [["Product and branch pairs", rows.length], ["Batches", sum(rows, "batches")],
       ["Available", sum(rows, "available_qty")], ["Expired units", sum(rows, "expired")]],

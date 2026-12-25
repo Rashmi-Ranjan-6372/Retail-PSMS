@@ -11,24 +11,12 @@ const resources = {
     activate: ENDPOINTS.ACTIVATE_PRODUCT,
     deactivate: ENDPOINTS.DEACTIVATE_PRODUCT,
   },
-  variants: {
-    list: ENDPOINTS.PRODUCT_VARIANTS,
-    create: ENDPOINTS.PRODUCT_VARIANTS,
-    update: ENDPOINTS.PRODUCT_VARIANT,
-  },
   categories: {
     list: ENDPOINTS.PRODUCT_CATEGORIES,
     create: ENDPOINTS.PRODUCT_CATEGORIES,
     update: ENDPOINTS.PRODUCT_CATEGORY,
     activate: ENDPOINTS.RESTORE_PRODUCT_CATEGORY,
     deactivate: ENDPOINTS.DEACTIVATE_PRODUCT_CATEGORY,
-  },
-  manufacturers: {
-    list: ENDPOINTS.MANUFACTURERS,
-    create: ENDPOINTS.CREATE_MANUFACTURER,
-    update: ENDPOINTS.UPDATE_MANUFACTURER,
-    activate: ENDPOINTS.RESTORE_MANUFACTURER,
-    deactivate: ENDPOINTS.DEACTIVATE_MANUFACTURER,
   },
   customers: {
     list: ENDPOINTS.CUSTOMERS,
@@ -67,6 +55,11 @@ export async function list(section, active, signal) {
     : resources[section].list;
   const rows = await readCollection(api, url, signal, { is_active: active });
   return rows.filter(row => active == null || row.is_active === active).map(row => {
+    if (section === "products") return {
+      ...row,
+      packaging: row.variants?.filter(pack => pack.is_active)
+        .map(pack => pack.variant_name).join(", "),
+    };
     if (section === "customers") return { ...row.customer, ...row };
     if (section === "sales-offers") return {
       ...row, discount: row.discount_type === "FLAT" ? `₹${row.flat_discount_amount}` : `${row.discount_percentage}%`,
@@ -83,9 +76,6 @@ export function save(section, id, data) {
 
 export function toggle(section, row) {
   const resource = resources[section];
-  if (section === "variants") {
-    return api.patch(resource.update(row.id), { is_active: !row.is_active });
-  }
   const url = row.is_active ? resource.deactivate(row.id) : resource.activate(row.id);
   return section === "categories" ? api.post(url) : api.patch(url);
 }

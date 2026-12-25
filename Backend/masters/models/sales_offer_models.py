@@ -1,7 +1,6 @@
 from django.db import models
 from .products_models import Product
 from .products_category_models import Category
-from .manufacturers_models import Manufacturer
 from accounts.models import Retailer
 from branches.models import Branch
 from django.core.exceptions import ValidationError
@@ -15,7 +14,6 @@ class SalesOffer(models.Model):
         ("QUANTITY_DISCOUNT", "Quantity Discount"),
         ("FLAT_DISCOUNT", "Flat Discount"),
         ("BILL_AMOUNT_DISCOUNT", "Bill Amount Discount"),
-        ("MANUFACTURER_DISCOUNT", "Manufacturer Discount"),
         ("EXPIRY_CLEARANCE", "Expiry Clearance"),
         ("FESTIVAL_OFFER", "Festival Offer"),
         ("MEMBER_DISCOUNT", "Member Discount"),
@@ -28,7 +26,6 @@ class SalesOffer(models.Model):
     discount_type = models.CharField(max_length=20, choices=DISCOUNT_TYPE_CHOICES, default="PERCENTAGE")
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="offers", blank=True, null=True)
     category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name="offers", blank=True, null=True)
-    manufacturer = models.ForeignKey(Manufacturer, on_delete=models.CASCADE, related_name="offers", blank=True, null=True)
     discount_percentage = models.DecimalField(max_digits=5, decimal_places=2, blank=True, null=True)
     flat_discount_amount = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     buy_quantity = models.PositiveIntegerField(blank=True, null=True)
@@ -113,11 +110,6 @@ class SalesOffer(models.Model):
         if self.offer_type == "CATEGORY_DISCOUNT" and not self.category:
             raise ValidationError({
                 "category": "Category is required for category discount."
-            })
-
-        if self.offer_type == "MANUFACTURER_DISCOUNT" and not self.manufacturer:
-            raise ValidationError({
-                "manufacturer": "Manufacturer is required for manufacturer discount."
             })
 
         if self.offer_type == "BUY_X_GET_Y":

@@ -14,6 +14,15 @@ from inventory.models import CashDay, PurchaseOrder, StockCount, OrderSchedule
 from inventory.services import operations as ops
 
 
+class ReorderLine(serializers.Serializer):
+    product_id = serializers.IntegerField(min_value=1)
+    loose = serializers.BooleanField()
+    supplier_id = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=10000000)
+    available = serializers.IntegerField(min_value=0)
+    price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0)
+
+
 class CountInput(serializers.Serializer):
     id = serializers.IntegerField(min_value=1)
     expected = serializers.IntegerField(min_value=0)
@@ -91,7 +100,7 @@ def table(section, scope, today):
         return [
             dict(
                 id=o.pk,
-                number=f"PO-{o.pk}",
+                number=f"PO-{o.order_number or o.pk}",
                 date=timezone.localdate(o.created_at),
                 supplier=o.supplier.name,
                 product=str(o.product),
@@ -160,6 +169,10 @@ class OperationsView(APIView):
         scope, branches = branch_scope(request.user, request.query_params)
         section = request.query_params.get("section", "expiry")
         today = timezone.localdate()
+        if section == "reorder":
+            rows, suppliers, pending = ops.reorder_options(scope)
+            return Response(dict(data=list(rows.values()), suppliers=suppliers, pending=pending,
+                                 branches=branches, branch=scope["branch"].pk))
         rows = table(section, scope, today)
         search = request.query_params.get("search", "").strip().lower()
         if search:
@@ -190,6 +203,15 @@ class OperationsView(APIView):
             form = CountInput(data=request.data)
             form.is_valid(raise_exception=True)
             message = ops.verify_stock(scope, request.user, form.validated_data)
+        elif action == "reorder":
+            if not request.data.get("branch"):
+                raise ValidationError("Select a branch.")
+            lines = ReorderLine(many=True, data=request.data.get("items"), allow_empty=False)
+            lines.is_valid(raise_exception=True)
+            status = serializers.ChoiceField(choices=["Draft", "Ordered"]).run_validation(
+                request.data.get("status")
+            )
+            message = ops.create_orders(scope, request.user, lines.validated_data, status)
         elif action == "generate":
             message = ops.generate_orders(scope, request.user)
         elif action in ("enable", "disable"):
@@ -203,14 +225,20 @@ class OperationsView(APIView):
             )
             order = (
                 PurchaseOrder.objects.select_for_update()
-                .filter(**scope, pk=key, status="Draft")
+                .filter(**scope, pk=key, status="Ordered" if action == "Received" else "Draft")
                 .first()
             )
             if not order:
                 raise ValidationError("Order status changed. Refresh and try again.")
-            order.status = action
-            order.save()
-            message = f"PO-{order.pk} marked {action.lower()}."
+            if order.order_number:
+                PurchaseOrder.objects.filter(
+                    **scope, order_number=order.order_number, supplier=order.supplier,
+                    status=order.status,
+                ).update(status=action)
+            else:
+                order.status = action
+                order.save(update_fields=["status"])
+            message = f"PO-{order.order_number or order.pk} marked {action.lower()}."
         elif action in ("open", "close"):
             message = save_cash(scope, request.user, action, request.data)
         else:

@@ -415,7 +415,7 @@ class RetailerReportEndpointTest(ReportTestBase):
     @patch("reports.views.views.create_audit_log")
     def test_customer_ledger_defaults_to_all_customers_in_scope(self, audit):
         client = APIClient()
-        user = SimpleNamespace(role="admin", retailer=self.retailer, branch=self.branch,
+        user = SimpleNamespace(pk=1, role="admin", retailer=self.retailer, branch=self.branch,
                                is_active=True, is_authenticated=True, is_superuser=False)
         client.force_authenticate(user=user)
         url = "/reports/customer-ledger/"
@@ -441,7 +441,7 @@ class RetailerReportEndpointTest(ReportTestBase):
     def test_admin_reports(self, audit):
         client = APIClient()
         client.force_authenticate(user=SimpleNamespace(
-            role="admin", retailer=self.retailer, branch=self.branch,
+            pk=1, role="admin", retailer=self.retailer, branch=self.branch,
             is_active=True, is_authenticated=True, is_superuser=False,
         ))
         self.create_sale(self.retailer, self.branch, Decimal("100.00"))

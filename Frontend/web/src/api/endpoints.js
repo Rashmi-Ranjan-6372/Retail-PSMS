@@ -2,6 +2,7 @@ const configuredApiUrl = import.meta.env?.VITE_API_BASE_URL?.trim();
 export const API_BASE_URL = `${(configuredApiUrl || "http://127.0.0.1:8002").replace(/\/+$/, "")}/`;
 
 export const ENDPOINTS = {
+    SIDEBAR: "/auth/sidebar/",
     // Accounts and authentication
     RETAILER_BRANDING: "/auth/retailer-branding/",
     CREATE_RETAILER: "/auth/create-retailer/",
@@ -58,13 +59,6 @@ export const ENDPOINTS = {
     DEACTIVATE_CUSTOMER: (id) => `/masters/customers/deactivate/${id}/`,
     HARD_DELETE_CUSTOMER: (id) => `/masters/customers/hard-delete/${id}/`,
     INACTIVE_CUSTOMERS: "/masters/customers/inactive/",
-    MANUFACTURERS: "/masters/manufacturers/",
-    CREATE_MANUFACTURER: "/masters/manufacturers/create/",
-    MANUFACTURER: (id) => `/masters/manufacturers/${id}/`,
-    UPDATE_MANUFACTURER: (id) => `/masters/manufacturers/update/${id}/`,
-    DEACTIVATE_MANUFACTURER: (id) => `/masters/manufacturers/deactivate/${id}/`,
-    RESTORE_MANUFACTURER: (id) => `/masters/manufacturers/restore/${id}/`,
-    DELETE_MANUFACTURER: (id) => `/masters/manufacturers/delete/${id}/`,
     PRODUCT_CATEGORIES: "/masters/products-categories/",
     PRODUCT_CATEGORY: (id) => `/masters/products-categories/${id}/`,
     DEACTIVATE_PRODUCT_CATEGORY: (id) => `/masters/products-categories/deactivate/${id}/`,
@@ -76,8 +70,6 @@ export const ENDPOINTS = {
     DEACTIVATE_PRODUCT: (id) => `/masters/products/deactivate/${id}/`,
     ACTIVATE_PRODUCT: (id) => `/masters/products/activate/${id}/`,
     DELETE_PRODUCT: (id) => `/masters/products/delete/${id}/`,
-    PRODUCT_VARIANTS: "/masters/product-variant/",
-    PRODUCT_VARIANT: (id) => `/masters/product-variant/${id}/`,
     CREATE_SALES_OFFER: "/masters/sales-offers/create/",
     SALES_OFFERS: "/masters/sales-offers/",
     SALES_OFFER: (id) => `/masters/sales-offers/${id}/`,
