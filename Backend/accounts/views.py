@@ -1084,12 +1084,7 @@ class LoginView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        # =====================================================
-        # EMAIL OTP FOR SUPERADMIN & ADMIN
-        # =====================================================
-
-        if user.is_superuser or user.role in ["superadmin", "admin"]:
-
+        if user.requires_login_otp:
             otp = str(random.randint(100000, 999999))
 
             EmailOTP.objects.filter(user=user).delete()

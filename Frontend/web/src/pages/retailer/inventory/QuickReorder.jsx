@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { Alert, Box, Button, Checkbox, Flex, Select, Stack, Text, useToast } from "@chakra-ui/react";
+import { Alert, Box, Button, Checkbox, Flex, Icon, Select, Stack, Text, useToast } from "@chakra-ui/react";
+import { FiAlertCircle, FiAlertTriangle, FiBell, FiChevronDown, FiChevronUp, FiClock, FiRefreshCw, FiShoppingCart } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import api from "../../../api/api";
 import { AppModal, TextInput } from "../../../components/common";
@@ -119,12 +120,25 @@ function Review({ data, initial, close, saved }) {
   </AppModal>;
 }
 
-export default function QuickReorder({ branch, children, refresh }) {
+function AlertMetric({ icon, label, count, tone, ...props }) {
+  return <Button variant="ghost" colorScheme={tone} flex="1 1 auto" h="auto"
+    px={3} py={2.5} rounded="lg" gap={2} bg={tone + ".50"}
+    color={tone + ".800"} _dark={{ bg: tone + ".900", color: tone + ".100" }}
+    _hover={{ boxShadow: "inset 0 0 0 1px currentColor" }}
+    _disabled={{ cursor: "default", boxShadow: "none" }} {...props}>
+    <Icon as={icon} boxSize={4} />
+    <Text as="span" fontSize="sm" fontWeight="medium">{label}</Text>
+    <Text as="span" ml="auto" pl={2} fontSize="lg" fontWeight="bold">{count}</Text>
+  </Button>;
+}
+
+export default function QuickReorder({ branch, children, refresh, collapseWhenEmpty = false }) {
   const { role } = useAuth();
   const enabled = [ROLES.ADMIN, ROLES.SUPER_ADMIN].includes(role);
   const [choice, setChoice] = useState("");
   const [version, setVersion] = useState(0);
   const [data, setData] = useState(null);
+  const [expandedData, setExpandedData] = useState(null);
   const [selection, open] = useState(null);
   const [error, setError] = useState("");
   const toast = useToast();
@@ -140,6 +154,8 @@ export default function QuickReorder({ branch, children, refresh }) {
   const rows = data?.data || [];
   const out = rows.filter(row => !row.available);
   const ready = rows.filter(row => !row.pending);
+  const canCollapse = collapseWhenEmpty && !rows.length && data?.pending === 0;
+  const collapsed = canCollapse && expandedData !== data;
   function reload() {
     setData(null);
     setError("");
@@ -147,21 +163,44 @@ export default function QuickReorder({ branch, children, refresh }) {
   }
   return <StockContext.Provider value={{ items: new Map(rows.map(row => [keyOf(row), row])), branch: data?.branch, open }}>
     {error && <Alert status="warning">Reorder alerts unavailable. {error}<Button size="xs" onClick={reload}>Retry</Button></Alert>}
-    {data && <Flex align="center" gap={3} wrap="wrap" borderWidth="1px" rounded="lg" p={3} mb={3} fontSize="sm">
-      <Text fontWeight="bold">Stock alerts</Text>
-      <Select aria-label="Reorder branch" w="auto" maxW="100%" size="sm" value={data.branch}
-        isDisabled={!!branch || data.branches.length === 1} onChange={e => { setData(null); setChoice(e.target.value); }}>
-        {data.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-      </Select>
-      <Button size="sm" variant="ghost" colorScheme="red" isDisabled={!out.some(r => !r.pending)}
-        onClick={() => open(out)}>Out of stock {out.length}</Button>
-      <Button size="sm" variant="ghost" colorScheme="orange" isDisabled={!ready.some(r => r.available)}
-        onClick={() => open(ready.filter(r => r.available))}>Low stock {rows.length - out.length}</Button>
-      <Button size="sm" variant="link" as={Link} to={"/inventory/operations?section=orders&branch=" + data.branch}>
-        Pending orders {data.pending}
-      </Button>
-      <Button size="sm" colorScheme="teal" isDisabled={!ready.length} onClick={() => open(ready)}>Reorder all</Button>
-      <Button size="xs" variant="outline" onClick={reload}>Refresh alerts</Button>
+    {data && <Flex as="section" aria-label="Stock alerts" align="center" wrap="wrap"
+      gap={4} borderWidth="1px" rounded="card" px={4} py={collapsed ? 2 : 4} mb={4} bg="white"
+      _dark={{ bg: "whiteAlpha.50" }} shadow="sm">
+      <Flex align="center" gap={3} wrap="wrap" maxW="100%">
+        <Flex align="center" gap={2}>
+          <Icon as={FiBell} boxSize={5} color="teal.600" _dark={{ color: "teal.200" }} />
+          <Text fontWeight="bold">Stock alerts</Text>
+        </Flex>
+        <Box maxW="100%">
+          <Select aria-label="Reorder branch" size="sm" rounded="lg" value={data.branch}
+            maxW="12rem" isDisabled={!!branch || data.branches.length === 1}
+            _disabled={{ opacity: 0.8, cursor: "default" }}
+            onChange={e => { setData(null); setChoice(e.target.value); }}>
+            {data.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </Select>
+        </Box>
+      </Flex>
+      {canCollapse && (
+        <Button size="sm" variant="ghost" colorScheme="teal" aria-expanded={!collapsed}
+          rightIcon={collapsed ? <FiChevronDown /> : <FiChevronUp />}
+          onClick={() => setExpandedData(collapsed ? data : null)}>
+          {collapsed ? "No stock alerts" : "Hide details"}
+        </Button>
+      )}
+      <Flex display={collapsed ? "none" : "flex"} flex="1 1 34rem" wrap="wrap" gap={2} minW={0}>
+        <AlertMetric icon={FiAlertCircle} tone="red" label="Out of stock" count={out.length}
+          isDisabled={!out.some(r => !r.pending)} onClick={() => open(out)} />
+        <AlertMetric icon={FiAlertTriangle} tone="orange" label="Low stock" count={rows.length - out.length}
+          isDisabled={!ready.some(r => r.available)} onClick={() => open(ready.filter(r => r.available))} />
+        <AlertMetric icon={FiClock} tone="teal" label="Pending orders" count={data.pending}
+          as={Link} to={"/inventory/operations?section=orders&branch=" + data.branch} />
+      </Flex>
+      <Flex gap={2} ml="auto" wrap="wrap" w={{ base: "full", md: "auto" }}>
+        <Button display={collapsed ? "none" : "inline-flex"} size="sm" h={10} rounded="lg" flexGrow={1} colorScheme="teal" leftIcon={<FiShoppingCart />}
+          isDisabled={!ready.length} onClick={() => open(ready)}>Reorder all</Button>
+        <Button size="sm" h={10} rounded="lg" flexGrow={1} variant="outline" leftIcon={<FiRefreshCw />}
+          onClick={reload}>Refresh alerts</Button>
+      </Flex>
     </Flex>}
     {children}
     {data && selection && <Review data={data} initial={selection} close={() => open(null)}

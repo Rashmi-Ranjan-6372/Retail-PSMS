@@ -225,9 +225,9 @@ class LoginEmailTests(TestCase):
 
     @patch("accounts.views.send_user_auth_email", side_effect=OSError())
     @patch("accounts.views.LoginSerializer.validate")
-    def test_admin_delivery_failure_does_not_offer_recovery(self, validate, send):
+    def test_retailer_admin_delivery_failure_does_not_offer_recovery(self, validate, send):
         self.user.is_superuser = False
-        self.user.role = "admin"
+        self.user.role = "superadmin"
         validate.return_value = self.user
         response = self.client.post(
             "/auth/login/", {"username": "otp-test", "password": "test"}
@@ -439,6 +439,25 @@ class UserManagementTests(TestCase):
         )
         self.api = APIClient()
         self.api.force_authenticate(self.owner)
+
+    @patch("accounts.views.send_user_auth_email")
+    def test_branch_roles_login_without_otp(self, send):
+        for role in ("admin", "store_manager", "pharmacist", "cashier", "staff"):
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    username=role, role=role, retailer=self.shop, branch=self.main,
+                    password="Strong-Example234", email=f"{role}@example.org",
+                )
+                response = self.client.post("/auth/login/", {
+                    "username": role, "password": "Strong-Example234",
+                })
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.data["tokens"]["access"])
+                self.assertFalse(response.data.get("otp_required"))
+                self.assertFalse(user.otps.exists())
+                resend = self.client.post("/auth/resend-otp/", {"user_id": user.pk})
+                self.assertEqual(resend.status_code, 400)
+        send.assert_not_called()
 
     def test_create_and_edit(self):
         payload = dict(

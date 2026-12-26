@@ -740,49 +740,20 @@ class LoginSerializer(serializers.Serializer):
 
 # ================= VERIFY OTP ================= #
 
-class VerifyOTPSerializer(serializers.Serializer):
-
-    user_id = serializers.IntegerField()
-    otp = serializers.CharField(max_length=6,min_length=6)
-
-    def validate(self, data):
-
-        try:
-            user = User.objects.get(
-                id=data["user_id"]
-            )
-
-        except User.DoesNotExist:
-
-            raise serializers.ValidationError(
-                "Invalid user"
-            )
-
-        data["user"] = user
-
-        return data
-    
-# ================= RESEND OTP ================= #
-
 class ResendOTPSerializer(serializers.Serializer):
     user_id = serializers.IntegerField()
 
     def validate(self, attrs):
-        user_id = attrs.get("user_id")
-
-        try:
-            user = User.objects.get(
-                id=user_id,
-                is_active=True
-            )
-        except User.DoesNotExist:
-            raise serializers.ValidationError(
-                "User not found."
-            )
-
+        user = User.objects.filter(pk=attrs["user_id"], is_active=True, is_deleted=False).first()
+        if not user or not user.requires_login_otp:
+            raise serializers.ValidationError("User not found.")
         attrs["user"] = user
         return attrs
-    
+
+
+class VerifyOTPSerializer(ResendOTPSerializer):
+    otp = serializers.CharField(max_length=6, min_length=6)
+
 
 # ================= ADMIN RESET PASSWORD ================= #
 

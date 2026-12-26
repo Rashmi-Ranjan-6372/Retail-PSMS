@@ -165,6 +165,10 @@ class User(AbstractUser):
         )
 
     @property
+    def requires_login_otp(self):
+        return self.is_superuser or self.role in {"platform_owner", "superadmin"}
+
+    @property
     def is_super_admin_user(self):
         return (
             self.is_active

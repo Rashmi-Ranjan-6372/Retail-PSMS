@@ -390,7 +390,6 @@ function AdminDashboard({ branch }) {
           </AccentButton>
         </Flex>
       </PageHeader>
-      <QuickReorder branch={branch} refresh={result?.time} />
       {!result ? (
         <TableLoader rows={5} />
       ) : (
@@ -447,6 +446,7 @@ function AdminDashboard({ branch }) {
               stock cost records.
             </Alert>
           )}
+          <QuickReorder collapseWhenEmpty branch={branch} refresh={result?.time} />
           <Grid sx={panels.top}>
             <BillingActions
               branch={branch}
@@ -477,9 +477,9 @@ export default function RetailerDashboard() {
     <AdminDashboard key={branch} branch={branch} />
   ) : (
     <Box sx={dashboard.dashboardWrapper}>
-      {role === ROLES.ADMIN && <QuickReorder />}
       <Heading sx={dashboard.dashboardTitle}>Dashboard</Heading>
       <Text sx={dashboard.dashboardSubtitle}>Welcome back 👋</Text>
+      {role === ROLES.ADMIN && <QuickReorder collapseWhenEmpty />}
     </Box>
   );
 }
