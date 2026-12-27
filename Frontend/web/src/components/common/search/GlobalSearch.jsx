@@ -1,3 +1,4 @@
+import { quickActions } from "../workspace/actions";
 import { useEffect, useId, useRef, useState } from "react";
 import { Box, Flex, Kbd, Text } from "@chakra-ui/react";
 import { CloseIcon } from "@chakra-ui/icons";
@@ -30,6 +31,7 @@ export default function GlobalSearch({ role, account }) {
   const menus = useSidebar();
   const { groups, failed, loading, reset } = useSearchRecords(open, role, term);
   const sections = {
+    "Quick actions": quickActions(menus).filter(item => item.label.toLowerCase().includes(term.toLowerCase())),
     Recent: term ? [] : recent.map(label => ({ label })),
     [term ? "Pages" : "Quick links"]: searchPages(role, term, menus ?? []),
     ...groups,
@@ -89,7 +91,7 @@ export default function GlobalSearch({ role, account }) {
     close();
     setValue("");
     input().blur();
-    navigate(item.path, { state: { globalSearch: item.query, ticketId: item.ticketId } });
+    navigate(item.path, { state: { create: item.create ? item.path : undefined, globalSearch: item.query, ticketId: item.ticketId } });
   }
 
   function onKeyDown(event) {

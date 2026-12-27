@@ -1,3 +1,4 @@
+import InsightLinks from "../../shared/insights/InsightLinks";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import InvoiceButton, { SaleBill } from "./InvoiceButton";
 import ReportPage from "../../shared/reports/ReportPage";
@@ -40,7 +41,10 @@ export default function Sales({ section, title }) {
   return (
     <ReportPage title={title} report={reports[section]} loadReport={loadInventory}
       Action={SalesAction} fallback={section === "sales-list" ? "/dashboard" : "/sales"}>
-      {({ access, notice }) => <PlanSummary access={access} notice={notice} />}
+      {({ access, notice }) => <>
+        <PlanSummary access={access} notice={notice} />
+        {section === "sales-list" && <InsightLinks sections={["daily", "lost", "heatmap"]} />}
+      </>}
     </ReportPage>
   );
 }

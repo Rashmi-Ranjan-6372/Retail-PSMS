@@ -21,6 +21,10 @@ def notify(pause):
     for user in recipients:
         platform = user.is_superuser
         Notification.objects.create(
+            pause=pause if (
+                (platform and pause.state == "pending") or
+                (not platform and user.role == "superadmin" and pause.state == "owner_review")
+            ) else None,
             recipient=user, scope="platform" if platform else "retailer",
             retailer=None if platform else sub.retailer,
             title=f"Subscription pause · {pause.get_state_display()}",

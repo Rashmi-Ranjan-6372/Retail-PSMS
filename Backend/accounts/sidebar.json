@@ -216,6 +216,15 @@
       ]
     },
     {
+      "id": "notifications",
+      "label": "Notifications",
+      "children": [
+        { "id": "notifications-list", "label": "Inbox", "path": "/notifications" },
+        { "id": "notifications-snoozed", "label": "Snoozed", "path": "/notifications/snoozed" },
+        { "id": "notification-preferences", "label": "Preferences", "path": "/account/notifications" }
+      ]
+    },
+    {
       "id": "retailer-support",
       "label": "Support",
       "children": [
@@ -320,8 +329,9 @@
       "id": "notifications",
       "label": "Notifications",
       "children": [
-        { "id": "notifications-list", "label": "Notifications", "path": "/notifications" },
-        { "id": "notification-templates", "label": "Notification Templates", "path": "/notifications/templates" }
+        { "id": "notifications-list", "label": "Inbox", "path": "/notifications" },
+        { "id": "notifications-snoozed", "label": "Snoozed", "path": "/notifications/snoozed" },
+        { "id": "notification-preferences", "label": "Preferences", "path": "/account/notifications" }
       ]
     },
     {

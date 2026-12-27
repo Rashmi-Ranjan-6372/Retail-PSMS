@@ -8,6 +8,7 @@ import {
 } from "@chakra-ui/react";
 import {
   FaCheckCircle,
+  FaCopy,
   FaEdit,
   FaEllipsisV,
   FaEye,
@@ -22,6 +23,7 @@ const RecordActions = ({
   editLabel,
   onView,
   onEdit,
+  onCopy,
   onDeactivate,
   onReactivate,
 }) => (
@@ -47,6 +49,9 @@ const RecordActions = ({
             View details
           </MenuItem>
         )}
+        {onCopy && <MenuItem icon={<FaCopy />} sx={navbarStyles.menuItem} onClick={() => onCopy(record)}>
+          Copy record
+        </MenuItem>}
         {onEdit && (
           <MenuItem
             icon={<FaEdit />}

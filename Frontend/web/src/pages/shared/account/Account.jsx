@@ -1,7 +1,11 @@
 import { Box, Grid } from "@chakra-ui/react";
 import { FaHistory } from "react-icons/fa";
 import { panels } from "../../../styles/components/layout/dashboardPanels";
-import { DashboardPanel, PageHeader, PageNavigation } from "../../../components/common";
+import {
+  DashboardPanel,
+  PageHeader,
+  PageNavigation,
+} from "../../../components/common";
 import MyProfile from "./MyProfile";
 import ChangePassword from "./ChangePassword";
 import MyActivity from "./MyActivity";
@@ -17,8 +21,12 @@ const pages = {
 export default function Account({ item }) {
   const Page = pages[item.path];
   return (
-    <Box maxW={Page === MyProfile ? undefined : "56rem"}>
-      <PageNavigation fallback={item.path === "/account/profile" ? "/dashboard" : "/account/profile"} />
+    <Box w="100%" maxW={Page === MyProfile || Page === NotificationPreferences ? "none" : "56rem"}>
+      <PageNavigation
+        fallback={
+          item.path === "/account/profile" ? "/dashboard" : "/account/profile"
+        }
+      />
       <PageHeader title={item.label} />
       {Page === MyProfile ? (
         <Grid sx={panels.grid}>
@@ -31,7 +39,9 @@ export default function Account({ item }) {
             </Box>
           </DashboardPanel>
         </Grid>
-      ) : <Page />}
+      ) : (
+        <Page />
+      )}
     </Box>
   );
 }

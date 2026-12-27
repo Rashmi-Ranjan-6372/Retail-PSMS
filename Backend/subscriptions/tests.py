@@ -39,6 +39,19 @@ class PauseTests(TestCase):
         self.sub.refresh_from_db()
         return response.data
 
+    def test_review_alerts_follow_the_current_reviewer(self):
+        self.post(self.admin)
+        self.api.force_authenticate(self.owner)
+        alert = self.api.get("/notifications/").data["data"][0]
+        self.assertEqual(alert["subscription"], self.sub.pk)
+        self.assertEqual(alert["pause"], self.sub.pauses.first().pk)
+        self.post(self.owner, "approve")
+        self.assertTrue(self.owner.notifications.get(pk=alert["id"]).resolved)
+        self.api.force_authenticate(self.platform)
+        self.assertEqual(self.api.get("/notifications/unread-count/").data["data"]["pending"], 1)
+        self.post(self.platform, "reject", reason="Different dates needed")
+        self.assertEqual(self.api.get("/notifications/unread-count/").data["data"]["pending"], 0)
+
     def test_two_approvals_and_early_resume(self):
         self.post(self.admin)
         self.post(self.platform, "approve", 403)

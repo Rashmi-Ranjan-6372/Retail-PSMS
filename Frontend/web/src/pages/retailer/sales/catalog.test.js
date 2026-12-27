@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addProduct, allocateLine, checkoutMobile, checkoutItems, checkoutTotal, customerMatches, invoiceDateTime, previousTotal, productMatches, remainingInvoices, salesPages, stockByProduct } from "./catalog.js";
+import { estimatedProfit, addProduct, allocateLine, checkoutMobile, checkoutItems, checkoutTotal, customerMatches, invoiceDateTime, previousTotal, productMatches, remainingInvoices, salesPages, stockByProduct } from "./catalog.js";
 import { inventoryRows } from "../inventory/catalog.js";
 import { filterRows, money } from "../../shared/reports/metrics.js";
 
@@ -183,4 +183,12 @@ test("expired and flagged batches cannot fill a sale or increase available quant
   const tomorrow = stockByProduct(batches, "2", "2026-12-24");
   assert.equal(tomorrow.size, 0);
   assert.equal(allocateLine({ product: "9", qty: "1" }, tomorrow).parts.length, 0);
+});
+
+test("profit preview uses all allocated batches and requires a known cost", () => {
+  const parts = [{ batch: { purchase_price: "1.10" }, units: 3 }, { batch: { purchase_price: "1.50" }, units: 2 }];
+  assert.equal(estimatedProfit([{ parts }], 8.2), 1.9);
+  assert.equal(estimatedProfit([{ parts }], 6), -0.3);
+  assert.equal(estimatedProfit([{ parts: [] }], 8), null);
+  assert.equal(estimatedProfit([{ parts: [{ batch: {}, units: 1 }] }], 8), null);
 });

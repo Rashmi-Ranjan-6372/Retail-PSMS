@@ -60,6 +60,7 @@ export default function PlatformDashboard() {
         ? "Platform overview · Updated " + result.now.toLocaleString() : "Platform overview"}>
         <Flex wrap="wrap" gap={spacing.md}>
           <RefreshButton loading={loading} onClick={() => setVersion(v => v + 1)} />
+          <OutlineButton as={Link} to="/platform-health" sx={panels.headerButton}>Platform health</OutlineButton>
           <AccentButton as={Link} to="/reports/overview" leftIcon={<FaChartBar />} sx={panels.headerButton}>
             Platform Reports
           </AccentButton>

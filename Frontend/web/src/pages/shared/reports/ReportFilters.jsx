@@ -7,16 +7,7 @@ import {
   TextInput,
 } from "../../../components/common";
 import { spacing } from "../../../styles/common/spacing";
-import { dateRange } from "../../../utils/reporting";
-
-const presets = [
-  "Today",
-  "Yesterday",
-  "Last 7 days",
-  "Last 30 days",
-  "This month",
-  "Last month",
-];
+import { dateRange, datePresets } from "../../../utils/reporting";
 
 export default function ReportFilters({
   report,
@@ -115,12 +106,12 @@ export default function ReportFilters({
               value={range}
               options={[
                 { value: "", label: "All dates" },
-                ...presets.map((value) => ({ value, label: value })),
+                ...datePresets.map((value) => ({ value, label: value })),
                 { value: "Custom dates", label: "Custom dates" },
               ]}
               onChange={(e) => {
                 const value = e.target.value;
-                const dates = presets.includes(value)
+                const dates = datePresets.includes(value)
                   ? dateRange(value)
                   : { from: "", to: "" };
                 update({ range: value, ...dates });

@@ -24,7 +24,7 @@ const fiveCardLayout = {
 
 const defaultIcons = [FaChartPie, FaCheckCircle, FaLayerGroup, FaList];
 
-export default function SummaryCards({ stats, icons = [], columns }) {
+export default function SummaryCards({ stats, icons = [], columns, mb = spacing.xxl }) {
   const count = Math.max(1, stats.length);
   const fiveCards = count === 5 && !columns;
   const layout = columns ?? {
@@ -35,7 +35,7 @@ export default function SummaryCards({ stats, icons = [], columns }) {
   };
 
   return (
-    <SimpleGrid columns={layout} sx={fiveCards ? fiveCardLayout : undefined} gap={{ base: spacing.md, lg: spacing.lg }} mb={spacing.xxl}>
+    <SimpleGrid columns={layout} sx={fiveCards ? fiveCardLayout : undefined} gap={{ base: spacing.md, lg: spacing.lg }} mb={mb}>
       {stats.map(([title, value], i) => {
         const [accentColor, accentBackground] = summaryPalette[i % summaryPalette.length];
         const Icon = icons[i] ?? defaultIcons[i % defaultIcons.length];

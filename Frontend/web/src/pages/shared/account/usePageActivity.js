@@ -1,5 +1,6 @@
+import { notificationPages } from "../notifications/pages";
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { accountMenu } from "./menu";
 
 function findLabel(items, path) {
@@ -12,21 +13,28 @@ function findLabel(items, path) {
 
 export default function usePageActivity(menus) {
   const { pathname, key } = useLocation();
+  const navigation = useNavigationType();
   const [activity, setActivity] = useState([]);
   useEffect(() => {
-    if (!menus || pathname === "/account/activity") return;
-    const name = findLabel(accountMenu, pathname) || findLabel(menus, pathname)
-      || (pathname === "/notifications" && "Notifications")
+    if (pathname === "/account/activity") return;
+    const folder = findLabel(notificationPages, pathname);
+    if (!menus && !folder) return;
+    const name = (folder && `Notifications · ${folder}`)
+      || findLabel(accountMenu, pathname) || findLabel(menus || [], pathname)
       || (pathname === "/retailers/create" && "Create Retailer")
       || (pathname.startsWith("/retailers/") && "Retailer Details")
       || (pathname === "/subscriptions/history" && "Subscription History");
     if (!name) return;
-    // Only count pages that stay mounted through a browser frame.
     const frame = requestAnimationFrame(() => {
-      const entry = { name, time: Date.now(), key };
-      setActivity(list => list[0]?.key === key ? list : [entry, ...list].slice(0, 50));
+      const entry = { name, time: Date.now(), key, path: pathname };
+      setActivity(list => {
+        if (list[0]?.key === key) return list;
+        // Clearing quick-action state replaces the URL without a new visit.
+        if (navigation === "REPLACE" && list[0]?.path === pathname) return list;
+        return [entry, ...list].slice(0, 50);
+      });
     });
     return () => cancelAnimationFrame(frame);
-  }, [pathname, key, menus]);
+  }, [pathname, key, menus, navigation]);
   return activity;
 }

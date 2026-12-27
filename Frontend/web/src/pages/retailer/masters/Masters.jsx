@@ -35,6 +35,14 @@ export default function Masters({ section }) {
       changeActive={(row) => toggle(section, row)}
       DetailSection={{ suppliers: SupplierInvoices, products: PackagingDetails }[section]}
       Editor={MasterForm}
+      copyRecord={row => {
+        const copy = { copied: true };
+        const skip = ["code", "phone", "alternate_phone", "mobile", "email", "gst_no", "drug_license_no", "credit_limit", "opening_balance"];
+        for (const { key } of catalog[section].fields) {
+          if (!skip.includes(key)) copy[key] = row[key];
+        }
+        return copy;
+      }}
     />
   );
 }

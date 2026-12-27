@@ -20,10 +20,17 @@ def paginate(request, rows, *, include_count=False, always=False):
         ordering = rows.query.order_by or rows.model._meta.ordering or ()
         rows = rows.order_by(*ordering, "pk")
     paginator = Paginator(rows, size)
-    if implicit and paginator.count <= size:
+    first = None
+    if implicit and include_count and isinstance(rows, QuerySet):
+        # One extra row tells us whether we need a separate total count.
+        first = list(rows[:size + 1])
+        if len(first) <= size:
+            return first, {"count": len(first)}
+    elif implicit and paginator.count <= size:
         return rows, {"count": paginator.count} if include_count else {}
     page = paginator.get_page(number)
-    return page.object_list, {
+    items = first[:size] if first is not None else page.object_list
+    return items, {
         **({"auto_paginated": True} if implicit else {}),
         "count": paginator.count,
         "page": page.number,

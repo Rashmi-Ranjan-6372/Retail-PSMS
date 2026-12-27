@@ -156,7 +156,7 @@ export const borders = {
 
 export const gradients = {
   primary:
-    `linear-gradient(135deg,${colors.primaryDark} 0%,${colors.primary} 55%,${colors.primaryLight} 100%)`,
+    `var(--workspace-gradient, linear-gradient(135deg,${colors.primaryDark} 0%,${colors.primary} 55%,${colors.primaryLight} 100%))`,
 
   secondary:
     `linear-gradient(135deg,${colors.secondaryDark} 0%,${colors.secondary} 55%,${colors.secondaryLight} 100%)`,

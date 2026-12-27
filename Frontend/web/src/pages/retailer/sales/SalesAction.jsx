@@ -1,3 +1,5 @@
+import BillTools from "./BillTools";
+import useAuth from "../../../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { formButton } from "../../../styles/components/buttons";
 import { fieldGrid, responsiveForm } from "../../../styles/components/forms";
@@ -17,7 +19,7 @@ import { errorText } from "../../shared/records/errorText";
 import { allRecords } from "../inventory/inventoryApi";
 import { list } from "../masters/masterApi";
 import CustomerSearch, { ProductSearch } from "./SaleSearch";
-import { addProduct, allocateLine, checkoutItems, checkoutMobile, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, quantityLimit, stockByProduct } from "./catalog";
+import { estimatedProfit, addProduct, allocateLine, checkoutItems, checkoutMobile, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, quantityLimit, stockByProduct } from "./catalog";
 
 const byId = (rows, id) => rows?.find(row => String(row.id) === id);
 const price = { type: "number", min: 0, step: "0.01" };
@@ -46,6 +48,8 @@ function PaymentMethod({ field }) {
 }
 
 function Checkout({ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, children }) {
+  const { role } = useAuth();
+  const profit = role === "superadmin" ? estimatedProfit(allocations, total) : null;
   const choices = useMemo(() => [...products.values()].sort((a, b) => a.name.localeCompare(b.name)), [products]);
   const update = (index, change) => setLines(rows => rows.map((row, i) => i === index ? { ...row, ...change } : row));
   return (
@@ -84,7 +88,7 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
         {lines.map((line, index) => {
           const { product, parts, paise, qty: unitsSold } = allocations[index];
           if (!product) return <Alert key={line.product} status="error" gap={2}>
-            No unexpired stock remains for this item.
+            No unexpired stock remains for {line.name || "this item"}.
             <Button type="button" onClick={() => setLines(rows => rows.filter(row => row.product !== line.product))}>
               Remove
             </Button>
@@ -169,6 +173,7 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
         </>}
         <Flex direction="column" gap={2} borderTopWidth="1px" pt={3} fontWeight="bold">
           <Text>Invoice total {money(total)}</Text>
+          {profit !== null && <Text fontSize="sm">Estimated gross profit {money(profit)}</Text>}
           {form.dues && <Text>Combined total {money(payable)}</Text>}
           <Text>{form.dues ? "Remaining balance" : "Due on this invoice"} {money(form.partial ? payable - Number(form.paid_amount) : 0)}</Text>
         </Flex>
@@ -311,6 +316,30 @@ export function Entry({ branchId, report, close, onSaved }) {
       setSaving(false);
     }
   }
+  function resetBill() {
+    setForm({ branch: form.branch, payment_method: "CASH", discount: "0", paid_amount: "0" });
+    setLines([]);
+    setQuery("");
+    setError("");
+  }
+
+  async function restoreBill(draft) {
+    const current = await loadChoices(report.endpoint, undefined, branchId);
+    if (draft.form.branch !== form.branch || !byId(current.branches, form.branch)) {
+      throw new Error("Choose the original branch to resume this bill.");
+    }
+    const customer = draft.form.customer;
+    if (customer && !current.customers.some(row => String(row.customer.id) === customer &&
+      (!row.branch || String(row.branch) === form.branch))) {
+      throw new Error("This customer is no longer available at this branch.");
+    }
+    setOptions(current);
+    setForm({ ...draft.form, dues: null, paid_amount: "0", partial: false });
+    setLines(draft.lines);
+    setQuery(draft.query || "");
+    setError("");
+  }
+
   if (checkout && !mode) {
     return <AppModal isOpen title="New sale" size="3xl" onClose={close}
       footer={<OutlineButton sx={formButton} onClick={close}>Cancel</OutlineButton>}>
@@ -339,6 +368,8 @@ export function Entry({ branchId, report, close, onSaved }) {
       </PageHeader>
       {!options && !error && <Text role="status">Loading options…</Text>}
       {!options && error && <Alert status="error">{error}</Alert>}
+      {options && form.branch && <BillTools key={form.branch} form={form} lines={lines} query={query}
+        restore={restoreBill} reset={resetBill} busy={saving} />}
       {options && <Box as="form" sx={responsiveForm} onSubmit={submit}>
         <Checkout {...{ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile }}>
           {error && <Alert status="error">{error}</Alert>}

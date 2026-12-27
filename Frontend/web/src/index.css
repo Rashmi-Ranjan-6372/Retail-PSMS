@@ -163,3 +163,28 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+:root[data-accent="blue"] {
+  --app-text-accent: #1d4ed8;
+  --app-text-accent-strong: #1e40af;
+  --app-primary-bg: #dbeafe;
+  --workspace-gradient: linear-gradient(135deg, #1e40af, #2563eb);
+}
+:root[data-accent="purple"] {
+  --app-text-accent: #6d28d9;
+  --app-text-accent-strong: #5b21b6;
+  --app-primary-bg: #ede9fe;
+  --workspace-gradient: linear-gradient(135deg, #5b21b6, #7c3aed);
+}
+:root[data-theme="dark"][data-accent="blue"] {
+  --app-text-accent: #93c5fd;
+  --app-text-accent-strong: #bfdbfe;
+  --app-primary-bg: #172554;
+}
+:root[data-theme="dark"][data-accent="purple"] {
+  --app-text-accent: #c4b5fd;
+  --app-text-accent-strong: #ddd6fe;
+  --app-primary-bg: #2e1065;
+}
+:root[data-density="compact"] .chakra-table :is(td, th) { padding-block: 6px; }
+:root[data-density="compact"] .chakra-stack[data-workspace-menu] { gap: 2px; }

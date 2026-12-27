@@ -1,3 +1,5 @@
+import { useCreateAction } from "../../../components/common/workspace/actions";
+import PriceHistory from "./PriceHistory";
 import { responsiveForm, fieldGrid, formActions } from "../../../styles/components/forms";
 import { AccentButton, OutlineButton } from "../../../components/common/buttons";
 import { formButton, removeButton } from "../../../styles/components/buttons";
@@ -66,7 +68,7 @@ const ProductPicker = memo(function ProductPicker({ index, products, value, setL
 
 // Editing one line leaves the other rows and their inputs untouched.
 const InvoiceLine = memo(function InvoiceLine({
-  line, index: i, canRemove, products, setLines, scan, today, setReviewed, createProduct,
+  line, index: i, canRemove, branch, supplier, products, setLines, scan, today, setReviewed, createProduct,
 }) {
   const salePrice = packSalePrice(line);
 
@@ -143,6 +145,7 @@ const InvoiceLine = memo(function InvoiceLine({
           {line.loose_sale_allowed === "true" &&
             <TextInput label="Pieces per pack" type="number" min={2} max={10000} step={1} {...lineField(i, "units_per_pack")} />}
         </Grid>
+        {branch && line.product && <PriceHistory key={branch + "/" + line.product} line={line} branch={branch} supplier={supplier} />}
         {line.loose_sale_allowed === "true" && Number(line.units_per_pack) >= 2 && <Text fontSize="sm">
           Receive {(Number(line.qty) + Number(line.free_qty)) * Number(line.units_per_pack)} pieces
           {salePrice !== "" && " · " + money(Math.floor(Math.round(Number(salePrice) * 100) / Number(line.units_per_pack)) / 100) + " per piece"}
@@ -256,7 +259,7 @@ function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan,
     </Alert>}
     {!scan && form.branch && !suppliers.length && <Alert status="warning">No active supplier is assigned to this branch.</Alert>}
     {lines.map((line, index) => (
-      <InvoiceLine key={index} line={line} index={index} canRemove={lines.length > 1}
+      <InvoiceLine key={index} branch={form.branch} supplier={form.supplier} line={line} index={index} canRemove={lines.length > 1}
         {...{ products, setLines, scan, today, setReviewed, createProduct }} />
     ))}
     <Flex align="center" justify="space-between" wrap="wrap" gap={2}>
@@ -548,6 +551,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
 
 export default function PurchaseAction({ report, onSaved, disabled }) {
   const [open, setOpen] = useState(false);
+  useCreateAction(disabled, setOpen);
   const opener = useRef(null);
 
   function openForm(event) {

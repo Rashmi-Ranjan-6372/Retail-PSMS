@@ -159,6 +159,28 @@ class LoginWarningTests(TestCase):
 
 
 class RetailerListQueryTests(TestCase):
+    def test_implicit_page_count_at_limit_and_overflow(self):
+        from types import SimpleNamespace
+        from config.pagination import paginate
+        from .models import Retailer
+
+        Retailer.objects.bulk_create([
+            Retailer(name=f"Shop {i}", email=f"shop{i}@example.test")
+            for i in range(100)
+        ])
+        request = SimpleNamespace(query_params={})
+        with self.assertNumQueries(1):
+            rows, meta = paginate(request, Retailer.objects.order_by("pk"), include_count=True)
+            ids = [row.pk for row in rows]
+        self.assertEqual(len(ids), 100)
+        self.assertEqual(meta, {"count": 100})
+
+        Retailer.objects.create(name="Extra", email="extra@example.test")
+        with self.assertNumQueries(2):
+            rows, meta = paginate(request, Retailer.objects.order_by("pk"), include_count=True)
+            self.assertEqual([row.pk for row in rows], ids)
+        self.assertEqual(meta, {"count": 101, "page": 1, "page_size": 100, "pages": 2, "auto_paginated": True})
+
     def test_counts_use_one_query_and_exclude_deleted_records(self):
         from types import SimpleNamespace
         from branches.models import Branch

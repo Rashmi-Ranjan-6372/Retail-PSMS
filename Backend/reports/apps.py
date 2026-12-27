@@ -7,3 +7,4 @@ class ReportsConfig(AppConfig):
 
     def ready(self):
         import reports.signals
+        import reports.monitor

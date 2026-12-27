@@ -1,3 +1,4 @@
+import { WorkspaceSettings } from "../workspace/Workspace";
 import { Suspense, useState } from "react";
 import {
   Flex, Box, Center, Spinner, Drawer, DrawerCloseButton, DrawerContent, DrawerOverlay, useMediaQuery,
@@ -47,6 +48,7 @@ const Layout = () => {
 
   return (
     <SidebarContext.Provider value={menus}>
+    <WorkspaceSettings activity={activity}>
     <Flex sx={layoutWrapper}>
       {desktop && <Sidebar branding={branding} isOpen={docked} />}
       <Flex sx={contentWrapper}>
@@ -69,6 +71,7 @@ const Layout = () => {
         </Box>
       </Flex>
     </Flex>
+    </WorkspaceSettings>
     </SidebarContext.Provider>
   );
 };

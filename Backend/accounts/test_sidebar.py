@@ -20,3 +20,8 @@ class SidebarTests(SimpleTestCase):
             ids = [item["id"] for item in response.data["data"]]
             self.assertIn("dashboard", ids)
             self.assertEqual("retailer-management" in ids, role == "platform_owner")
+            if role in ("admin", "superadmin"):
+                menu = next(item for item in response.data["data"] if item["id"] == "notifications")
+                self.assertEqual([link["path"] for link in menu["children"]], [
+                    "/notifications", "/notifications/snoozed", "/account/notifications",
+                ])

@@ -1,3 +1,4 @@
+import Workspace from "../workspace/Workspace";
 import { useMemo, useState } from "react";
 
 import {
@@ -230,7 +231,7 @@ const SidebarMenuList = ({ menus, defaultOpenState, navigate }) => {
   );
 
   return (
-    <VStack align="stretch" spacing={2} sx={sidebar.sidebarMenu}>
+    <VStack align="stretch" spacing={2} data-workspace-menu="" sx={sidebar.sidebarMenu}>
       {menus.map((menu, index) => (
         <MenuItem
           key={getMenuId(menu) || index}
@@ -297,6 +298,7 @@ const Sidebar = ({ isOpen = true, onNavigate, branding }) => {
         ...sidebar.sidebarMenuWrapper,
         ...(!branding.showName && { pt: "6px" }),
       }}>
+        {sidebarMenus && <Workspace menus={sidebarMenus} navigate={path => { navigate(path); onNavigate?.(); }} />}
         {sidebarMenus === null ? <Spinner aria-label="Loading menu" /> : <SidebarMenuList
           key={`${role}:${location.pathname}`}
           menus={sidebarMenus}

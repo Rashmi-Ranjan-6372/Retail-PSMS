@@ -1,22 +1,7 @@
 import csv
 from io import BytesIO
 
-import pandas as pd
-
 from django.http import HttpResponse
-
-from reportlab.platypus import (
-    SimpleDocTemplate,
-    Table,
-    TableStyle,
-    Paragraph,
-    Spacer,
-)
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import mm
 
 # =========================
 # EXPORT CONFIGURATION
@@ -127,6 +112,7 @@ class ExcelExport:
 
     @staticmethod
     def export(data, file_name="report.xlsx", headers=None):
+        import pandas as pd
 
         data = normalize_export_data(data)
 
@@ -194,6 +180,18 @@ class PDFExport:
 
     @staticmethod
     def export(data, file_name="report.pdf", headers=None):
+        from reportlab.platypus import (
+            SimpleDocTemplate,
+            Table,
+            TableStyle,
+            Paragraph,
+            Spacer,
+        )
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_CENTER
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm
 
         data = normalize_export_data(data)
 

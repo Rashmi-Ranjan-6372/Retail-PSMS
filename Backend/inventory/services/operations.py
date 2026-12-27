@@ -9,8 +9,19 @@ from rest_framework.exceptions import ValidationError
 
 from expenses.models import ExpensePayment
 from inventory.models import (
-    CashDay, Payment, PaymentTransaction, PurchaseOrder, Receipt, Sales, SalesItem, SalesReturn,
-    StockAdjustment, StockBatch, StockCount, StockTransaction, StockTransactionItem,
+    CashDay,
+    Payment,
+    PaymentTransaction,
+    PurchaseOrder,
+    Receipt,
+    Sales,
+    SalesItem,
+    SalesReturn,
+    StockAdjustment,
+    StockBatch,
+    StockCount,
+    StockTransaction,
+    StockTransactionItem,
 )
 from inventory.utils.expiry_checker import sellable_batches
 
@@ -24,16 +35,31 @@ def unit(loose):
 
 
 def batches(scope):
-    return StockBatch.objects.filter(**scope).select_related("product", "supplier").order_by("expiry_date", "id")
+    return (
+        StockBatch.objects.filter(**scope)
+        .select_related("product", "supplier")
+        .order_by("expiry_date", "id")
+    )
 
 
 def expiry_alerts(scope, today):
     rows = []
-    for batch in sellable_batches(batches(scope)).filter(expiry_date__lte=today + timedelta(days=90)):
+    for batch in sellable_batches(batches(scope)).filter(
+        expiry_date__lte=today + timedelta(days=90)
+    ):
         days = (batch.expiry_date - today).days
         band = 30 if days <= 30 else 60 if days <= 60 else 90
-        rows.append(dict(id=batch.pk, product=str(batch.product), batch=batch.batch_no,
-                         expiry=batch.expiry_date, days=days, alert=f"{band} days", available=batch.available_qty))
+        rows.append(
+            dict(
+                id=batch.pk,
+                product=str(batch.product),
+                batch=batch.batch_no,
+                expiry=batch.expiry_date,
+                days=days,
+                alert=f"{band} days",
+                available=batch.available_qty,
+            )
+        )
     return rows
 
 
@@ -42,8 +68,12 @@ def stock_totals(scope):
     for batch in sellable_batches(batches(scope)):
         key = stock_key(batch)
         if key not in stocks:
-            stocks[key] = dict(product=str(batch.product), unit=unit(key[1]), available=0,
-                               oldest=timezone.localdate(batch.created_at))
+            stocks[key] = dict(
+                product=str(batch.product),
+                unit=unit(key[1]),
+                available=0,
+                oldest=timezone.localdate(batch.created_at),
+            )
         row = stocks[key]
         row["available"] += batch.available_qty
         row["oldest"] = min(row["oldest"], timezone.localdate(batch.created_at))
@@ -51,10 +81,20 @@ def stock_totals(scope):
 
 
 def slow_stock(scope, today):
-    lines = SalesItem.objects.filter(**scope, sales__status="COMPLETED", sales__is_deleted=False,
-        sales__created_at__date__range=(today - timedelta(days=89), today)
-    ).values("product_id", "batch__loose_sale_allowed").annotate(total=Sum("qty"))
-    sold = {(line["product_id"], line["batch__loose_sale_allowed"]): line["total"] for line in lines}
+    lines = (
+        SalesItem.objects.filter(
+            **scope,
+            sales__status="COMPLETED",
+            sales__is_deleted=False,
+            sales__created_at__date__range=(today - timedelta(days=89), today),
+        )
+        .values("product_id", "batch__loose_sale_allowed")
+        .annotate(total=Sum("qty"))
+    )
+    sold = {
+        (line["product_id"], line["batch__loose_sale_allowed"]): line["total"]
+        for line in lines
+    }
     rows = []
     for key, row in stock_totals(scope).items():
         quantity = sold.get(key, 0)
@@ -71,42 +111,85 @@ def slow_stock(scope, today):
 
 def supplier_prices(scope):
     # Retain the latest posted price per supplier, separating loose units from packs.
-    purchases = StockTransactionItem.objects.filter(
-        **scope, transaction__transaction_type="PURCHASE", transaction__status="POSTED",
-        transaction__supplier__is_active=True, transaction__supplier__deleted_at__isnull=True,
-        product__is_active=True, product__deleted_at__isnull=True,
-    ).select_related("transaction__supplier", "product", "batch").order_by("-transaction__created_at", "-id")
+    purchases = (
+        StockTransactionItem.objects.filter(
+            **scope,
+            transaction__transaction_type="PURCHASE",
+            transaction__status="POSTED",
+            transaction__supplier__is_active=True,
+            transaction__supplier__deleted_at__isnull=True,
+            product__is_active=True,
+            product__deleted_at__isnull=True,
+        )
+        .select_related("transaction__supplier", "product", "batch")
+        .order_by("-transaction__created_at", "-id")
+    )
     latest = {}
     for line in purchases:
         supplier = line.transaction.supplier
         key = (*stock_key(line.batch), supplier.pk)
         if key not in latest:
-            latest[key] = dict(product=str(line.product), product_id=line.product_id,
-                supplier=supplier.name, supplier_id=supplier.pk, unit=unit(key[1]), loose=key[1],
-                price=line.purchase_price, date=timezone.localdate(line.transaction.created_at))
-    return sorted(latest.values(), key=lambda row: (row["product"], row["unit"], row["price"]))
+            latest[key] = dict(
+                product=str(line.product),
+                product_id=line.product_id,
+                supplier=supplier.name,
+                supplier_id=supplier.pk,
+                unit=unit(key[1]),
+                loose=key[1],
+                price=line.purchase_price,
+                date=timezone.localdate(line.transaction.created_at),
+            )
+    return sorted(
+        latest.values(), key=lambda row: (row["product"], row["unit"], row["price"])
+    )
 
 
 def reorder_options(scope):
-    suppliers = dict(Supplier.objects.filter(
-        retailer=scope["retailer"], branches=scope["branch"], is_active=True,
-        deleted_at__isnull=True,
-    ).order_by("name").values_list("pk", "name"))
+    suppliers = dict(
+        Supplier.objects.filter(
+            retailer=scope["retailer"],
+            branches=scope["branch"],
+            is_active=True,
+            deleted_at__isnull=True,
+        )
+        .order_by("name")
+        .values_list("pk", "name")
+    )
     pending = {
         (product, loose): (number or pk, status)
         for product, loose, number, pk, status in PurchaseOrder.objects.filter(
             **scope, status__in=["Draft", "Ordered"]
         ).values_list("product_id", "loose", "order_number", "pk", "status")
     }
-    stocks = StockBatch.objects.filter(
-        **scope, product__retailer=scope["retailer"], product__is_active=True,
-        product__deleted_at__isnull=True,
-    ).values(
-        "product_id", "loose_sale_allowed", "product__name", "product__strength",
-        "product__minimum_stock", "product__reorder_quantity", "product__preferred_supplier_id",
-    ).annotate(available=Sum("available_qty", filter=Q(
-        is_expired=False, expiry_date__gte=timezone.localdate(), available_qty__gt=0,
-    ), default=0)).order_by("available", "product__name", "product_id", "loose_sale_allowed")
+    stocks = (
+        StockBatch.objects.filter(
+            **scope,
+            product__retailer=scope["retailer"],
+            product__is_active=True,
+            product__deleted_at__isnull=True,
+        )
+        .values(
+            "product_id",
+            "loose_sale_allowed",
+            "product__name",
+            "product__strength",
+            "product__minimum_stock",
+            "product__reorder_quantity",
+            "product__preferred_supplier_id",
+        )
+        .annotate(
+            available=Sum(
+                "available_qty",
+                filter=Q(
+                    is_expired=False,
+                    expiry_date__gte=timezone.localdate(),
+                    available_qty__gt=0,
+                ),
+                default=0,
+            )
+        )
+        .order_by("available", "product__name", "product_id", "loose_sale_allowed")
+    )
     rows = {}
     for stock in stocks:
         available = stock["available"]
@@ -117,26 +200,57 @@ def reorder_options(scope):
         preferred = stock["product__preferred_supplier_id"]
         number, status = pending.get(key, (None, None))
         rows[key] = dict(
-            product_id=key[0], product=" ".join(filter(None, [
-                stock["product__name"], stock["product__strength"],
-            ])), loose=key[1], unit=unit(key[1]), available=available,
+            product_id=key[0],
+            product=" ".join(
+                filter(
+                    None,
+                    [
+                        stock["product__name"],
+                        stock["product__strength"],
+                    ],
+                )
+            ),
+            loose=key[1],
+            unit=unit(key[1]),
+            available=available,
             quantity=stock["product__reorder_quantity"] or max(1, 30 - available),
             preferred=preferred if preferred in suppliers else None,
-            prices={}, pending=number, status=status,
+            prices={},
+            pending=number,
+            status=status,
         )
     # Only fetch the latest posted cost per product, stock unit and supplier.
     if rows and suppliers:
-        lines = StockTransactionItem.objects.filter(
-            **scope, transaction__transaction_type="PURCHASE", transaction__status="POSTED",
-            transaction__supplier_id__in=suppliers.keys(), product_id__in={k[0] for k in rows},
-            batch__branch=scope["branch"], batch__retailer=scope["retailer"],
-        ).annotate(position=Window(
-            expression=RowNumber(),
-            partition_by=[F("product_id"), F("batch__loose_sale_allowed"), F("transaction__supplier_id")],
-            order_by=[F("transaction__created_at").desc(), F("id").desc()],
-        )).filter(position=1).order_by("-transaction__created_at", "-id").values_list(
-            "product_id", "batch__loose_sale_allowed", "transaction__supplier_id",
-            "purchase_price", "batch__units_per_pack",
+        lines = (
+            StockTransactionItem.objects.filter(
+                **scope,
+                transaction__transaction_type="PURCHASE",
+                transaction__status="POSTED",
+                transaction__supplier_id__in=suppliers.keys(),
+                product_id__in={k[0] for k in rows},
+                batch__branch=scope["branch"],
+                batch__retailer=scope["retailer"],
+            )
+            .annotate(
+                position=Window(
+                    expression=RowNumber(),
+                    partition_by=[
+                        F("product_id"),
+                        F("batch__loose_sale_allowed"),
+                        F("transaction__supplier_id"),
+                    ],
+                    order_by=[F("transaction__created_at").desc(), F("id").desc()],
+                )
+            )
+            .filter(position=1)
+            .order_by("-transaction__created_at", "-id")
+            .values_list(
+                "product_id",
+                "batch__loose_sale_allowed",
+                "transaction__supplier_id",
+                "purchase_price",
+                "batch__units_per_pack",
+            )
         )
         for product, loose, supplier, price, size in lines:
             row = rows.get((product, loose))
@@ -164,7 +278,9 @@ def create_orders(scope, user, items=None, status="Draft"):
         if not row or row["pending"] or key in seen:
             if automatic:
                 continue
-            raise ValidationError("Stock or pending orders changed. Refresh and review your selection.")
+            raise ValidationError(
+                "Stock or pending orders changed. Refresh and review your selection."
+            )
         seen.add(key)
         quote = row["prices"].get(supplier)
         if automatic and not quote:
@@ -172,12 +288,26 @@ def create_orders(scope, user, items=None, status="Draft"):
         if supplier not in suppliers:
             raise ValidationError("Choose an active supplier for this branch.")
         price = quote["price"] if quote else item.get("price")
-        if not price or (not automatic and (item["price"] != price or item["available"] != row["available"])):
-            raise ValidationError("Price or stock changed. Refresh and review the order.")
-        groups.setdefault(supplier, []).append(PurchaseOrder(
-            **scope, product_id=key[0], loose=key[1], supplier_id=supplier,
-            quantity=item["quantity"], price=price, created_by=user, status=status,
-        ))
+        if not price or (
+            not automatic
+            and (item["price"] != price or item["available"] != row["available"])
+        ):
+            raise ValidationError(
+                "Price or stock changed. Refresh and review the order."
+            )
+        groups.setdefault(supplier, []).append(
+            PurchaseOrder(
+                **scope,
+                product_id=key[0],
+                loose=key[1],
+                supplier_id=supplier,
+                quantity=item["quantity"],
+                price=price,
+                created_by=user,
+                status=status,
+                ordered_at=timezone.now() if status == "Ordered" else None,
+            )
+        )
     for lines in groups.values():
         first = lines[0]
         first.save()
@@ -199,15 +329,33 @@ def reminders(scope, today):
     for bill in bills:
         due = bill.due_date or timezone.localdate(bill.created_at) + timedelta(days=30)
         days = (due - today).days
-        status = "Overdue" if days < 0 else "Due today" if days == 0 else "Due soon" if days <= 7 else "Upcoming"
-        rows.append(dict(id=bill.id, supplier=bill.supplier.name, bill=bill.payment_no, due=due,
-                         amount=bill.due_amount, status=status))
+        status = (
+            "Overdue"
+            if days < 0
+            else "Due today" if days == 0 else "Due soon" if days <= 7 else "Upcoming"
+        )
+        rows.append(
+            dict(
+                id=bill.id,
+                supplier=bill.supplier.name,
+                bill=bill.payment_no,
+                due=due,
+                amount=bill.due_amount,
+                status=status,
+            )
+        )
     return sorted(rows, key=lambda row: row["due"])
 
 
 def verify_stock(scope, user, data):
-    batch = StockBatch.objects.select_for_update().filter(**scope, pk=data["id"]).first()
-    if not batch or batch.quantity != data["expected"] or batch.available_qty != data["available"]:
+    batch = (
+        StockBatch.objects.select_for_update().filter(**scope, pk=data["id"]).first()
+    )
+    if (
+        not batch
+        or batch.quantity != data["expected"]
+        or batch.available_qty != data["available"]
+    ):
         raise ValidationError("Stock changed. Refresh and count again.")
     difference = data["counted"] - batch.quantity
     if batch.available_qty + difference < 0:
@@ -215,19 +363,47 @@ def verify_stock(scope, user, data):
     adjustment = None
     if difference:
         # The existing stock adjustment signal updates the batch once.
-        adjustment = StockAdjustment.objects.create(**scope, created_by=user, product=batch.product,
-            batch=batch, adjustment_type="IN" if difference > 0 else "OUT", adjustment_qty=abs(difference),
-            unit_price=batch.purchase_price, reason="Physical stock verification")
+        adjustment = StockAdjustment.objects.create(
+            **scope,
+            created_by=user,
+            product=batch.product,
+            batch=batch,
+            adjustment_type="IN" if difference > 0 else "OUT",
+            adjustment_qty=abs(difference),
+            unit_price=batch.purchase_price,
+            reason="Physical stock verification",
+        )
         batch.refresh_from_db()
-        movement = StockTransaction.objects.create(**scope, created_by=user,
-            transaction_type="ADJUSTMENT_PLUS" if difference > 0 else "ADJUSTMENT_MINUS",
-            reference_no=f"COUNT-{adjustment.pk}", total_amount=batch.purchase_price * abs(difference))
-        StockTransactionItem.objects.create(**scope, created_by=user, transaction=movement,
-            product=batch.product, batch=batch, movement_type=adjustment.adjustment_type,
-            qty=abs(difference), purchase_price=batch.purchase_price, sale_price=batch.sale_price,
-            expiry_date=batch.expiry_date, available_after=batch.available_qty)
-    StockCount.objects.create(**scope, created_by=user, batch=batch, expected=data["expected"],
-                              counted=data["counted"], adjustment=adjustment)
+        movement = StockTransaction.objects.create(
+            **scope,
+            created_by=user,
+            transaction_type=(
+                "ADJUSTMENT_PLUS" if difference > 0 else "ADJUSTMENT_MINUS"
+            ),
+            reference_no=f"COUNT-{adjustment.pk}",
+            total_amount=batch.purchase_price * abs(difference),
+        )
+        StockTransactionItem.objects.create(
+            **scope,
+            created_by=user,
+            transaction=movement,
+            product=batch.product,
+            batch=batch,
+            movement_type=adjustment.adjustment_type,
+            qty=abs(difference),
+            purchase_price=batch.purchase_price,
+            sale_price=batch.sale_price,
+            expiry_date=batch.expiry_date,
+            available_after=batch.available_qty,
+        )
+    StockCount.objects.create(
+        **scope,
+        created_by=user,
+        batch=batch,
+        expected=data["expected"],
+        counted=data["counted"],
+        adjustment=adjustment,
+    )
     return "Stock count saved."
 
 
@@ -239,24 +415,63 @@ def total(rows, field):
 def cash_summary(scope, date):
     day = CashDay.objects.filter(**scope, date=date).first()
     if day and day.closed_at and day.closing_summary:
-        return dict(day.closing_summary, closed=True, counted=day.counted,
-                    expected=day.expected, refunds=day.refunds)
-    previous = CashDay.objects.filter(**scope, date__lt=date, closed_at__isnull=False).order_by("-date").first()
+        return dict(
+            day.closing_summary,
+            closed=True,
+            counted=day.counted,
+            expected=day.expected,
+            refunds=day.refunds,
+        )
+    previous = (
+        CashDay.objects.filter(**scope, date__lt=date, closed_at__isnull=False)
+        .order_by("-date")
+        .first()
+    )
     opening = day.opening if day else previous.counted if previous else Decimal("0")
-    receipts = Receipt.objects.filter(**scope, created_at__date=date, payment_method="CASH")
-    walk_ins = Sales.objects.filter(**scope, created_at__date=date, customer=None, is_deleted=False,
-                                    status="COMPLETED", remarks__startswith="Walk-in · CASH")
+    receipts = Receipt.objects.filter(
+        **scope, created_at__date=date, payment_method="CASH"
+    )
+    walk_ins = Sales.objects.filter(
+        **scope,
+        created_at__date=date,
+        customer=None,
+        is_deleted=False,
+        status="COMPLETED",
+        remarks__startswith="Walk-in · CASH",
+    )
     income = total(receipts, "paid_amount") + total(walk_ins, "paid_amount")
-    expenses = ExpensePayment.objects.filter(expense__branch=scope["branch"], expense__retailer=scope["retailer"],
-        payment_date=date, payment_method="cash", status="completed")
-    payments = PaymentTransaction.objects.filter(payment__branch=scope["branch"], payment__retailer=scope["retailer"],
-        transaction_date__date=date, payment_method="CASH")
+    expenses = ExpensePayment.objects.filter(
+        expense__branch=scope["branch"],
+        expense__retailer=scope["retailer"],
+        payment_date=date,
+        payment_method="cash",
+        status="completed",
+    )
+    payments = PaymentTransaction.objects.filter(
+        payment__branch=scope["branch"],
+        payment__retailer=scope["retailer"],
+        transaction_date__date=date,
+        payment_method="CASH",
+    )
     paid = total(payments.filter(transaction_type="PAYMENT"), "amount") - total(
-        payments.filter(transaction_type="REVERSAL"), "amount")
-    refunds = total(SalesReturn.objects.filter(**scope, created_at__date=date, status="COMPLETED"), "refund_amount")
+        payments.filter(transaction_type="REVERSAL"), "amount"
+    )
+    refunds = total(
+        SalesReturn.objects.filter(**scope, created_at__date=date, status="COMPLETED"),
+        "refund_amount",
+    )
     costs = total(expenses, "amount")
-    return dict(date=date, opening=opening, income=income, expenses=costs, suppliers=paid,
-                refunds=day.refunds if day and day.closed_at else refunds, refund_total=refunds,
-                before_refunds=opening + income - costs - paid, opened=bool(day),
-                closed=bool(day and day.closed_at), expected=day.expected if day else None,
-                counted=day.counted if day else None)
+    return dict(
+        date=date,
+        opening=opening,
+        income=income,
+        expenses=costs,
+        suppliers=paid,
+        refunds=day.refunds if day and day.closed_at else refunds,
+        refund_total=refunds,
+        before_refunds=opening + income - costs - paid,
+        opened=bool(day),
+        closed=bool(day and day.closed_at),
+        expected=day.expected if day else None,
+        counted=day.counted if day else None,
+    )

@@ -1,18 +1,10 @@
-
 import csv
-
-import pandas as pd
-
 from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import Sum, Count, DecimalField
 from django.db.models.functions import Coalesce
 from django.utils.timezone import now
-
-from reportlab.platypus import SimpleDocTemplate, Paragraph
-from reportlab.lib.styles import getSampleStyleSheet
-
 
 MONEY_FIELD = DecimalField(max_digits=15, decimal_places=2)
 
@@ -53,6 +45,8 @@ def generate_csv(data, headers, file_name="report.csv"):
 # ============================================================
 
 def generate_excel(data, file_name="report.xlsx"):
+    import pandas as pd
+
     dataframe = pd.DataFrame(data)
 
     dataframe.to_excel(
@@ -68,6 +62,9 @@ def generate_excel(data, file_name="report.xlsx"):
 # ============================================================
 
 def generate_pdf(data, file_name="report.pdf"):
+    from reportlab.platypus import SimpleDocTemplate, Paragraph
+    from reportlab.lib.styles import getSampleStyleSheet
+
     document = SimpleDocTemplate(file_name)
 
     styles = getSampleStyleSheet()

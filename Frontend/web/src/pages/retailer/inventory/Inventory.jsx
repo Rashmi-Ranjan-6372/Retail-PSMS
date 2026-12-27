@@ -1,3 +1,4 @@
+import InsightLinks from "../../shared/insights/InsightLinks";
 import { damageColumns } from "./expiryColumns";
 import ExpiryManagement from "./ExpiryManagement";
 import PurchaseAction from "../purchases/PurchaseAction";
@@ -32,7 +33,10 @@ export default function Inventory({ section, title }) {
     <ReportPage title={managingExpiry ? "Damaged Stock" : title} embedded={managingExpiry} report={report} loadReport={loadInventory}
       Action={section === "stock-overview" ? StockInAction : report.action ? InventoryAction : undefined}
       fallback={section === "stock-overview" ? "/dashboard" : "/inventory/overview"}>
-      {({ access, notice }) => <PlanSummary access={access} notice={notice} />}
+      {({ access, notice }) => <>
+        <PlanSummary access={access} notice={notice} />
+        {section === "stock-overview" && <InsightLinks sections={["runway", "transfers", "expiry", "dead", "recall"]} />}
+      </>}
     </ReportPage>
   );
   if (section === "stock-overview") return <QuickReorder>{table}</QuickReorder>;

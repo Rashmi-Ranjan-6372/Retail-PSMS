@@ -23,6 +23,7 @@ import {
   FaStore,
   FaWallet,
   FaBell,
+  FaClock,
   FaCog,
   FaDatabase,
   FaCreditCard,
@@ -389,18 +390,9 @@ const adminSidebar = [
     label: "Notifications",
     icon: FaBell,
     children: [
-      {
-        id: "notifications-list",
-        label: "Notifications",
-        icon: FaBell,
-        path: "/notifications",
-      },
-      {
-        id: "notification-templates",
-        label: "Notification Templates",
-        icon: FaFileAlt,
-        path: "/notifications/templates",
-      },
+      { id: "notifications-list", label: "Inbox", icon: FaBell, path: "/notifications" },
+      { id: "notifications-snoozed", label: "Snoozed", icon: FaClock, path: "/notifications/snoozed" },
+      { id: "notification-preferences", label: "Preferences", icon: FaCog, path: "/account/notifications" },
     ],
   },
 

@@ -171,6 +171,9 @@ class OperationsView(APIView):
         today = timezone.localdate()
         if section == "reorder":
             rows, suppliers, pending = ops.reorder_options(scope)
+            if request.user.role == "superadmin":
+                from inventory.services.stock_insights import transfer_options
+                transfer_options(scope, rows)
             return Response(dict(data=list(rows.values()), suppliers=suppliers, pending=pending,
                                  branches=branches, branch=scope["branch"].pk))
         rows = table(section, scope, today)
@@ -230,14 +233,18 @@ class OperationsView(APIView):
             )
             if not order:
                 raise ValidationError("Order status changed. Refresh and try again.")
+            changes = {"status": action}
+            if action == "Ordered":
+                changes["ordered_at"] = timezone.now()
+            elif action == "Received":
+                changes["received_at"] = timezone.now()
             if order.order_number:
                 PurchaseOrder.objects.filter(
                     **scope, order_number=order.order_number, supplier=order.supplier,
                     status=order.status,
-                ).update(status=action)
+                ).update(**changes)
             else:
-                order.status = action
-                order.save(update_fields=["status"])
+                PurchaseOrder.objects.filter(pk=order.pk).update(**changes)
             message = f"PO-{order.order_number or order.pk} marked {action.lower()}."
         elif action in ("open", "close"):
             message = save_cash(scope, request.user, action, request.data)

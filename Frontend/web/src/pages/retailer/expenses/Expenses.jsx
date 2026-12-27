@@ -1,6 +1,6 @@
+import { useCreateAction } from "../../../components/common/workspace/actions";
 import DownloadButton from "../../../components/common/buttons/DownloadButton";
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import { Alert, Flex, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal, Stack, Text } from "@chakra-ui/react";
 import { FaBan, FaCheck, FaCreditCard, FaEllipsisV, FaPlus, FaStopCircle } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
@@ -68,6 +68,7 @@ function RowActions({ row, disabled, onSaved }) {
 
 function AddAction({ report, disabled, onSaved }) {
   const [open, setOpen] = useState(false);
+  useCreateAction(disabled, setOpen);
   return <>
     <AccentButton leftIcon={<FaPlus />} isDisabled={disabled} onClick={() => setOpen(true)}>{report.action}</AccentButton>
     {open && <ExpenseForm report={report} onSaved={onSaved} close={() => setOpen(false)} />}
@@ -193,9 +194,8 @@ const branchRequests = {
 
 export default function Expenses({ section, title }) {
   const { role } = useAuth();
-  const location = useLocation();
   const report = role === ROLES.ADMIN && section === "expenses-list" ? branchRequests : pages[section];
-  return <ReportPage key={location.key} report={report} title={title} loadReport={loadExpenses}
+  return <ReportPage key={section} report={report} title={title} loadReport={loadExpenses}
     Action={report.payments || report.approvals ? undefined : AddAction} fallback="/dashboard">
     {({ notice, matches }) => <Stack mb={4}>
       {notice && <Alert status="info">{notice}</Alert>}

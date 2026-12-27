@@ -1,6 +1,8 @@
+import ColumnSettings from "./ColumnSettings";
+import { usePreference } from "../workspace/preferences";
 import Pagination from "./Pagination";
 import { useMemo, useState } from "react";
-import { Button, Icon, Table, Thead, Tbody, Tr, Th, Td, Box } from "@chakra-ui/react";
+import { Button, Flex, Icon, Table, Thead, Tbody, Tr, Th, Td, Box } from "@chakra-ui/react";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 
 import {
@@ -18,6 +20,7 @@ import {
 
 const DataTable = ({
   columns = [],
+  tools,
   page = 1,
   paged = false,
   pageSize,
@@ -27,6 +30,18 @@ const DataTable = ({
   emptyMessage = "No records found",
 }) => {
   const [sort, setSort] = useState({ accessor: null, direction: "asc" });
+  const keys = columns.map(column => column.accessor);
+  const [settings, save, failed] = usePreference("columns:" + location.pathname + JSON.stringify(keys), {});
+  const ordered = settings.order
+    ? [...columns].sort((a, b) => settings.order.indexOf(a.accessor) - settings.order.indexOf(b.accessor))
+    : columns;
+  function columnWidth(column) {
+    const width = settings.widths?.[column.accessor];
+    if (!width) return { width: column.width };
+    const size = width + "px";
+    return { width: size, minW: size, maxW: size, whiteSpace: "normal", overflowWrap: "anywhere" };
+  }
+  const visible = ordered.filter(column => !settings.hidden?.includes(column.accessor));
   const sortableColumns = columns.filter((column) => column.sortable !== false && typeof column.Header === "string");
   const sortedData = useMemo(() => {
     if (serverSort || !sort.accessor) return data;
@@ -65,16 +80,22 @@ const DataTable = ({
 
   return (
     <>
+    {(tools || columns.length > 1) && (
+      <Flex justify="end" gap={2} wrap="wrap" mb={2}>
+        {tools}
+        {columns.length > 1 && <ColumnSettings columns={ordered} settings={settings} save={save} failed={failed} />}
+      </Flex>
+    )}
     <Box sx={tableContainer}>
       <Table sx={table}>
         <Thead>
           <Tr>
-            {columns.map((column) => (
+            {visible.map((column) => (
               <Th
                 key={column.accessor}
                 sx={tableHeader}
                 textAlign={column.align || "left"}
-                width={column.width}
+                {...columnWidth(column)}
                 aria-sort={column.ariaSort ?? (sort.accessor === column.accessor ? (sort.direction === "asc" ? "ascending" : "descending") : "none")}
               >
                 {sortableColumns.includes(column) ? (
@@ -104,14 +125,14 @@ const DataTable = ({
           {data.length > 0 ? (
             visibleRows.map((row, index) => (
               <Tr key={index} sx={tableRow}>
-                {columns.map((column) => (
+                {visible.map((column) => (
                   <Td
                     key={column.accessor}
                     data-column={column.accessor}
                     data-label={typeof column.Header === "string" ? column.Header : undefined}
                     sx={tableCell}
                     textAlign={column.align || "left"}
-                    width={column.width}
+                    {...columnWidth(column)}
                   >
                     {column.Cell ? column.Cell(row) : row[column.accessor]}
                   </Td>
@@ -120,7 +141,7 @@ const DataTable = ({
             ))
           ) : (
             <Tr>
-              <Td colSpan={columns.length} sx={tableEmpty}>
+              <Td colSpan={visible.length} sx={tableEmpty}>
                 {emptyMessage}
               </Td>
             </Tr>

@@ -5,7 +5,13 @@ import { retailerRoutes } from "../pages/retailer/routes/retailerRoutes";
 import { retailerPages } from "../pages/retailer/navigation/retailerPages";
 import { lazy, Suspense } from "react";
 import { Center, Spinner } from "@chakra-ui/react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
 import communicationSubmenu from "../pages/platform-owner/communication-center/submenu";
 import { accountMenu } from "../pages/shared/account/menu";
 import supportCenterSubmenu from "../pages/platform-owner/support-center/submenu";
@@ -13,10 +19,18 @@ import auditSecuritySubmenu from "../pages/platform-owner/audit-security/submenu
 
 import platformReportsSubmenu from "../pages/platform-owner/platform-reports/submenu";
 
-const CommunicationCenter = lazy(() => import("../pages/platform-owner/communication-center/CommunicationCenter"));
-const NotificationTemplates = lazy(() => import("../pages/platform-owner/system-settings/notification-templates/NotificationTemplates"));
+const CommunicationCenter = lazy(
+  () =>
+    import("../pages/platform-owner/communication-center/CommunicationCenter"),
+);
+const NotificationTemplates = lazy(
+  () =>
+    import("../pages/platform-owner/system-settings/notification-templates/NotificationTemplates"),
+);
 const Account = lazy(() => import("../pages/shared/account/Account"));
-const SupportCenter = lazy(() => import("../pages/platform-owner/support-center/SupportCenter"));
+const SupportCenter = lazy(
+  () => import("../pages/platform-owner/support-center/SupportCenter"),
+);
 const PlatformReports = lazy(
   () => import("../pages/platform-owner/platform-reports/PlatformReports"),
 );
@@ -29,15 +43,14 @@ const VerifyOTP = lazy(() => import("../pages/Auth/VerifyOTP"));
 const ForgotPassword = lazy(() => import("../pages/Auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../pages/Auth/ResetPassword"));
 
+const Insights = lazy(() => import("../pages/shared/insights/Insights"));
 const Notifications = lazy(
   () => import("../pages/shared/notifications/Notifications"),
 );
 const PlatformSettings = lazy(
   () => import("../pages/platform-owner/system-settings/PlatformSettings"),
 );
-const EmailSettings = lazy(
-  () => import("../pages/shared/email/EmailSettings"),
-);
+const EmailSettings = lazy(() => import("../pages/shared/email/EmailSettings"));
 const Dashboard = lazy(() => import("../pages/shared/dashboard/Dashboard"));
 
 const SubscriptionPlans = lazy(
@@ -75,7 +88,13 @@ const Layout = lazy(() => import("../components/common/layout/Layout"));
 
 function SearchDestination({ component: Page, ...props }) {
   const { state, key } = useLocation();
-  return <Page key={state?.globalSearch ? key : props.section} initialSearch={state?.globalSearch} {...props} />;
+  return (
+    <Page
+      key={state?.globalSearch ? key : props.section}
+      initialSearch={state?.globalSearch}
+      {...props}
+    />
+  );
 }
 
 const AppRoutes = () => {
@@ -94,7 +113,10 @@ const AppRoutes = () => {
 
           <Route path="/login" element={<Login />} />
           <Route path="/verify-otp" element={<VerifyOTP />} />
-          <Route path="/set-password/:token" element={<ResetPassword initialSetup />} />
+          <Route
+            path="/set-password/:token"
+            element={<ResetPassword initialSetup />}
+          />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route
             path="/reset-password/:uid/:token"
@@ -109,17 +131,48 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           >
-            {accountMenu.map(item => (
-              <Route key={item.path} path={item.path} element={<Account key={item.path} item={item} />} />
+            {accountMenu.map((item) => (
+              <Route
+                key={item.path}
+                path={item.path}
+                element={<Account key={item.path} item={item} />}
+              />
             ))}
-            <Route path="/account" element={<Navigate to="/account/profile" replace />} />
-            {[...retailerRoutes, ...inventoryRoutes, ...purchaseRoutes, ...salesRoutes].map(({ path, component: Page, props, roles }) => (
-              <Route key={path} path={path} element={
-                <ProtectedRoute roles={roles}><Page key={path} {...props} /></ProtectedRoute>
-              } />
+            <Route
+              path="/account"
+              element={<Navigate to="/account/profile" replace />}
+            />
+            {[
+              ...retailerRoutes,
+              ...inventoryRoutes,
+              ...purchaseRoutes,
+              ...salesRoutes,
+            ].map(({ path, component: Page, props, roles }) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <ProtectedRoute roles={roles}>
+                    <Page key={path} {...props} />
+                  </ProtectedRoute>
+                }
+              />
             ))}
+            <Route path="/insights" element={
+              <ProtectedRoute roles={["admin", "superadmin"]}><Insights /></ProtectedRoute>
+            } />
+            <Route path="/platform-health" element={
+              <ProtectedRoute roles={["platform_owner"]}><Insights platform /></ProtectedRoute>
+            } />
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path={retailerPages.notifications.path} element={<Notifications />} />
+            <Route
+              path="/notifications/snoozed"
+              element={<Notifications />}
+            />
+            <Route
+              path={retailerPages.notifications.path}
+              element={<Notifications />}
+            />
 
             {/* Platform Owner Routes */}
             <Route
@@ -154,37 +207,73 @@ const AppRoutes = () => {
                 </ProtectedRoute>
               }
             />
-            {communicationSubmenu.map(item => (
-              <Route key={item.id} path={item.path} element={
-                <ProtectedRoute roles={["platform_owner"]}>
-                  <CommunicationCenter key={item.id} section={item} />
-                </ProtectedRoute>
-              } />
+            {communicationSubmenu.map((item) => (
+              <Route
+                key={item.id}
+                path={item.path}
+                element={
+                  <ProtectedRoute roles={["platform_owner"]}>
+                    <CommunicationCenter key={item.id} section={item} />
+                  </ProtectedRoute>
+                }
+              />
             ))}
-            <Route path="/settings/notification-templates" element={
-              <ProtectedRoute roles={["platform_owner"]}><NotificationTemplates /></ProtectedRoute>
-            } />
-            <Route path="/settings/email" element={
-              <ProtectedRoute roles={["platform_owner"]}><EmailSettings key="platform" /></ProtectedRoute>
-            } />
-            {supportCenterSubmenu.map(item => (
-              <Route key={item.id} path={item.path} element={
+            <Route
+              path="/settings/notification-templates"
+              element={
                 <ProtectedRoute roles={["platform_owner"]}>
-                  <SupportCenter key={item.id} section={item} />
+                  <NotificationTemplates />
                 </ProtectedRoute>
-              } />
+              }
+            />
+            <Route
+              path="/settings/email"
+              element={
+                <ProtectedRoute roles={["platform_owner"]}>
+                  <EmailSettings key="platform" />
+                </ProtectedRoute>
+              }
+            />
+            {supportCenterSubmenu.map((item) => (
+              <Route
+                key={item.id}
+                path={item.path}
+                element={
+                  <ProtectedRoute roles={["platform_owner"]}>
+                    <SupportCenter key={item.id} section={item} />
+                  </ProtectedRoute>
+                }
+              />
             ))}
-            <Route path="/support/open" element={<Navigate to="/support/tickets?status=open" replace />} />
-            <Route path="/support/in-progress" element={<Navigate to="/support/tickets?status=in_progress" replace />} />
-            <Route path="/support/closed" element={<Navigate to="/support/tickets?status=closed" replace />} />
-            <Route path="/support/categories" element={<Navigate to="/support/analytics" replace />} />
+            <Route
+              path="/support/open"
+              element={<Navigate to="/support/tickets?status=open" replace />}
+            />
+            <Route
+              path="/support/in-progress"
+              element={
+                <Navigate to="/support/tickets?status=in_progress" replace />
+              }
+            />
+            <Route
+              path="/support/closed"
+              element={<Navigate to="/support/tickets?status=closed" replace />}
+            />
+            <Route
+              path="/support/categories"
+              element={<Navigate to="/support/analytics" replace />}
+            />
             {platformReportsSubmenu.map(({ id, label, path }) => (
               <Route
                 key={id}
                 path={path}
                 element={
                   <ProtectedRoute roles={["platform_owner"]}>
-                    <SearchDestination component={PlatformReports} section={id} title={label} />
+                    <SearchDestination
+                      component={PlatformReports}
+                      section={id}
+                      title={label}
+                    />
                   </ProtectedRoute>
                 }
               />

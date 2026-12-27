@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
-import { Box, Flex, Grid, Heading, Stack } from "@chakra-ui/react";
+import { Box, Flex, Grid, Stack } from "@chakra-ui/react";
 import {
   FaBoxes,
   FaCalendarAlt,
   FaChartBar,
   FaChartLine,
+  FaArrowRight,
   FaChartPie,
   FaFileInvoice,
   FaRupeeSign,
@@ -331,6 +332,20 @@ function Details({ data, access }) {
   );
 }
 
+function InsightsButton({ branch }) {
+  return (
+    <AccentButton
+      as={Link}
+      to={branch ? "/insights?branch=" + branch : "/insights"}
+      leftIcon={<FaChartLine />}
+      rightIcon={<FaArrowRight />}
+      sx={panels.headerButton}
+    >
+      Business insights
+    </AccentButton>
+  );
+}
+
 function AdminDashboard({ branch }) {
   const { branding, notifications } = useOutletContext();
   const [version, refresh] = useState(0);
@@ -369,6 +384,7 @@ function AdminDashboard({ branch }) {
     <Box minW={0}>
       <PageHeader
         title="Dashboard"
+        titleAction={<InsightsButton branch={branch} />}
         subtitle={
           branding.name +
           " · " +
@@ -380,14 +396,14 @@ function AdminDashboard({ branch }) {
       >
         <Flex wrap="wrap" gap={spacing.md}>
           <RefreshButton loading={loading} onClick={reload} />
-          <AccentButton
+          <OutlineButton
             as={Link}
             to="/reports/sales"
             leftIcon={<FaChartBar />}
             sx={panels.headerButton}
           >
             Sales Reports
-          </AccentButton>
+          </OutlineButton>
         </Flex>
       </PageHeader>
       {!result ? (
@@ -477,8 +493,11 @@ export default function RetailerDashboard() {
     <AdminDashboard key={branch} branch={branch} />
   ) : (
     <Box sx={dashboard.dashboardWrapper}>
-      <Heading sx={dashboard.dashboardTitle}>Dashboard</Heading>
-      <Text sx={dashboard.dashboardSubtitle}>Welcome back 👋</Text>
+      <PageHeader
+        title="Dashboard"
+        subtitle="Welcome back 👋"
+        titleAction={role === ROLES.ADMIN && <InsightsButton />}
+      />
       {role === ROLES.ADMIN && <QuickReorder collapseWhenEmpty />}
     </Box>
   );

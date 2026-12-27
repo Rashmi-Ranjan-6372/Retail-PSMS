@@ -191,3 +191,16 @@ export function invoiceDateTime(invoice) {
 export function previousTotal(rows) {
   return rows.reduce((sum, row) => sum + Math.round(Number(row.outstanding) * 100), 0) / 100;
 }
+
+export function estimatedProfit(allocations, total) {
+  if (!allocations.length || !Number.isFinite(total) || total < 0) return null;
+  let cost = 0;
+  for (const allocation of allocations) {
+    if (!allocation.parts.length) return null;
+    for (const { batch, units } of allocation.parts) {
+      if (batch.purchase_price == null || !Number.isFinite(Number(batch.purchase_price))) return null;
+      cost += Math.round(Number(batch.purchase_price) * 100) * units;
+    }
+  }
+  return (Math.round(total * 100) - cost) / 100;
+}

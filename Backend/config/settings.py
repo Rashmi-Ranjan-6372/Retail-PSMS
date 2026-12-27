@@ -85,6 +85,7 @@ INSTALLED_APPS = [
 # ============================================================
 
 MIDDLEWARE = [
+    "reports.monitor.RequestTiming",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -359,6 +360,10 @@ CELERY_BEAT_SCHEDULE = {
     },
     "retailer-settings-backups": {
         "task": "settings.tasks.run_settings_backups",
+        "schedule": 60.0,
+    },
+    "notification-delivery": {
+        "task": "notifications.tasks.deliver_notifications",
         "schedule": 60.0,
     },
     "check-expiring-subscriptions": {

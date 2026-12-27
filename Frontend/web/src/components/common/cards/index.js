@@ -5,3 +5,5 @@ export { default as ModalCard } from "./ModalCard";
 export { default as ProfileCard } from "./ProfileCard";
 export { default as InsightCard } from "./InsightCard";
 export { default as StatCard } from "./StatCard";
+
+export { default as NotificationCard } from "./NotificationCard";

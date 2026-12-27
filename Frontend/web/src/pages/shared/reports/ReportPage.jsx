@@ -1,3 +1,5 @@
+import { restoreReportFilters } from "../../../utils/reporting";
+import SavedFilters from "../../../components/common/workspace/SavedFilters";
 import { useEffect, useState } from "react";
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { FaFileExport, FaPrint } from "react-icons/fa";
@@ -230,6 +232,7 @@ function ReportContent({
             </Text>
           </Flex>
           <DataTable
+            tools={!report.overall && <SavedFilters filters={filters} scope={report.filename} apply={saved => update(restoreReportFilters(saved))} />}
             columns={report.tableColumns ?? columnsFor(report, actions)}
             data={matches}
             emptyMessage={

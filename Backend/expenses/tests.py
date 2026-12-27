@@ -74,6 +74,7 @@ class ExpenseTests(TestCase):
         alerts = self.client.get("/notifications/").data["data"]
         self.assertEqual(len(alerts), 2)
         self.assertEqual(alerts[0]["notification_type"], "expense_request")
+        self.assertEqual(alerts[0]["expense"], row["id"])
         self.assertIn("Second", alerts[0]["message"])
         queue = "/expenses/?status=pending_approval"
         rows = self.client.get(queue).data["data"]
@@ -82,6 +83,7 @@ class ExpenseTests(TestCase):
         self.assertEqual(self.client.post(f"/expenses/{rows[1]['id']}/cancel/",
                                           {"cancellation_reason": "Duplicate"}).status_code, 200)
         self.assertEqual(self.client.get(queue).data["data"], [])
+        self.assertEqual(self.client.get("/notifications/unread-count/").data["data"]["resolved"], 2)
 
     def test_month_end(self):
         schedule = RecurringExpense(frequency="monthly", start_date=date(2026, 1, 31), next_run_date=date(2026, 1, 31))

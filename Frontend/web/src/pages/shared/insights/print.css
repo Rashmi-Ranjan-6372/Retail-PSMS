@@ -1,0 +1,11 @@
+@media print {
+  body:has(#business-summary) * { visibility: hidden; }
+  #business-summary, #business-summary * { visibility: visible !important; color: black !important; }
+  #business-summary { position: fixed; inset: 0; background: white; padding: 1cm; }
+  body:has(#business-summary) *:has(#business-summary) {
+    transform: none !important;
+    backdrop-filter: none !important;
+    animation: none !important;
+    overflow: visible !important;
+  }
+}

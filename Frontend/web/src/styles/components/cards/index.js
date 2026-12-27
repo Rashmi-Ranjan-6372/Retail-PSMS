@@ -6,3 +6,4 @@ export * from "./modalCard";
 export * from "./profileCard";
 export * from "./insightCard";
 export * from "./emptyStateCard";
+export * from "./notificationCard";

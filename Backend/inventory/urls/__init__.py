@@ -1,3 +1,4 @@
+from inventory.views.insights import InsightsView
 from inventory.views.operations import OperationsView
 from django.urls import path
 from inventory.views.access import InventoryAccessView
@@ -22,6 +23,7 @@ from . import (
 
 urlpatterns = [path("access/", InventoryAccessView.as_view(), name="inventory-access")]
 urlpatterns.append(path("operations/", OperationsView.as_view()))
+urlpatterns.append(path("insights/", InsightsView.as_view()))
 for url_module in (
     expiry_damage_urls,
     payment_urls,

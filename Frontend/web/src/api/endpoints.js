@@ -112,6 +112,8 @@ export const ENDPOINTS = {
     STOCK_ADJUSTMENTS: "/inventory/stock-adjustments/",
     STOCK_ADJUSTMENT: (id) => `/inventory/stock-adjustments/${id}/`,
     INVENTORY_ACCESS: "/inventory/access/",
+    INSIGHTS: "/inventory/insights/",
+    PLATFORM_HEALTH: "/reports/platform-health/",
     STOCK_BATCHES: "/inventory/stock-batches/",
     STOCK_BATCH: (id) => `/inventory/stock-batches/${id}/`,
     STOCK_TRANSACTIONS: "/inventory/stock-transactions/",
@@ -197,11 +199,14 @@ export const ENDPOINTS = {
 
     // Notifications
     NOTIFICATIONS: "/notifications/",
+    NOTIFICATION_CHANGE: "/notifications/change/",
+    NOTIFICATION_PREFERENCES: "/notifications/preferences/",
     NOTIFICATION_UNREAD_COUNT: "/notifications/unread-count/",
     MARK_ALL_NOTIFICATIONS_READ: "/notifications/mark-all-read/",
     NOTIFICATION: (id) => `/notifications/${id}/`,
     MARK_NOTIFICATION_READ: (id) => `/notifications/${id}/read/`,
     DELETE_NOTIFICATION: (id) => `/notifications/${id}/delete/`,
+    BULK_DELETE_NOTIFICATIONS: "/notifications/bulk-delete/",
 
     // Expenses
     RECURRING_EXPENSES: "/expenses/recurring/",

@@ -68,6 +68,70 @@ class InventoryTests(TestCase):
             branch=self.source.pk, product=product.pk, batch=self.batch.pk
         )
 
+    def test_insights_stock_timeline_and_profit(self):
+        url = "/inventory/insights/"
+        body = self.sale_input()
+        self.client.post("/inventory/sales/", body, format="json")
+        def rows(section, **params):
+            result = self.client.get(url, dict(section=section, branch=self.source.pk, **params))
+            self.assertEqual(result.status_code, 200, result.data)
+            return result.data["rows"]
+        self.assertEqual(rows("runway")[0]["days_left"], 45)
+        self.assertEqual(rows("recall", batch="a1")[0]["sold"], 4)
+        timeline = rows("timeline", customer=body["customer"])
+        sale = next(row for row in timeline if row["event"] == "Sale")
+        self.assertEqual(sale["lines"][0]["qty"], 4)
+        self.assertEqual(sale["outstanding"], 17)
+        self.assertEqual(sum(map(sum, rows("heatmap"))), 1)
+        self.assertNotIn("profit", rows("daily")[0])
+        self.assertEqual(rows("leakage")[0]["amount"], 2)
+        self.assertEqual(self.client.get(url, {"branch": self.target.pk}).status_code, 403)
+        for section in ("comparison", "goals", "transfers"):
+            self.assertEqual(self.client.get(url, {"section": section}).status_code, 403)
+        self.assertEqual(self.client.post(url, dict(action="lost", product="Example", unit="pack", quantity=3)).status_code, 200)
+        self.assertEqual(rows("lost")[0]["quantity"], 3)
+        owner = User.objects.create(username="owner", role="superadmin", retailer=self.source.retailer)
+        self.client.force_authenticate(owner)
+        self.assertEqual(rows("summary")[0]["profit"], 2)
+        self.assertEqual(len(rows("comparison")), 2)
+        self.client.post(url, dict(action="goals", branch=self.source.pk, sales=500, profit=50))
+        self.assertEqual(rows("goals")[0]["target"], 500)
+
+    def test_purchase_and_stock_insights(self):
+        data = self.purchase_input()
+        self.client.post("/inventory/purchases/", data, format="json")
+        def rows(section, **params):
+            return self.client.get("/inventory/insights/", dict(section=section, branch=self.source.pk, **params)).data["rows"]
+        self.assertEqual(rows("prices", product=self.batch.product_id)[0]["pack_cost"], 10.25)
+        self.assertEqual(rows("suppliers")[0]["supplier"], "Wholesale")
+        self.assertEqual(rows("returns")[0]["batch"], "B1")
+        self.assertEqual(len(rows("expiry")), 2)
+        StockBatch.objects.filter(pk=self.batch.pk).update(created_at=timezone.now() - timedelta(days=95))
+        self.assertEqual(rows("dead")[0]["batch"], "A1")
+        self.assertEqual(self.client.get("/reports/platform-health/").status_code, 403)
+        admin = User.objects.create(username="platform", is_superuser=True, role="platform_owner")
+        self.client.force_authenticate(admin)
+        for section in ("api", "jobs", "onboarding", "retailers", "decline", "backups"):
+            result = self.client.get("/reports/platform-health/", {"section": section})
+            self.assertEqual(result.status_code, 200, result.data)
+
+    def test_transfer_suggestions_preserve_source_minimum(self):
+        owner = User.objects.create(username="owner", role="superadmin", retailer=self.source.retailer)
+        self.client.force_authenticate(owner)
+        product = self.batch.product
+        product.minimum_stock = 10
+        product.reorder_quantity = 20
+        product.save()
+        StockBatch.objects.create(branch=self.target, retailer=self.source.retailer,
+            product=product, quantity=17, available_qty=17, expiry_date=self.batch.expiry_date,
+            batch_no="T1", sale_price=6, purchase_price=5, mrp=7)
+        result = self.client.get("/inventory/insights/", {"section": "transfers", "branch": self.source.pk})
+        self.assertEqual(result.data["rows"][0]["transfer"], 7)
+        for limit, count in [(0, 1), (1, 0)]:
+            SubscriptionPlan.objects.filter(pk=self.plan.pk).update(max_branches=limit)
+            result = self.client.get("/inventory/insights/", {"section": "transfers", "branch": self.source.pk})
+            self.assertEqual(len(result.data["rows"]), count)
+
     def test_reorder_threshold_and_branch_isolation(self):
         from inventory.models import PurchaseOrder
 

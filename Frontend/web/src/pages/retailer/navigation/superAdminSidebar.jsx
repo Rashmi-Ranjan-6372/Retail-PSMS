@@ -177,6 +177,7 @@ const superAdminSidebar = [
     children: settingsMenu,
   },
   adminSidebar.find((item) => item.id === "subscriptions"),
+  adminSidebar.find((item) => item.id === "notifications"),
   supportMenu,
 ];
 
@@ -184,6 +185,8 @@ const superAdminSidebar = [
 const available = new Set([
   "/dashboard",
   "/subscriptions/mine",
+  "/notifications/snoozed",
+  "/account/notifications",
   ...[
     ...supportMenu.children,
     ...expenseMenu,

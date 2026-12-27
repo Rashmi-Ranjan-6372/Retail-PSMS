@@ -20,6 +20,8 @@ class StockCount(BranchRecord):
 
 
 class PurchaseOrder(BranchRecord):
+    ordered_at = models.DateTimeField(null=True)
+    received_at = models.DateTimeField(null=True)
     # Lines for one supplier share the first line's ID. Legacy orders use their own ID.
     order_number = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
     supplier = models.ForeignKey("masters.Supplier", on_delete=models.PROTECT)
@@ -55,3 +57,18 @@ class OrderSchedule(BranchRecord):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["branch"], name="one_order_schedule_per_branch")]
+
+
+class LostSale(BranchRecord):
+    product = models.CharField(max_length=160)
+    quantity = models.PositiveIntegerField()
+    unit = models.CharField(max_length=8, choices=[("pack", "Pack"), ("piece", "Piece")])
+
+
+class MonthlyGoal(BranchRecord):
+    month = models.DateField()
+    sales = models.DecimalField(max_digits=14, decimal_places=2)
+    profit = models.DecimalField(max_digits=14, decimal_places=2)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["branch", "month"], name="branch_month_goal")]

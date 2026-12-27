@@ -1,3 +1,4 @@
+import { BsArrowRight } from "react-icons/bs";
 import {
   Box, Button, IconButton, Popover, PopoverBody, PopoverContent, PopoverTrigger, Portal,
 } from "@chakra-ui/react";
@@ -10,10 +11,10 @@ import { notificationButton } from "../../../styles/components/buttons";
 import NotificationList from "./NotificationList";
 
 export default function NotificationBell({ notifications }) {
-  const { unreadCount, load, preferences } = notifications;
+  const { unreadCount, refresh, preferences } = notifications;
 
   return (
-    <Popover placement="bottom-end" onOpen={() => load()} isLazy>
+    <Popover placement="bottom-end" onOpen={refresh} isLazy lazyBehavior="keepMounted">
       {({ onClose }) => (
         <>
           <Box sx={navbar.notificationWrapper}>
@@ -33,7 +34,7 @@ export default function NotificationBell({ notifications }) {
             <PopoverContent w="min(24rem, calc(100vw - 2rem))" zIndex="popover" aria-label="Recent notifications">
               <PopoverBody p={3} maxH="min(70dvh, 32rem)" overflowY="auto">
                 <NotificationList notifications={notifications} limit={preferences.limit} onNavigate={onClose} />
-                <Button as={Link} to="/notifications" variant="link" size="sm" mt={3} onClick={onClose}>
+                <Button rightIcon={<BsArrowRight />} as={Link} to="/notifications" variant="link" size="sm" mt={3} onClick={onClose}>
                   View all notifications
                 </Button>
               </PopoverBody>

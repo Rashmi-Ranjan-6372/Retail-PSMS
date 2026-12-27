@@ -3,10 +3,11 @@ import logging
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Max, Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from notifications.models import Notification
+from notifications.models import Notification, NotificationPreferences
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -146,6 +147,7 @@ def create_retailer_notification(
     notification_type="general",
     priority="normal",
     branch=None,
+    expense=None,
 ):
 
     validate_branch(branch, retailer)
@@ -158,6 +160,7 @@ def create_retailer_notification(
 
         notification = Notification.objects.create(
             scope="retailer",
+            expense=expense,
             retailer=retailer,
             branch=branch,
             recipient=user,
@@ -216,10 +219,9 @@ def create_notification_for_all_retailer_users(
 @transaction.atomic
 def mark_notification_as_read(notification_id, user):
 
-    notification = Notification.objects.filter(
-        id=notification_id,
-        recipient=user,
-    ).first()
+    notification = (
+        get_user_notifications(user, "all").filter(pk=notification_id).first()
+    )
 
     if notification is None:
         raise ValidationError("Notification not found.")
@@ -247,12 +249,14 @@ def mark_notification_as_read(notification_id, user):
 @transaction.atomic
 def mark_all_notifications_as_read(user):
 
-    return Notification.objects.filter(
-        recipient=user,
-        is_read=False,
-    ).update(
-        is_read=True,
-        read_at=timezone.now(),
+    return (
+        get_user_notifications(user)
+        .filter(is_read=False)
+        .update(
+            updated_at=timezone.now(),
+            is_read=True,
+            read_at=timezone.now(),
+        )
     )
 
 
@@ -263,15 +267,15 @@ def mark_all_notifications_as_read(user):
 
 def delete_notification(notification_id, user):
 
-    notification = Notification.objects.filter(
-        id=notification_id,
-        recipient=user,
-    ).first()
+    notification = (
+        get_user_notifications(user, "all").filter(pk=notification_id).first()
+    )
 
     if notification is None:
         raise ValidationError("Notification not found.")
 
-    notification.delete()
+    notification.deleted_at = timezone.now()
+    notification.save(update_fields=["deleted_at", "updated_at"])
 
     return True
 
@@ -282,28 +286,45 @@ def delete_notification(notification_id, user):
 
 
 def get_unread_notification_count(user):
-
-    return Notification.objects.filter(
-        recipient=user,
-        is_read=False,
-    ).count()
+    return get_user_notifications(user).filter(is_read=False).count()
 
 
-# =====================================================
-# GET USER NOTIFICATIONS
-# =====================================================
-
-
-def get_user_notifications(user):
-
-    return (
-        Notification.objects.filter(
-            recipient=user,
-        )
-        .select_related(
-            "retailer",
-            "branch",
-            "recipient",
-        )
-        .order_by("-created_at")
+def get_user_notifications(user, folder="inbox"):
+    rows = (
+        Notification.objects.filter(recipient=user, in_app=True)
+        .select_related("retailer", "branch", "recipient", "pause")
+        .order_by("-pinned", "-created_at")
     )
+    if folder == "trash":
+        return rows.filter(deleted_at__isnull=False)
+    rows = rows.filter(deleted_at=None)
+    if folder == "all":
+        return rows
+    if folder == "archive":
+        return rows.filter(archived=True)
+    rows = rows.filter(archived=False)
+    if folder == "snoozed":
+        return rows.filter(snoozed_until__gt=timezone.now())
+    # A due reminder returns near the top even if the original message is old.
+    return (
+        rows.exclude(snoozed_until__gt=timezone.now())
+        .alias(received=Coalesce("snoozed_until", "created_at"))
+        .order_by("-pinned", "-received")
+    )
+
+
+def notification_summary(user):
+    pending = Q(expense__isnull=False) | Q(pause__isnull=False)
+    summary = get_user_notifications(user).aggregate(
+        unread_count=Count("pk", filter=Q(is_read=False)),
+        resolved_count=Count("pk", filter=Q(resolved=True)),
+        pending=Count("pk", filter=pending & Q(resolved=False)),
+        total=Count("pk"),
+    )
+    summary["resolved"] = summary.pop("resolved_count")
+    summary["latest"] = Notification.objects.filter(recipient=user).aggregate(
+        latest=Max("updated_at")
+    )["latest"]
+    prefs = NotificationPreferences.objects.filter(user=user).first()
+    summary["quiet"] = bool(prefs and prefs.quiet())
+    return summary

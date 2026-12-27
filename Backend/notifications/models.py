@@ -48,6 +48,15 @@ class Notification(models.Model):
     message = models.TextField()
     notification_type = models.CharField(max_length=50,choices=NOTIFICATION_TYPES,default="general",)
     priority = models.CharField(max_length=20,choices=PRIORITY_CHOICES,default="normal",)
+    pinned = models.BooleanField(default=False)
+    archived = models.BooleanField(default=False)
+    resolved = models.BooleanField(default=False)
+    snoozed_until = models.DateTimeField(null=True, blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    in_app = models.BooleanField(default=True)
+    email_pending = models.BooleanField(default=False, db_index=True)
+    expense = models.ForeignKey("expenses.Expense", null=True, blank=True, on_delete=models.SET_NULL)
+    pause = models.ForeignKey("subscriptions.SubscriptionPause", null=True, blank=True, on_delete=models.SET_NULL)
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True,blank=True,)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -121,3 +130,19 @@ class Notification(models.Model):
     def __str__(self):
 
         return f"{self.title} - {self.recipient}"
+
+
+class NotificationPreferences(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    channels = models.JSONField(default=dict, blank=True)
+    quiet_start = models.TimeField(null=True, blank=True)
+    quiet_end = models.TimeField(null=True, blank=True)
+
+    def quiet(self):
+        start, end = self.quiet_start, self.quiet_end
+        if not start or not end:
+            return False
+        now = timezone.localtime().time()
+        if start < end:
+            return start <= now < end
+        return now >= start or now < end

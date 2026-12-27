@@ -1,3 +1,4 @@
+import { usePreference } from "../../../components/common/workspace/preferences";
 import { responsiveForm, fieldGrid } from "../../../styles/components/forms";
 import { AccentButton, OutlineButton } from "../../../components/common/buttons";
 import { formButton } from "../../../styles/components/buttons";
@@ -72,12 +73,30 @@ function Lookup({ field, input, choices }) {
 export default function MasterForm({ section, row, onClose, onSaved, lookupOptions, invoiceBranch }) {
   const { user } = useAuth();
   const { fields, singular } = catalog[section];
+  const canDraft = !row.id && !invoiceBranch && !row.copied && !lookupOptions;
+  const [draft, saveDraft, failed] = usePreference("draft:" + section, null, true);
+  const [recovering, setRecovering] = useState(() => Boolean(canDraft && draft));
   const [packs, setPacks] = useState(row.variants ?? []);
   const [values, setValues] = useState(() => initialValues(fields, row));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [branch, setBranch] = useState("");
   const chooseBranch = section === "suppliers" && !user.branch && !row.id && !invoiceBranch;
+
+  function change(changes) {
+    if (canDraft) saveDraft({ values, packs, branch, ...changes });
+    if (changes.values) setValues(changes.values);
+    if (changes.packs) setPacks(changes.packs);
+    if (changes.branch !== undefined) setBranch(changes.branch);
+  }
+
+  function discard() {
+    setRecovering(false);
+    saveDraft(null);
+    setValues(initialValues(fields, row));
+    setBranch("");
+    setPacks([]);
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -96,6 +115,7 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
         data.invoice_scan = invoiceBranch.scanId;
       }
       const response = await save(section, row.id, data);
+      if (canDraft) saveDraft(null);
       onSaved(response.data?.data);
     } catch (err) {
       const errors = err.response?.data?.variants;
@@ -109,6 +129,21 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
       }
       setSaving(false);
     }
+  }
+
+  if (recovering) {
+    return (
+      <AppModal isOpen title={"Resume " + singular.toLowerCase() + " draft?"} onClose={onClose}
+        footer={<>
+          <OutlineButton sx={formButton} onClick={discard}>Discard draft</OutlineButton>
+          <AccentButton sx={formButton} onClick={() => {
+            change(draft);
+            setRecovering(false);
+          }}>Restore draft</AccentButton>
+        </>}>
+        An unfinished draft is saved in this tab. Close this window to keep it for later.
+      </AppModal>
+    );
   }
 
   return (
@@ -133,6 +168,11 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
       }
     >
       <Stack sx={responsiveForm} as="form" id="master-editor" spacing={4} onSubmit={submit}>
+        {canDraft && draft && <Alert status={failed ? "warning" : "info"} flexWrap="wrap" gap={2}>
+          {failed ? "Draft storage unavailable." : "Draft saved in this tab."}
+          <OutlineButton sx={formButton} type="button" onClick={discard}>Discard draft</OutlineButton>
+        </Alert>}
+        {row.copied && <Alert status="info">Review this copy and enter unique details before saving.</Alert>}
         {invoiceBranch && <Box fontWeight="semibold">Branch: {invoiceBranch.name}</Box>}
         <Grid {...fieldGrid}>
           {fields
@@ -157,7 +197,7 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
                 onChange: (e) => {
                   const value =
                     type === "checkbox" ? e.target.checked : e.target.value;
-                  setValues((prev) => ({ ...prev, [key]: value }));
+                  change({ values: { ...values, [key]: value } });
                 },
               };
               if (type === "checkbox")
@@ -208,13 +248,13 @@ export default function MasterForm({ section, row, onClose, onSaved, lookupOptio
                 label: "Branch",
                 isRequired: true,
                 value: branch,
-                onChange: (e) => setBranch(e.target.value),
+                onChange: (e) => change({ branch: e.target.value }),
               }}
             />
           )}
         </Grid>
         {section === "products" && (
-          <PackagingEditor packs={packs} onChange={setPacks} />
+          <PackagingEditor packs={packs} onChange={next => change({ packs: next })} />
         )}
         {error && (
           <Alert status="error" role="alert">

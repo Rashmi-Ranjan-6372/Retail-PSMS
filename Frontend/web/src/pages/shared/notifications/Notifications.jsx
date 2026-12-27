@@ -1,20 +1,14 @@
-import { useEffect } from "react";
-import { Box } from "@chakra-ui/react";
-import { useOutletContext } from "react-router-dom";
-
+import PageNavigation from "../../../components/common/layout/PageNavigation";
+import { useLocation, useOutletContext } from "react-router-dom";
 import NotificationList from "../../../components/common/layout/NotificationList";
 
 export default function Notifications() {
   const { notifications } = useOutletContext();
-  const { load } = notifications;
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
+  const { pathname } = useLocation();
   return (
-    <Box maxW="48rem">
+    <>
+      <PageNavigation fallback={pathname === "/notifications/snoozed" ? "/notifications" : "/dashboard"} />
       <NotificationList notifications={notifications} />
-    </Box>
+    </>
   );
 }

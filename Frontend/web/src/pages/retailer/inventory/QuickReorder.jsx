@@ -3,7 +3,7 @@ import { Alert, Box, Button, Checkbox, Flex, Icon, Select, Stack, Text, useToast
 import { FiAlertCircle, FiAlertTriangle, FiBell, FiChevronDown, FiChevronUp, FiClock, FiRefreshCw, FiShoppingCart } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import api from "../../../api/api";
-import { AppModal, TextInput } from "../../../components/common";
+import { AppModal, PrimaryButton, StatusBadge, TextInput } from "../../../components/common";
 import { money } from "../../shared/reports/metrics";
 import { errorText } from "../../shared/records/errorText";
 import useAuth from "../../../hooks/useAuth";
@@ -16,14 +16,29 @@ const keyOf = row => row.product_id + "/" + row.unit;
 export function Availability({ row, disabled }) {
   const context = useContext(StockContext);
   const item = context?.items.get(row.product + "/" + row.stock_unit);
-  if (!item || String(context.branch) !== String(row.branch)) return row.status;
-  return <Stack spacing={1}>
-    <Text fontSize="sm" color={item.available ? "orange.500" : "red.500"}>
-      {item.available ? "Low stock" : "Out of stock"}
-    </Text>
-    {item.pending ? <Text>PO-{item.pending} ({item.status})</Text> :
-      <Button size="xs" colorScheme="teal" isDisabled={disabled} onClick={() => context.open([item])}>Reorder</Button>}
-  </Stack>;
+  if (!item || String(context.branch) !== String(row.branch)) {
+    return row.status === "Available" ? <StatusBadge status="success" textTransform="none">{row.status}</StatusBadge> : row.status;
+  }
+
+  return (
+    <Flex align="center" justify="space-between" wrap="wrap" gap={2} minW={{ base: "auto", xl: "215px" }}>
+      <StatusBadge status={item.available ? "warning" : "danger"} textTransform="none">
+        {item.available ? "Low stock" : "Out of stock"}
+      </StatusBadge>
+      {item.pending ? (
+        <Text fontSize="xs" fontWeight="semibold">PO-{item.pending} ({item.status})</Text>
+      ) : (
+        <PrimaryButton
+          sx={{ width: "auto", h: 8, px: 3, fontSize: "xs", boxShadow: "sm" }}
+          leftIcon={<FiShoppingCart size={15} />}
+          isDisabled={disabled}
+          onClick={() => context.open([item])}
+        >
+          Reorder
+        </PrimaryButton>
+      )}
+    </Flex>
+  );
 }
 
 function Review({ data, initial, close, saved }) {
@@ -89,6 +104,9 @@ function Review({ data, initial, close, saved }) {
             onChange={e => update(item, { selected: e.target.checked })}>
             <strong>{item.product}</strong> · {item.available} available ({item.unit})
           </Checkbox>
+          {item.transfer_qty > 0 && <Alert status="info">
+            Before buying, check a transfer of up to {item.transfer_qty} from {item.transfer_from}.
+          </Alert>}
           {item.selected && <>
             <Text fontSize="sm">Suggested quantity {item.suggested}
               {item.last_supplier && " · Last supplier " + data.suppliers[item.last_supplier]}

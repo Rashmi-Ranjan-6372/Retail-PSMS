@@ -275,7 +275,7 @@ def create_expense(
             raise ValidationError("No active retailer owner is available to review this request.")
         create_retailer_notification(
             retailer=user.retailer, branch=expense.branch, recipients=owners,
-            notification_type="expense_request", title="Expense awaiting approval",
+            expense=expense, notification_type="expense_request", title="Expense awaiting approval",
             message=(
                 f"{user.username} requested ₹{expense.total_amount:,.2f} for {expense.title} "
                 f"at {expense.branch.name} ({expense.expense_number})."

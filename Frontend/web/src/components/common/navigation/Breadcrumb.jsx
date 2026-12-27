@@ -1,3 +1,4 @@
+import { notificationPages } from "../../../pages/shared/notifications/pages";
 import { supportMenu } from "../../../pages/retailer/support/menu";
 import { inventoryMenu, purchaseMenu, salesMenu, reportMenu } from "../../../pages/retailer/navigation/adminSidebar";
 import { settingsMenu, backupMenu, backups } from "../../../pages/retailer/settings/menu";
@@ -47,6 +48,7 @@ const Breadcrumbs = ({ mb = 6 }) => {
 
   const group = [
     ["Account", accountMenu],
+    ["Notifications", notificationPages],
     ["Masters", masterMenu],
     ...(role === ROLES.SUPER_ADMIN ? [["Audit & Security", retailerAuditMenu]] : []),
     ["User Management", userMenu],
@@ -65,6 +67,7 @@ const Breadcrumbs = ({ mb = 6 }) => {
   ].find(([, items]) => items.some(item => item.path === location.pathname));
   const current = group?.[1].find(item => item.path === location.pathname);
   const segments = location.pathname.split("/").filter(Boolean);
+  if (current === notificationPages[0]) segments.push("inbox");
   const pathnames = group?.[1] === backupMenu ? segments.slice(1) : segments;
 
   return (

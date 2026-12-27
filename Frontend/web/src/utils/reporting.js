@@ -4,6 +4,20 @@ export function localDay(timestamp) {
     .map(value => String(value).padStart(2, "0")).join("-");
 }
 
+export const datePresets = [
+  "Today",
+  "Yesterday",
+  "Last 7 days",
+  "Last 30 days",
+  "This month",
+  "Last month",
+];
+
+export function restoreReportFilters(filters, now = new Date()) {
+  if (!datePresets.includes(filters.range)) return filters;
+  return { ...filters, ...dateRange(filters.range, now) };
+}
+
 export function dateRange(preset, now = new Date()) {
   const start = new Date(now);
   const end = new Date(now);

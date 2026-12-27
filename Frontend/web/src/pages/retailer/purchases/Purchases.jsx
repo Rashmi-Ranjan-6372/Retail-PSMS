@@ -1,3 +1,4 @@
+import InsightLinks from "../../shared/insights/InsightLinks";
 import { useNavigate, useParams } from "react-router-dom";
 import ReportPage from "../../shared/reports/ReportPage";
 import { loadInventory } from "../inventory/inventoryApi";
@@ -26,7 +27,10 @@ export default function Purchases({ section, title }) {
   return (
     <ReportPage title={title} report={reports[section]} loadReport={loadInventory}
       Action={PurchaseAction} fallback={section === "purchases-list" ? "/dashboard" : "/purchases"}>
-      {({ access, notice }) => <PlanSummary access={access} notice={notice} />}
+      {({ access, notice }) => <>
+        <PlanSummary access={access} notice={notice} />
+        {section === "purchases-list" && <InsightLinks sections={["suppliers", "returns"]} />}
+      </>}
     </ReportPage>
   );
 }

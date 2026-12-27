@@ -1,3 +1,4 @@
+import SavedFilters from "../../../components/common/workspace/SavedFilters";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -117,6 +118,7 @@ export default function RecordList({
   loadRows,
   changeActive,
   Editor,
+  copyRecord,
   onView,
   DetailSection,
   canManage = () => true,
@@ -241,6 +243,7 @@ export default function RecordList({
           record={row}
           editLabel={"Edit " + singular.toLowerCase()}
           onView={row.deleted_at ? setDetails : (onView ?? setDetails)}
+          onCopy={copyRecord && canManage(row) && row.is_active ? source => setEditor(copyRecord(source)) : undefined}
           onEdit={canManage(row) && row.is_active ? setEditor : undefined}
           onDeactivate={canManage(row) ? setTarget : undefined}
           onReactivate={canManage(row) ? setTarget : undefined}
@@ -319,6 +322,7 @@ export default function RecordList({
         <TableLoader rows={6} />
       ) : (
         <DataTable
+          tools={<SavedFilters filters={filters} scope={section} apply={filter} />}
           columns={tableColumns}
           data={filtered}
           page={current}
