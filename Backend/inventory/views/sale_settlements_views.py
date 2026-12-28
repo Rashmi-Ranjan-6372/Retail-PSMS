@@ -86,7 +86,9 @@ def collect_payment(sale, data, scope):
     try:
         next_state(INVOICE, sale.status, "collect")
     except ValueError as error:
-        raise serializers.ValidationError("Only completed invoices can receive payments.") from error
+        raise serializers.ValidationError(
+            "Only completed invoices can receive payments."
+        ) from error
     due = sale.outstanding
     paid = data["paid_amount"]
     if not sale.customer_id or paid > due:
@@ -148,7 +150,6 @@ class PostSalesReturnView(InvoiceAction):
                 "Expired or inactive products cannot be returned to available stock."
             )
 
-        # Allocate the invoice discount across lines and units, rounding only cumulative shares.
         penny = Decimal("0.01")
         before = sum(item.amount for item in sale.items.filter(pk__lt=line.pk))
 

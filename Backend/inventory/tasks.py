@@ -61,7 +61,7 @@ def daily_branch_checks():
     from inventory.access import check_inventory_write
     from inventory.models import OrderSchedule, Payment
     from branches.models import Branch
-    from inventory.services.operations import generate_orders
+    from inventory.services.operations_service import generate_orders
 
     today = timezone.localdate()
     schedules = OrderSchedule.objects.filter(

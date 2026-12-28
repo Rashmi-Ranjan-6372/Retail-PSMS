@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from inventory.access import active_branches
 from inventory.models import SalesItem, StockBatch
-from inventory.services.operations import batches, stock_key, unit
+from inventory.services.operations_service import batches, stock_key, unit
 from subscriptions.models import RetailerSubscription
 
 

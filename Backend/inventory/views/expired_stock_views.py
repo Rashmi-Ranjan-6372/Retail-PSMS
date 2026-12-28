@@ -22,7 +22,7 @@ from inventory.models import (
     StockTransaction,
     StockTransactionItem,
 )
-from inventory.services.supplier_return import post_supplier_return
+from inventory.services.supplier_return_service import post_supplier_return
 
 
 class ActionForm(serializers.Serializer):

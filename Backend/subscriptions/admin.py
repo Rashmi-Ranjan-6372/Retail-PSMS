@@ -14,6 +14,7 @@ class SubscriptionPlanAdmin(admin.ModelAdmin):
         "name",
         "plan_type",
         "monthly_price",
+        "quarterly_price",
         "yearly_price",
         "max_users",
         "max_branches",

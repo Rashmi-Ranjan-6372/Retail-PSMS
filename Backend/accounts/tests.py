@@ -164,22 +164,37 @@ class RetailerListQueryTests(TestCase):
         from config.pagination import paginate
         from .models import Retailer
 
-        Retailer.objects.bulk_create([
-            Retailer(name=f"Shop {i}", email=f"shop{i}@example.test")
-            for i in range(100)
-        ])
+        Retailer.objects.bulk_create(
+            [
+                Retailer(name=f"Shop {i}", email=f"shop{i}@example.test")
+                for i in range(100)
+            ]
+        )
         request = SimpleNamespace(query_params={})
         with self.assertNumQueries(1):
-            rows, meta = paginate(request, Retailer.objects.order_by("pk"), include_count=True)
+            rows, meta = paginate(
+                request, Retailer.objects.order_by("pk"), include_count=True
+            )
             ids = [row.pk for row in rows]
         self.assertEqual(len(ids), 100)
         self.assertEqual(meta, {"count": 100})
 
         Retailer.objects.create(name="Extra", email="extra@example.test")
         with self.assertNumQueries(2):
-            rows, meta = paginate(request, Retailer.objects.order_by("pk"), include_count=True)
+            rows, meta = paginate(
+                request, Retailer.objects.order_by("pk"), include_count=True
+            )
             self.assertEqual([row.pk for row in rows], ids)
-        self.assertEqual(meta, {"count": 101, "page": 1, "page_size": 100, "pages": 2, "auto_paginated": True})
+        self.assertEqual(
+            meta,
+            {
+                "count": 101,
+                "page": 1,
+                "page_size": 100,
+                "pages": 2,
+                "auto_paginated": True,
+            },
+        )
 
     def test_counts_use_one_query_and_exclude_deleted_records(self):
         from types import SimpleNamespace
@@ -247,7 +262,9 @@ class LoginEmailTests(TestCase):
 
     @patch("accounts.views.send_user_auth_email", side_effect=OSError())
     @patch("accounts.views.LoginSerializer.validate")
-    def test_retailer_admin_delivery_failure_does_not_offer_recovery(self, validate, send):
+    def test_retailer_admin_delivery_failure_does_not_offer_recovery(
+        self, validate, send
+    ):
         self.user.is_superuser = False
         self.user.role = "superadmin"
         validate.return_value = self.user
@@ -467,12 +484,20 @@ class UserManagementTests(TestCase):
         for role in ("admin", "store_manager", "pharmacist", "cashier", "staff"):
             with self.subTest(role=role):
                 user = User.objects.create_user(
-                    username=role, role=role, retailer=self.shop, branch=self.main,
-                    password="Strong-Example234", email=f"{role}@example.org",
+                    username=role,
+                    role=role,
+                    retailer=self.shop,
+                    branch=self.main,
+                    password="Strong-Example234",
+                    email=f"{role}@example.org",
                 )
-                response = self.client.post("/auth/login/", {
-                    "username": role, "password": "Strong-Example234",
-                })
+                response = self.client.post(
+                    "/auth/login/",
+                    {
+                        "username": role,
+                        "password": "Strong-Example234",
+                    },
+                )
                 self.assertEqual(response.status_code, 200)
                 self.assertTrue(response.data["tokens"]["access"])
                 self.assertFalse(response.data.get("otp_required"))

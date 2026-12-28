@@ -103,7 +103,7 @@ class RetailerSettingsTests(TestCase):
         with self.assertRaises(ValidationError):
             old.save()
         self.assertEqual(float(self.api.get(url, {"financial_year": previous.pk}).data["data"]["closing"]["receivable"]), 80)
-        from inventory.views.sale_settlements import collect_payment
+        from inventory.views.sale_settlements_views import collect_payment
         from expenses.models import Expense
         collect_payment(old, {"paid_amount": 30, "payment_method": "CASH"},
                         {"retailer": self.shop, "branch": self.main, "created_by": self.owner})

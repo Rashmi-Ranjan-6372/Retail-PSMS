@@ -1,4 +1,4 @@
-from inventory.views.sale_settlements import CollectReceiptView, PostSalesReturnView
+from inventory.views.sale_settlements_views import CollectReceiptView, PostSalesReturnView
 from django.urls import path
 
 from inventory.views.sales_views import (

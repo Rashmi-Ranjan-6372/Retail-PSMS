@@ -1,8 +1,9 @@
 import Workspace from "../workspace/Workspace";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 
 import {
   Box,
+  Button,
   Flex,
   Icon,
   Text,
@@ -16,7 +17,7 @@ import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 
 import useAuth from "../../../hooks/useAuth";
-import { useSidebar } from "../../../config/navigation/useSidebar";
+import { SidebarContext } from "../../../config/navigation/useSidebar";
 
 
 
@@ -256,7 +257,7 @@ const Sidebar = ({ isOpen = true, onNavigate, branding }) => {
 
   const { role } = useAuth();
 
-  const sidebarMenus = useSidebar();
+  const { menus: sidebarMenus, failed, retry } = useContext(SidebarContext);
 
   // Get default open state based on current route
   const defaultOpenState = useMemo(
@@ -298,6 +299,10 @@ const Sidebar = ({ isOpen = true, onNavigate, branding }) => {
         ...sidebar.sidebarMenuWrapper,
         ...(!branding.showName && { pt: "6px" }),
       }}>
+        {failed && <VStack p={2}>
+          <Text fontSize="sm">Could not load the menu.</Text>
+          <Button size="sm" onClick={retry}>Retry</Button>
+        </VStack>}
         {sidebarMenus && <Workspace menus={sidebarMenus} navigate={path => { navigate(path); onNavigate?.(); }} />}
         {sidebarMenus === null ? <Spinner aria-label="Loading menu" /> : <SidebarMenuList
           key={`${role}:${location.pathname}`}

@@ -72,10 +72,14 @@ class InventoryTests(TestCase):
         url = "/inventory/insights/"
         body = self.sale_input()
         self.client.post("/inventory/sales/", body, format="json")
+
         def rows(section, **params):
-            result = self.client.get(url, dict(section=section, branch=self.source.pk, **params))
+            result = self.client.get(
+                url, dict(section=section, branch=self.source.pk, **params)
+            )
             self.assertEqual(result.status_code, 200, result.data)
             return result.data["rows"]
+
         self.assertEqual(rows("runway")[0]["days_left"], 45)
         self.assertEqual(rows("recall", batch="a1")[0]["sold"], 4)
         timeline = rows("timeline", customer=body["customer"])
@@ -85,58 +89,100 @@ class InventoryTests(TestCase):
         self.assertEqual(sum(map(sum, rows("heatmap"))), 1)
         self.assertNotIn("profit", rows("daily")[0])
         self.assertEqual(rows("leakage")[0]["amount"], 2)
-        self.assertEqual(self.client.get(url, {"branch": self.target.pk}).status_code, 403)
+        self.assertEqual(
+            self.client.get(url, {"branch": self.target.pk}).status_code, 403
+        )
         for section in ("comparison", "goals", "transfers"):
-            self.assertEqual(self.client.get(url, {"section": section}).status_code, 403)
-        self.assertEqual(self.client.post(url, dict(action="lost", product="Example", unit="pack", quantity=3)).status_code, 200)
+            self.assertEqual(
+                self.client.get(url, {"section": section}).status_code, 403
+            )
+        self.assertEqual(
+            self.client.post(
+                url, dict(action="lost", product="Example", unit="pack", quantity=3)
+            ).status_code,
+            200,
+        )
         self.assertEqual(rows("lost")[0]["quantity"], 3)
-        owner = User.objects.create(username="owner", role="superadmin", retailer=self.source.retailer)
+        owner = User.objects.create(
+            username="owner", role="superadmin", retailer=self.source.retailer
+        )
         self.client.force_authenticate(owner)
         self.assertEqual(rows("summary")[0]["profit"], 2)
         self.assertEqual(len(rows("comparison")), 2)
-        self.client.post(url, dict(action="goals", branch=self.source.pk, sales=500, profit=50))
+        self.client.post(
+            url, dict(action="goals", branch=self.source.pk, sales=500, profit=50)
+        )
         self.assertEqual(rows("goals")[0]["target"], 500)
 
     def test_purchase_and_stock_insights(self):
         data = self.purchase_input()
         self.client.post("/inventory/purchases/", data, format="json")
+
         def rows(section, **params):
-            return self.client.get("/inventory/insights/", dict(section=section, branch=self.source.pk, **params)).data["rows"]
-        self.assertEqual(rows("prices", product=self.batch.product_id)[0]["pack_cost"], 10.25)
+            return self.client.get(
+                "/inventory/insights/",
+                dict(section=section, branch=self.source.pk, **params),
+            ).data["rows"]
+
+        self.assertEqual(
+            rows("prices", product=self.batch.product_id)[0]["pack_cost"], 10.25
+        )
         self.assertEqual(rows("suppliers")[0]["supplier"], "Wholesale")
         self.assertEqual(rows("returns")[0]["batch"], "B1")
         self.assertEqual(len(rows("expiry")), 2)
-        StockBatch.objects.filter(pk=self.batch.pk).update(created_at=timezone.now() - timedelta(days=95))
+        StockBatch.objects.filter(pk=self.batch.pk).update(
+            created_at=timezone.now() - timedelta(days=95)
+        )
         self.assertEqual(rows("dead")[0]["batch"], "A1")
         self.assertEqual(self.client.get("/reports/platform-health/").status_code, 403)
-        admin = User.objects.create(username="platform", is_superuser=True, role="platform_owner")
+        admin = User.objects.create(
+            username="platform", is_superuser=True, role="platform_owner"
+        )
         self.client.force_authenticate(admin)
         for section in ("api", "jobs", "onboarding", "retailers", "decline", "backups"):
             result = self.client.get("/reports/platform-health/", {"section": section})
             self.assertEqual(result.status_code, 200, result.data)
 
     def test_transfer_suggestions_preserve_source_minimum(self):
-        owner = User.objects.create(username="owner", role="superadmin", retailer=self.source.retailer)
+        owner = User.objects.create(
+            username="owner", role="superadmin", retailer=self.source.retailer
+        )
         self.client.force_authenticate(owner)
         product = self.batch.product
         product.minimum_stock = 10
         product.reorder_quantity = 20
         product.save()
-        StockBatch.objects.create(branch=self.target, retailer=self.source.retailer,
-            product=product, quantity=17, available_qty=17, expiry_date=self.batch.expiry_date,
-            batch_no="T1", sale_price=6, purchase_price=5, mrp=7)
-        result = self.client.get("/inventory/insights/", {"section": "transfers", "branch": self.source.pk})
+        StockBatch.objects.create(
+            branch=self.target,
+            retailer=self.source.retailer,
+            product=product,
+            quantity=17,
+            available_qty=17,
+            expiry_date=self.batch.expiry_date,
+            batch_no="T1",
+            sale_price=6,
+            purchase_price=5,
+            mrp=7,
+        )
+        result = self.client.get(
+            "/inventory/insights/", {"section": "transfers", "branch": self.source.pk}
+        )
         self.assertEqual(result.data["rows"][0]["transfer"], 7)
         for limit, count in [(0, 1), (1, 0)]:
             SubscriptionPlan.objects.filter(pk=self.plan.pk).update(max_branches=limit)
-            result = self.client.get("/inventory/insights/", {"section": "transfers", "branch": self.source.pk})
+            result = self.client.get(
+                "/inventory/insights/",
+                {"section": "transfers", "branch": self.source.pk},
+            )
             self.assertEqual(len(result.data["rows"]), count)
 
     def test_reorder_threshold_and_branch_isolation(self):
         from inventory.models import PurchaseOrder
 
         url = "/inventory/operations/"
-        supplier = Supplier.objects.create(retailer=self.source.retailer, name="Stockist", phone="8000000003")
+        supplier = Supplier.objects.create(
+            retailer=self.source.retailer, name="Stockist", phone="8000000003"
+        )
         supplier.branches.add(self.source)
         product = self.batch.product
         product.minimum_stock = 0
@@ -146,8 +192,12 @@ class InventoryTests(TestCase):
         self.batch.save()
         line = self.client.get(url, {"section": "reorder"}).data["data"][0]
         self.assertEqual(line["available"], 0)
-        payload = dict(action="reorder", branch=self.target.pk, status="Ordered",
-                       items=[dict(line, supplier_id=supplier.pk, price=4, quantity=12)])
+        payload = dict(
+            action="reorder",
+            branch=self.target.pk,
+            status="Ordered",
+            items=[dict(line, supplier_id=supplier.pk, price=4, quantity=12)],
+        )
         self.assertEqual(self.client.post(url, payload, format="json").status_code, 403)
         payload["branch"] = self.source.pk
         payload["items"][0]["available"] = 1
@@ -156,14 +206,18 @@ class InventoryTests(TestCase):
         self.assertEqual(self.client.post(url, payload, format="json").status_code, 200)
         order = PurchaseOrder.objects.get()
         self.assertEqual((order.quantity, order.status), (12, "Ordered"))
-        self.assertEqual(self.client.get(url, {"section": "reorder"}).data["pending"], 1)
+        self.assertEqual(
+            self.client.get(url, {"section": "reorder"}).data["pending"], 1
+        )
 
     def test_quick_reorder_groups_lines_and_protects_pending_stock(self):
         from inventory.models import PurchaseOrder, StockTransactionItem
 
         url = "/inventory/operations/"
         shop = self.source.retailer
-        supplier = Supplier.objects.create(retailer=shop, name="Local", phone="8000000001")
+        supplier = Supplier.objects.create(
+            retailer=shop, name="Local", phone="8000000001"
+        )
         supplier.branches.add(self.source)
         other = Supplier.objects.create(retailer=shop, name="Other", phone="8000000002")
         other.branches.add(self.target)
@@ -172,16 +226,34 @@ class InventoryTests(TestCase):
         product.reorder_quantity = 25
         product.save()
         purchase = StockTransaction.objects.create(
-            retailer=shop, branch=self.source, transaction_type="PURCHASE", supplier=supplier,
+            retailer=shop,
+            branch=self.source,
+            transaction_type="PURCHASE",
+            supplier=supplier,
         )
         StockTransactionItem.objects.create(
-            retailer=shop, branch=self.source, transaction=purchase, product=product,
-            batch=self.batch, purchase_price=5, sale_price=6, qty=10, movement_type="IN",
+            retailer=shop,
+            branch=self.source,
+            transaction=purchase,
+            product=product,
+            batch=self.batch,
+            purchase_price=5,
+            sale_price=6,
+            qty=10,
+            movement_type="IN",
         )
-        second = Product.objects.create(retailer=shop, category=product.category, name="Second")
+        second = Product.objects.create(
+            retailer=shop, category=product.category, name="Second"
+        )
         StockBatch.objects.create(
-            retailer=shop, branch=self.source, product=second, batch_no="B2",
-            expiry_date=self.batch.expiry_date, purchase_price=3, sale_price=4, mrp=5,
+            retailer=shop,
+            branch=self.source,
+            product=second,
+            batch_no="B2",
+            expiry_date=self.batch.expiry_date,
+            purchase_price=3,
+            sale_price=4,
+            mrp=5,
         )
         response = self.client.get(url, {"section": "reorder"})
         self.assertEqual(response.status_code, 200, response.data)
@@ -189,9 +261,15 @@ class InventoryTests(TestCase):
         self.assertEqual((empty["available"], empty["quantity"]), (0, 30))
         self.assertEqual((low["supplier_id"], low["quantity"]), (supplier.pk, 25))
         self.assertEqual(low["prices"][supplier.pk]["price"], 5)
-        payload = dict(action="reorder", branch=self.source.pk, status="Draft", items=[
-            dict(empty, supplier_id=other.pk, price=3), dict(low, price=5),
-        ])
+        payload = dict(
+            action="reorder",
+            branch=self.source.pk,
+            status="Draft",
+            items=[
+                dict(empty, supplier_id=other.pk, price=3),
+                dict(low, price=5),
+            ],
+        )
         self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
         self.assertFalse(PurchaseOrder.objects.exists())
         payload["items"][0]["supplier_id"] = supplier.pk
@@ -202,7 +280,9 @@ class InventoryTests(TestCase):
         self.assertEqual(orders.count(), 2)
         self.assertEqual(orders.first().order_number, orders.last().order_number)
         for action in ("Ordered", "Received"):
-            response = self.client.post(url, {"action": action, "id": orders.first().pk})
+            response = self.client.post(
+                url, {"action": action, "id": orders.first().pk}
+            )
             self.assertEqual(response.status_code, 200, response.data)
             self.assertEqual(orders.filter(status=action).count(), 2)
         self.batch.refresh_from_db()
@@ -429,7 +509,6 @@ class InventoryTests(TestCase):
             "/inventory/sales/", self.sale_input(), format="json"
         )
         self.assertEqual(response.status_code, 201, response.data)
-        # A sale belongs in product movements but has no supplier.
         for key, pk, count in [
             ("supplier", purchase["supplier"], 1),
             ("product", self.batch.product_id, 2),
@@ -494,7 +573,10 @@ class InventoryTests(TestCase):
         self.assertEqual(row["stock_value"], "20.00")
         self.assertEqual(row["recorded_loss"], "23.00")
         from reports.services.services import ProfitLossService
-        overall = ProfitLossService.get_report(self.source.retailer, self.source, include_profit=True)["overall"]
+
+        overall = ProfitLossService.get_report(
+            self.source.retailer, self.source, include_profit=True
+        )["overall"]
         self.assertEqual(overall["stock_losses"], 23)
         self.assertEqual(overall["profit"], -23)
         StockBatch.objects.update(available_qty=0, quantity=0)
@@ -1434,7 +1516,7 @@ class InventoryTests(TestCase):
 
     def test_phone_qr_allows_only_explicit_private_http_in_debug(self):
         from django.test import RequestFactory, override_settings
-        from inventory.views.purchases import phone_upload_origin
+        from inventory.views.purchases_views import phone_upload_origin
 
         request = RequestFactory().get("/", HTTP_HOST="192.168.1.15:8002")
         origin = "http://192.168.1.15:8002"
@@ -1494,15 +1576,22 @@ class InventoryTests(TestCase):
         )
         headers = {"HTTP_X_INVOICE_TOKEN": start.data["token"]}
         from inventory.invoice_jobs import process_invoice
-        with patch("inventory.views.purchases.enqueue_invoice") as enqueue, self.captureOnCommitCallbacks(execute=True):
+
+        with patch(
+            "inventory.views.purchases_views.enqueue_invoice"
+        ) as enqueue, self.captureOnCommitCallbacks(execute=True):
             result = phone.post(
                 upload, {"pages": SimpleUploadedFile("bill.jpg", b"test")}, **headers
             )
         self.assertEqual(result.status_code, 202)
         enqueue.assert_called_once_with(str(start.data["id"]))
-        self.assertEqual(self.client.get(poll).data, {"result": None, "processing": True})
-        with patch("inventory.invoice_jobs.extract_invoice",
-                   return_value={"items": [{"name": "DRESIN OINT"}]}) as extract:
+        self.assertEqual(
+            self.client.get(poll).data, {"result": None, "processing": True}
+        )
+        with patch(
+            "inventory.invoice_jobs.extract_invoice",
+            return_value={"items": [{"name": "DRESIN OINT"}]},
+        ) as extract:
             process_invoice.run(str(start.data["id"]))
             process_invoice.run(str(start.data["id"]))
             extract.assert_called_once()
@@ -1587,9 +1676,15 @@ Basic Amt    Discount   Bill Total
             SimpleUploadedFile("back.jpg", b"back"),
         ]
         from inventory.invoice_jobs import process_invoice
-        with patch("inventory.invoice_jobs.extract_invoice", return_value={"items": []}), \
-                patch("inventory.views.purchases.enqueue_invoice", side_effect=process_invoice.run), \
-                self.captureOnCommitCallbacks(execute=True):
+
+        with patch(
+            "inventory.invoice_jobs.extract_invoice", return_value={"items": []}
+        ), patch(
+            "inventory.views.purchases_views.enqueue_invoice",
+            side_effect=process_invoice.run,
+        ), self.captureOnCommitCallbacks(
+            execute=True
+        ):
             upload = APIClient().post(
                 "/inventory/invoice-upload/",
                 {"token": start.data["token"], "pages": pages},
@@ -1899,27 +1994,48 @@ Basic Amt    Discount   Bill Total
 
     def test_operations_expiry_movement_and_count(self):
         url = "/inventory/operations/"
-        self.assertEqual(self.client.get(url, {"branch": self.target.pk}).status_code, 403)
+        self.assertEqual(
+            self.client.get(url, {"branch": self.target.pk}).status_code, 403
+        )
         for days, band in [(0, 30), (30, 30), (31, 60), (61, 90)]:
-            StockBatch.objects.update(expiry_date=timezone.localdate() + timedelta(days=days))
-            self.assertEqual(self.client.get(url).data["data"][0]["alert"], f"{band} days")
+            StockBatch.objects.update(
+                expiry_date=timezone.localdate() + timedelta(days=days)
+            )
+            self.assertEqual(
+                self.client.get(url).data["data"][0]["alert"], f"{band} days"
+            )
         StockBatch.objects.update(created_at=timezone.now() - timedelta(days=95))
-        self.assertEqual(self.client.get(url, {"section": "slow"}).data["data"][0]["status"], "Dead stock")
-        data = dict(action="count", id=self.batch.pk, expected=10, available=10, counted=6)
+        self.assertEqual(
+            self.client.get(url, {"section": "slow"}).data["data"][0]["status"],
+            "Dead stock",
+        )
+        data = dict(
+            action="count", id=self.batch.pk, expected=10, available=10, counted=6
+        )
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(self.client.post(url, data).status_code, 400)
         self.batch.refresh_from_db()
         self.assertEqual(self.batch.available_qty, 6)
-        self.assertEqual(self.client.get(url, {"section": "history"}).data["data"][0]["difference"], -4)
+        self.assertEqual(
+            self.client.get(url, {"section": "history"}).data["data"][0]["difference"],
+            -4,
+        )
 
     def test_cash_day_counts_cash_once_and_freezes_close(self):
         url = "/inventory/operations/"
         today = timezone.localdate()
-        self.assertEqual(self.client.post(url, dict(action="open", amount=100, date=today)).status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                url, dict(action="open", amount=100, date=today)
+            ).status_code,
+            200,
+        )
         sale = self.sale_input()
         sale["payment_method"] = "CASH"
-        self.assertEqual(self.client.post("/inventory/sales/", sale, format="json").status_code, 201)
+        self.assertEqual(
+            self.client.post("/inventory/sales/", sale, format="json").status_code, 201
+        )
         close = dict(action="close", amount=104, date=today)
         self.assertEqual(self.client.post(url, close).status_code, 200)
         self.assertEqual(self.client.post(url, close).status_code, 400)
@@ -1930,17 +2046,28 @@ Basic Amt    Discount   Bill Total
     def test_orders_and_due_reminders(self):
         from inventory.tasks import daily_branch_checks
         from notifications.models import Notification
+
         url = "/inventory/operations/"
         data = self.purchase_input()
         data["due_date"] = str(timezone.localdate())
-        self.assertEqual(self.client.post("/inventory/purchases/", data, format="json").status_code, 201)
-        self.assertEqual(self.client.get(url, {"section": "dues"}).data["data"][0]["status"], "Due today")
-        self.assertEqual(self.client.get(url, {"section": "prices"}).data["data"][0]["price"], 10.25)
+        self.assertEqual(
+            self.client.post("/inventory/purchases/", data, format="json").status_code,
+            201,
+        )
+        self.assertEqual(
+            self.client.get(url, {"section": "dues"}).data["data"][0]["status"],
+            "Due today",
+        )
+        self.assertEqual(
+            self.client.get(url, {"section": "prices"}).data["data"][0]["price"], 10.25
+        )
         StockBatch.objects.filter(pk=self.batch.pk).update(available_qty=0, quantity=0)
         self.assertEqual(self.client.post(url, {"action": "enable"}).status_code, 200)
         daily_branch_checks()
         daily_branch_checks()
-        self.assertEqual(Notification.objects.filter(title="Supplier payment due today").count(), 1)
+        self.assertEqual(
+            Notification.objects.filter(title="Supplier payment due today").count(), 1
+        )
         self.client.post(url, {"action": "generate"})
         orders = self.client.get(url, {"section": "orders"}).data["data"]
         self.assertEqual(len(orders), 1)

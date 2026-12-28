@@ -1,3 +1,4 @@
+import ManualRenewal from "../../../shared/subscriptions/ManualRenewal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -114,14 +115,19 @@ const AllSubscriptions = () => {
               <SortableHeader label="Start date" sortKey="start_date" sort={sort} onSort={onSort} />
               <SortableHeader label="Expiry date" sortKey="expiry_date" sort={sort} onSort={onSort} />
               <SortableHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
-              <SortableHeader label="Auto renew" sortKey="auto_renew" sort={sort} onSort={onSort} />
+              <Th>Manual renewal</Th>
               <Th>Actions</Th>
             </Tr></Thead>
         }>
             {visible => <>{visible.map((row) => (
               <Tr key={row.id}>
                 <Td fontWeight="600">{row.retailer_name || "Retailer name unavailable"}</Td><Td>{row.plan_name || "—"}</Td><Td textTransform="capitalize">{row.billing_cycle}</Td><Td>{money(row.amount)}</Td><Td>{row.start_date || "—"}</Td><Td>{row.expiry_date || "—"}</Td>
-                <Td><Badge colorScheme={statusColors[row.status] || "gray"}>{row.status}</Badge></Td><Td>{row.auto_renew ? "On" : "Off"}</Td>
+                <Td><Badge colorScheme={statusColors[row.status] || "gray"}>{row.status}</Badge></Td>
+                <Td>
+                  {["active", "expired"].includes(row.status)
+                    ? <ManualRenewal subscription={row.id} reload={load} />
+                    : "—"}
+                </Td>
                 <Td textAlign="right">
                   {(row.status === "active" || row.status === "suspended") && (
                     <SubscriptionActions

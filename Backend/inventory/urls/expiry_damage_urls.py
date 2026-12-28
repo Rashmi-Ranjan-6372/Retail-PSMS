@@ -1,4 +1,4 @@
-from inventory.views.expired_stock import ExpiredStockView
+from inventory.views.expired_stock_views import ExpiredStockView
 from django.urls import path
 
 from inventory.views.expiry_damage_views import (

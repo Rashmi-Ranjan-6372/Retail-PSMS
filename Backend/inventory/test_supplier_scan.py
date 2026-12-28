@@ -4,7 +4,7 @@ from inventory.services.invoice_ocr_service import (
     normalize_invoice,
     parse_supplier_text,
 )
-from inventory.views.purchases import NewSupplierInput
+from inventory.views.purchases_views import NewSupplierInput
 
 
 class SupplierScanTests(SimpleTestCase):

@@ -1,9 +1,7 @@
 from django.urls import path
-from .sidebar import SidebarView
 from .views import *
 
 urlpatterns = [
-    path("sidebar/", SidebarView.as_view(), name="sidebar"),
     path("users/<int:pk>/unlock/", UnlockAccountView.as_view()),
     path("users/locked-accounts/", LockedAccountsView.as_view()),
     path("users/<int:pk>/", EditStaffView.as_view()),

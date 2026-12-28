@@ -21,6 +21,7 @@ def get_subscription(retailer):
         return None
 
     from .pauses import sync_pauses
+
     sync_pauses(retailer.pk)
     return (
         RetailerSubscription.objects.select_related("plan", "retailer")
@@ -63,7 +64,9 @@ def check_subscription_write_access(retailer):
     today = timezone.localdate()
 
     if subscription.status == "paused":
-        raise PermissionDenied("Subscription paused. Resume it in My Subscription to make changes.")
+        raise PermissionDenied(
+            "Subscription paused. Resume it in My Subscription to make changes."
+        )
 
     if subscription.status == "suspended":
 
@@ -115,7 +118,6 @@ def validate_branch_subscription(retailer):
     subscription = check_subscription_write_access(retailer)
 
     max_branches = subscription.plan.max_branches
-
 
     if max_branches == 0:
         return subscription
@@ -199,7 +201,6 @@ def validate_product_subscription(retailer):
 
     subscription = check_subscription_write_access(retailer)
     max_products = subscription.plan.max_products
-
 
     if max_products == 0:
         return subscription

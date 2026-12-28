@@ -1,4 +1,4 @@
-from inventory.views.purchases import (
+from inventory.views.purchases_views import (
     InvoiceScanView, InvoiceUploadView, PostPurchaseReturnView,
     PurchaseListCreateView, SupplierInvoiceView,
 )

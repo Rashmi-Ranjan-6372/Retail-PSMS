@@ -40,14 +40,14 @@ function CompactNavigation({ notifications, branding }) {
 
 const Layout = () => {
   const branding = useBranding();
-  const menus = useSidebarMenu();
-  const activity = usePageActivity(menus);
+  const sidebar = useSidebarMenu();
+  const activity = usePageActivity(sidebar.menus);
   const notifications = useNotifications();
   const [desktop] = useMediaQuery(`(min-width: ${breakpoints.xl})`, { ssr: false });
   const [docked, setDocked] = useState(true);
 
   return (
-    <SidebarContext.Provider value={menus}>
+    <SidebarContext.Provider value={sidebar}>
     <WorkspaceSettings activity={activity}>
     <Flex sx={layoutWrapper}>
       {desktop && <Sidebar branding={branding} isOpen={docked} />}

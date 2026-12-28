@@ -12,7 +12,7 @@ const fields = {
 
 export default function PausePolicy({ value, onChange }) {
   const [cycle, setCycle] = useState("monthly");
-  const rules = value[cycle];
+  const rules = value[cycle] ?? value.monthly;
   function change(key, next) {
     onChange({ ...value, [cycle]: { ...rules, [key]: next } });
   }
@@ -26,6 +26,7 @@ export default function PausePolicy({ value, onChange }) {
           onChange={(e) => setCycle(e.target.value)}
         >
           <option value="monthly">Monthly</option>
+          <option value="quarterly">Quarterly</option>
           <option value="yearly">Yearly</option>
         </SelectInput>
         <Checkbox
@@ -58,7 +59,7 @@ export default function PausePolicy({ value, onChange }) {
               ))}
             </SimpleGrid>
             <Text fontSize="xs">
-              Limits apply per paid cycle. An early resume still counts as one
+              Limits apply per billing cycle. An early resume still counts as one
               attempt.
             </Text>
           </>

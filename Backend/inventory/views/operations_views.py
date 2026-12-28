@@ -11,7 +11,7 @@ from config.pagination import paginate
 from inventory.access import active_branches, check_inventory_write
 from branches.models import Branch
 from inventory.models import CashDay, PurchaseOrder, StockCount, OrderSchedule
-from inventory.services import operations as ops
+from inventory.services import operations_service as ops
 
 
 class ReorderLine(serializers.Serializer):
@@ -172,7 +172,7 @@ class OperationsView(APIView):
         if section == "reorder":
             rows, suppliers, pending = ops.reorder_options(scope)
             if request.user.role == "superadmin":
-                from inventory.services.stock_insights import transfer_options
+                from inventory.services.stock_insights_service import transfer_options
                 transfer_options(scope, rows)
             return Response(dict(data=list(rows.values()), suppliers=suppliers, pending=pending,
                                  branches=branches, branch=scope["branch"].pk))

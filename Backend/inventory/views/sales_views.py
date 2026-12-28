@@ -32,10 +32,10 @@ from inventory.serializers.sales_serializers import CheckoutInput, SalesSerializ
 from inventory.services.sales_service import create_sale, previous_dues
 
 from accounts.permissions import IsAdminOrStaff, is_admin
-from inventory.views.sale_settlements import collect_payment
+from inventory.views.sale_settlements_views import collect_payment
 from inventory.access import check_inventory_write
 from inventory.models import InvoiceScan, Receipt
-from inventory.views.purchases import permitted_scan_branches, start_phone_scan
+from inventory.views.purchases_views import permitted_scan_branches, start_phone_scan
 from masters.models import Customer, RetailerCustomer, Product
 from accounts.views import create_audit_log
 from django.db.models import Q
@@ -627,7 +627,6 @@ class SalesDetailView(SalesBaseView):
 
         sale = self.get_sale(pk)
 
-        # Keep customer contact details and branding out of the paginated sales list.
         bill = SalesSerializer(sale).data
         shop = sale.retailer
         branch = sale.branch

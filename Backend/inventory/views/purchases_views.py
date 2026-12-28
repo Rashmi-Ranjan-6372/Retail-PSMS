@@ -47,7 +47,7 @@ from inventory.services.invoice_ocr_service import (
     normalize_invoice,
     parse_supplier_text,
 )
-from inventory.services.supplier_return import post_supplier_return
+from inventory.services.supplier_return_service import post_supplier_return
 from inventory.services.purchase_service import (
     create_purchase,
 )

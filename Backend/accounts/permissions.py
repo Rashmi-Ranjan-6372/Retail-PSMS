@@ -1,18 +1,12 @@
-from rest_framework.permissions import (
-    BasePermission,
-    SAFE_METHODS
-)
+from rest_framework.permissions import BasePermission, SAFE_METHODS
 
 # =====================================================
 # HELPER FUNCTIONS
 # =====================================================
 
+
 def is_platform_owner(user):
-    return (
-        user.is_authenticated
-        and user.is_active
-        and user.is_superuser
-    )
+    return user.is_authenticated and user.is_active and user.is_superuser
 
 
 def is_retailer_owner(user):
@@ -70,20 +64,14 @@ def is_staff_member(user):
 
 def has_role(user, roles, allow_higher_roles=True):
 
-    if not (
-        user.is_authenticated
-        and user.is_active
-    ):
+    if not (user.is_authenticated and user.is_active):
         return False
 
     if getattr(user, "role", None) in roles:
         return True
 
     if allow_higher_roles:
-        return (
-            is_retailer_owner(user)
-            or is_platform_owner(user)
-        )
+        return is_retailer_owner(user) or is_platform_owner(user)
 
     return False
 
@@ -91,6 +79,7 @@ def has_role(user, roles, allow_higher_roles=True):
 # =====================================================
 # PLATFORM OWNER
 # =====================================================
+
 
 class IsPlatformOwner(BasePermission):
 
@@ -104,6 +93,7 @@ class IsPlatformOwner(BasePermission):
 # RETAILER OWNER
 # =====================================================
 
+
 class IsRetailerOwner(BasePermission):
 
     message = "Only Retailer Owner can perform this action."
@@ -116,30 +106,26 @@ class IsRetailerOwner(BasePermission):
 # RETAILER OWNER OR PLATFORM OWNER
 # =====================================================
 
+
 class IsRetailerOwnerOrPlatformOwner(BasePermission):
 
-    message = (
-        "Only Platform Owner or Retailer Owner "
-        "can perform this action."
-    )
+    message = "Only Platform Owner or Retailer Owner " "can perform this action."
 
     def has_permission(self, request, view):
 
         user = request.user
 
         return (
-            user.is_authenticated and
-            user.is_active and
-            (
-                is_platform_owner(user) or
-                is_retailer_owner(user)
-            )
+            user.is_authenticated
+            and user.is_active
+            and (is_platform_owner(user) or is_retailer_owner(user))
         )
 
 
 # =====================================================
 # ADMIN
 # =====================================================
+
 
 class IsAdmin(BasePermission):
 
@@ -153,6 +139,7 @@ class IsAdmin(BasePermission):
 # STAFF
 # =====================================================
 
+
 class IsStaff(BasePermission):
 
     message = "Only staff members have permission."
@@ -165,58 +152,41 @@ class IsStaff(BasePermission):
 # ADMIN OR STAFF
 # =====================================================
 
+
 class IsAdminOrStaff(BasePermission):
 
     message = "Only admin or staff can access this resource."
 
     def has_permission(self, request, view):
-        return has_role(
-            request.user,
-            ["admin", "staff"]
-        )
+        return has_role(request.user, ["admin", "staff"])
 
 
 # =====================================================
 # OWNER OR ADMIN
 # =====================================================
 
+
 class IsOwnerOrAdmin(BasePermission):
 
-    message = (
-        "You do not have permission "
-        "to access this resource."
-    )
+    message = "You do not have permission " "to access this resource."
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated and
-            request.user.is_active
-        )
+        return request.user.is_authenticated and request.user.is_active
 
-    def has_object_permission(
-        self,
-        request,
-        view,
-        obj
-    ):
+    def has_object_permission(self, request, view, obj):
 
-        owner = (
-            getattr(obj, "user", None) or
-            getattr(obj, "owner", None)
-        )
+        owner = getattr(obj, "user", None) or getattr(obj, "owner", None)
 
         if owner is None:
             owner = obj
 
-        return (
-            is_admin(request.user) or
-            owner == request.user
-        )
+        return is_admin(request.user) or owner == request.user
 
 
 # =====================================================
 # READ ONLY
 # =====================================================
+
 
 class ReadOnly(BasePermission):
 
@@ -230,34 +200,27 @@ class ReadOnly(BasePermission):
 # ADMIN OR READ ONLY
 # =====================================================
 
+
 class IsAdminOrReadOnly(BasePermission):
 
-    message = (
-        "Only administrators can modify "
-        "this resource."
-    )
+    message = "Only administrators can modify " "this resource."
 
     def has_permission(self, request, view):
 
-        return (
-            request.method in SAFE_METHODS or
-            is_admin(request.user)
-        )
+        return request.method in SAFE_METHODS or is_admin(request.user)
 
 
 # =====================================================
 # SAME RETAILER
 # =====================================================
 
+
 class IsSameRetailer(BasePermission):
 
     message = "You can only access your retailer data."
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.is_active
-        )
+        return request.user.is_authenticated and request.user.is_active
 
     def has_object_permission(self, request, view, obj):
 
@@ -278,15 +241,13 @@ class IsSameRetailer(BasePermission):
 # SAME BRANCH
 # =====================================================
 
+
 class IsSameBranch(BasePermission):
 
     message = "You can only access your branch data."
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.is_active
-        )
+        return request.user.is_authenticated and request.user.is_active
 
     def has_object_permission(self, request, view, obj):
 
@@ -301,11 +262,7 @@ class IsSameBranch(BasePermission):
         # Super Admin: all branches within their retailer
         if is_retailer_owner(user):
 
-            obj_retailer_id = getattr(
-                obj,
-                "retailer_id",
-                None
-            )
+            obj_retailer_id = getattr(obj, "retailer_id", None)
 
             return obj_retailer_id == user.retailer_id
 
@@ -313,11 +270,7 @@ class IsSameBranch(BasePermission):
         if not user.branch_id:
             return False
 
-        obj_branch_id = getattr(
-            obj,
-            "branch_id",
-            None
-        )
+        obj_branch_id = getattr(obj, "branch_id", None)
 
         return (
             obj_branch_id == user.branch_id
@@ -329,18 +282,13 @@ class IsSameBranch(BasePermission):
 # SAME RETAILER AND BRANCH
 # =====================================================
 
+
 class IsSameRetailerAndBranch(BasePermission):
 
-    message = (
-        "You can only access records from your "
-        "retailer and branch."
-    )
+    message = "You can only access records from your " "retailer and branch."
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.is_active
-        )
+        return request.user.is_authenticated and request.user.is_active
 
     def has_object_permission(self, request, view, obj):
 
@@ -355,11 +303,7 @@ class IsSameRetailerAndBranch(BasePermission):
             return False
 
         # Object must have retailer field
-        obj_retailer_id = getattr(
-            obj,
-            "retailer_id",
-            None
-        )
+        obj_retailer_id = getattr(obj, "retailer_id", None)
 
         if obj_retailer_id != user.retailer_id:
             return False
@@ -376,11 +320,7 @@ class IsSameRetailerAndBranch(BasePermission):
         if user.branch.retailer_id != user.retailer_id:
             return False
 
-        obj_branch_id = getattr(
-            obj,
-            "branch_id",
-            None
-        )
+        obj_branch_id = getattr(obj, "branch_id", None)
 
         return obj_branch_id == user.branch_id
 
@@ -389,21 +329,20 @@ class IsSameRetailerAndBranch(BasePermission):
 # PHARMACIST
 # =====================================================
 
+
 class IsPharmacist(BasePermission):
 
     message = "Only pharmacists are allowed."
 
     def has_permission(self, request, view):
 
-        return has_role(
-            request.user,
-            ["pharmacist"]
-        )
+        return has_role(request.user, ["pharmacist"])
 
 
 # =====================================================
 # CASHIER
 # =====================================================
+
 
 class IsCashier(BasePermission):
 
@@ -411,15 +350,13 @@ class IsCashier(BasePermission):
 
     def has_permission(self, request, view):
 
-        return has_role(
-            request.user,
-            ["cashier"]
-        )
+        return has_role(request.user, ["cashier"])
 
 
 # =====================================================
 # STORE MANAGER
 # =====================================================
+
 
 class IsStoreManager(BasePermission):
 
@@ -427,89 +364,60 @@ class IsStoreManager(BasePermission):
 
     def has_permission(self, request, view):
 
-        return has_role(
-            request.user,
-            ["store_manager"]
-        )
+        return has_role(request.user, ["store_manager"])
 
 
 # =====================================================
 # PHARMACIST OR ADMIN
 # =====================================================
 
+
 class IsPharmacistOrAdmin(BasePermission):
 
-    message = (
-        "Only pharmacists or admins "
-        "can perform this action."
-    )
+    message = "Only pharmacists or admins " "can perform this action."
 
     def has_permission(self, request, view):
 
-        return has_role(
-            request.user,
-            ["admin", "pharmacist"]
-        )
+        return has_role(request.user, ["admin", "pharmacist"])
 
 
 # =====================================================
 # MANAGER OR ADMIN
 # =====================================================
 
+
 class IsManagerOrAdmin(BasePermission):
 
-    message = (
-        "Only store managers or admins "
-        "can perform this action."
-    )
+    message = "Only store managers or admins " "can perform this action."
 
     def has_permission(self, request, view):
 
-        return has_role(
-            request.user,
-            ["admin", "store_manager"]
-        )
+        return has_role(request.user, ["admin", "store_manager"])
+
 
 # =====================================================
 # ADMIN / MANAGER / PHARMACIST
 # =====================================================
 
+
 class IsAdminManagerOrPharmacist(BasePermission):
 
-    message = (
-        "Only admin, manager, or pharmacist "
-        "can perform this action."
-    )
+    message = "Only admin, manager, or pharmacist " "can perform this action."
 
     def has_permission(self, request, view):
 
-        return has_role(
-            request.user,
-            [
-                "admin",
-                "store_manager",
-                "pharmacist"
-            ]
-        )
+        return has_role(request.user, ["admin", "store_manager", "pharmacist"])
 
 
 # =====================================================
 # ADMIN / CASHIER
 # =====================================================
 
+
 class IsAdminOrCashier(BasePermission):
 
-    message = (
-        "Only admin or cashier "
-        "can perform this action."
-    )
+    message = "Only admin or cashier " "can perform this action."
 
     def has_permission(self, request, view):
 
-        return has_role(
-            request.user,
-            [
-                "admin",
-                "cashier"
-            ]
-        )
+        return has_role(request.user, ["admin", "cashier"])

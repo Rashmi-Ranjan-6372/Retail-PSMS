@@ -372,8 +372,14 @@ class RetailerSubscriptionDetailAPIView(APIView):
         if self.request.method != "GET":
             queryset = queryset.select_for_update()
         sub = queryset.filter(pk=pk).first()
-        if sub and self.request.method != "GET" and sub.pauses.filter(state__in=OPEN).exists():
-            raise ValidationError("Resolve the open pause request before changing this subscription.")
+        if (
+            sub
+            and self.request.method != "GET"
+            and sub.pauses.filter(state__in=OPEN).exists()
+        ):
+            raise ValidationError(
+                "Resolve the open pause request before changing this subscription."
+            )
         return sub
 
     def get(self, request, pk):

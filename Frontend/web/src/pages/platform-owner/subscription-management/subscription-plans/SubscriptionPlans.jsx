@@ -62,6 +62,7 @@ const initialForm = {
   name: "",
   plan_type: "starter",
   monthly_price: "0",
+  quarterly_price: "0",
   yearly_price: "0",
   max_users: "0",
   max_branches: "0",
@@ -138,6 +139,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
       name: plan.name,
       plan_type: plan.plan_type,
       monthly_price: String(plan.monthly_price),
+      quarterly_price: String(plan.quarterly_price),
       yearly_price: String(plan.yearly_price),
       max_users: String(plan.max_users),
       max_branches: String(plan.max_branches),
@@ -160,6 +162,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
     const payload = {
       ...form,
       monthly_price: Number(form.monthly_price),
+      quarterly_price: Number(form.quarterly_price),
       yearly_price: Number(form.yearly_price),
       max_users: Number(form.max_users),
       max_branches: Number(form.max_branches),
@@ -226,6 +229,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
               <SortableHeader label="Plan" sortKey="name" sort={sort} onSort={onSort} />
               <SortableHeader label="Type" sortKey="plan_type" sort={sort} onSort={onSort} />
               <SortableHeader label="Monthly" sortKey="monthly_price" sort={sort} onSort={onSort} />
+              <SortableHeader label="Quarterly" sortKey="quarterly_price" sort={sort} onSort={onSort} />
               <SortableHeader label="Yearly" sortKey="yearly_price" sort={sort} onSort={onSort} />
               <SortableHeader label="Max users" sortKey="max_users" sort={sort} onSort={onSort} />
               <SortableHeader label="Max branches" sortKey="max_branches" sort={sort} onSort={onSort} />
@@ -237,7 +241,9 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
             {visible => <>{visible.map((plan) => (
               <Tr key={plan.id}>
                 <Td fontWeight="600">{plan.name}</Td><Td textTransform="capitalize">{plan.plan_type}</Td>
-                <Td>{formatCurrency(plan.monthly_price)}</Td><Td>{formatCurrency(plan.yearly_price)}</Td>
+                <Td>{formatCurrency(plan.monthly_price)}</Td>
+                <Td>{formatCurrency(plan.quarterly_price)}</Td>
+                <Td>{formatCurrency(plan.yearly_price)}</Td>
                 <Td>{plan.max_users || "Unlimited"}</Td><Td>{plan.max_branches || "Unlimited"}</Td><Td>{plan.max_products || "Unlimited"}</Td>
                 <Td><Badge colorScheme={plan.is_active ? "green" : "gray"}>{plan.is_active ? "Active" : "Inactive"}</Badge></Td>
                 <Td textAlign="right">
@@ -252,7 +258,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
               </Tr>
             ))}
             {!sortedPlans.length && (
-              <Tr><Td colSpan={9} textAlign="center">{plans.length ? "No plans match your search and filters." : "No subscription plans yet. Add a plan to get started."}</Td></Tr>
+              <Tr><Td colSpan={10} textAlign="center">{plans.length ? "No plans match your search and filters." : "No subscription plans yet. Add a plan to get started."}</Td></Tr>
             )}</>}
         </SubscriptionTable>
       )}
@@ -269,6 +275,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
               {[
                 ["monthly_price", "Monthly price"],
+                ["quarterly_price", "Quarterly price"],
                 ["yearly_price", "Yearly price"],
                 ["max_users", "Max users (0 = unlimited)"],
                 ["max_branches", "Max branches (0 = unlimited)"],

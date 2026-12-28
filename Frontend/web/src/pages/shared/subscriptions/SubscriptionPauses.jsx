@@ -1,3 +1,4 @@
+import ManualRenewal from "./ManualRenewal";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -51,7 +52,6 @@ const actions = {
   reject: "Reject",
   cancel: "Cancel request",
   resume: "Resume subscription",
-  renew: "Apply paid renewal",
 };
 
 function addDays(date, days) {
@@ -75,7 +75,6 @@ function PauseDialog({
   action,
   row,
   summary,
-  payments,
   platform,
   close,
   reload,
@@ -84,7 +83,6 @@ function PauseDialog({
   const [start, setStart] = useState(summary?.earliest || "");
   const [days, setDays] = useState(summary?.rules.minimum || 2);
   const [reason, setReason] = useState("");
-  const [payment, setPayment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const toast = useToast();
@@ -101,7 +99,6 @@ function PauseDialog({
       if (requesting)
         Object.assign(payload, { start, days, exception: override });
       if (reason.trim()) payload.reason = reason.trim();
-      if (payment) payload.payment = payment;
       await api.post(ENDPOINTS.SUBSCRIPTION_PAUSES, payload);
       toast({ status: "success", title: "Subscription updated" });
       close();
@@ -176,28 +173,6 @@ function PauseDialog({
             isRequired
           />
         )}
-        {action === "renew" && (
-          <>
-            <SelectInput
-              label="Verified renewal payment"
-              value={payment}
-              onChange={(e) => setPayment(e.target.value)}
-              isRequired
-            >
-              <option value="">Select a successful payment</option>
-              {payments.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.transaction_id || "#" + p.id} · ₹{p.amount} ·{" "}
-                  {p.payment_date.slice(0, 10)}
-                </option>
-              ))}
-            </SelectInput>
-            <Alert status="warning">
-              Confirm this payment is for a new billing cycle. This extends the
-              plan and resets pause limits.
-            </Alert>
-          </>
-        )}
         {action === "resume" && (
           <Text>
             Access resumes immediately. Only completed pause days will be added
@@ -224,10 +199,10 @@ function PauseDialog({
   );
 }
 
-function PauseSummary({ summary, platform, payments, open }) {
+function PauseSummary({ summary, platform, reload, open }) {
   const { rules, current, blocked } = summary;
   const stats = [
-    ["Paid days left", summary.days_left],
+    ["Days left", summary.days_left],
     ["Attempts completed", summary.attempts + " / " + rules.attempts],
     ["Days used", summary.used + " / " + rules.days],
     ["Days remaining", summary.remaining],
@@ -293,14 +268,8 @@ function PauseSummary({ summary, platform, payments, open }) {
           >
             {platform ? "Schedule pause" : "Request pause"}
           </Button>
-          {platform && (
-            <Button
-              variant="outline"
-              isDisabled={!!current || !payments?.length}
-              onClick={() => open({ action: "renew" })}
-            >
-              Apply paid renewal
-            </Button>
+          {platform && !current && ["active", "expired"].includes(summary.status) && (
+            <ManualRenewal subscription={summary.id} reload={reload} />
           )}
           {!platform && (
             <Button as={Link} to="/support/create" variant="outline">
@@ -308,12 +277,6 @@ function PauseSummary({ summary, platform, payments, open }) {
             </Button>
           )}
         </Flex>
-        {platform && !payments?.length && (
-          <Text fontSize="sm">
-            Renewal requires an unused successful payment matching the plan
-            price.
-          </Text>
-        )}
       </Stack>
     </FormCard>
   );
@@ -494,9 +457,9 @@ export default function SubscriptionPauses() {
         <>
           {result.summary && (
             <PauseSummary
+              reload={reload}
               summary={result.summary}
               platform={platform}
-              payments={result.payments}
               open={setDialog}
             />
           )}
@@ -531,7 +494,6 @@ export default function SubscriptionPauses() {
         <PauseDialog
           {...dialog}
           summary={result.summary}
-          payments={result.payments}
           platform={platform}
           close={() => setDialog(null)}
           reload={reload}

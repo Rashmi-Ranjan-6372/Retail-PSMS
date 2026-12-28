@@ -8,9 +8,9 @@ from rest_framework.views import APIView
 from accounts.permissions import IsAdmin
 from inventory.access import active_branches, check_inventory_write
 from inventory.models import LostSale, MonthlyGoal
-from inventory.services import stock_insights as stock, trade_insights as trade
-from inventory.services.operations import reorder_options
-from inventory.views.operations import branch_scope
+from inventory.services import stock_insights_service as stock, trade_insights_service as trade
+from inventory.services.operations_service import reorder_options
+from inventory.views.operations_views import branch_scope
 
 
 class DemandInput(serializers.Serializer):

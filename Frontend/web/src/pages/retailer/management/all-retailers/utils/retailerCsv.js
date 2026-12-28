@@ -83,9 +83,9 @@ export const parseRetailerCsv = (source) => {
     }
     if (
       record.billing_cycle &&
-      !["monthly", "yearly"].includes(record.billing_cycle.toLowerCase())
+      !["monthly", "quarterly", "yearly"].includes(record.billing_cycle.toLowerCase())
     ) {
-      rowProblems.push("billing_cycle must be monthly or yearly");
+      rowProblems.push("billing_cycle must be monthly, quarterly or yearly");
     }
     if (record.start_date && !/^\d{4}-\d{2}-\d{2}$/.test(record.start_date)) {
       rowProblems.push("start_date must use YYYY-MM-DD format");

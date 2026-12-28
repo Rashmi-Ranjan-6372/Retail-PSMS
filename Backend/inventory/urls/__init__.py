@@ -1,7 +1,7 @@
-from inventory.views.insights import InsightsView
-from inventory.views.operations import OperationsView
+from inventory.views.insights_views import InsightsView
+from inventory.views.operations_views import OperationsView
 from django.urls import path
-from inventory.views.access import InventoryAccessView
+from inventory.views.access_views import InventoryAccessView
 
 from . import (
     expiry_damage_urls,

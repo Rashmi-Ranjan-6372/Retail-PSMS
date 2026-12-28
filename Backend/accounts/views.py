@@ -220,6 +220,7 @@ class CreateRetailerView(APIView):
                     upgrade_plans += (
                         f"\n{plan.name}\n"
                         f"Monthly Price : ₹{plan.monthly_price}\n"
+                        f"Quarterly Price : ₹{plan.quarterly_price}\n"
                         f"Yearly Price : ₹{plan.yearly_price}\n"
                         f"Users Allowed : {plan.max_users}\n"
                         f"Branches Allowed : {plan.max_branches}\n"
@@ -237,6 +238,7 @@ class CreateRetailerView(APIView):
                         f"Plan Name : {current_plan.name}\n"
                         f"Plan Type : {current_plan.plan_type.title()}\n"
                         f"Monthly Price : ₹{current_plan.monthly_price}\n"
+                        f"Quarterly Price : ₹{current_plan.quarterly_price}\n"
                         f"Yearly Price : ₹{current_plan.yearly_price}\n"
                         f"Max Users : {current_plan.max_users}\n"
                         f"Max Branches : {current_plan.max_branches}\n"
@@ -385,9 +387,9 @@ class AssignSubscriptionView(APIView):
         )
 
 
-# =====================================================
+# ====================================================================
 # Verify the email code before allowing the user to set a password.
-# =====================================================
+# ====================================================================
 class VerifyPasswordSetupOTPView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -458,9 +460,9 @@ class VerifyPasswordSetupOTPView(APIView):
         )
 
 
-# =====================================================
+# ====================================================================
 # Save the new password after verifying the setup or reset token.
-# =====================================================
+# ====================================================================
 class SetPasswordView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -535,9 +537,9 @@ class SetPasswordView(APIView):
         )
 
 
-# =====================================================
+# ====================================================================
 # Check whether the password link is valid and its email code has been verified.
-# =====================================================
+# ====================================================================
 class ValidatePasswordTokenView(APIView):
     permission_classes = [AllowAny]
 
@@ -560,9 +562,9 @@ class ValidatePasswordTokenView(APIView):
         )
 
 
-# =====================================================
+# ====================================================================
 # Email a password reset link and verification code to the account holder.
-# =====================================================
+# ====================================================================
 class ForgotPasswordView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -661,9 +663,9 @@ class ForgotPasswordView(APIView):
         )
 
 
-# =====================================================
+# ====================================================================
 # List retailers with their subscription details.
-# =====================================================
+# ====================================================================
 class RetailerSubscriptionListView(ListAPIView):
 
     permission_classes = [IsAuthenticated]
@@ -674,9 +676,9 @@ class RetailerSubscriptionListView(ListAPIView):
         if not self.request.user.is_superuser:
             return Retailer.objects.none()
 
-        # =====================================================
+        # ====================================================================
         # COUNT USERS AND BRANCHES WITHOUT EXTRA QUERIES PER ROW
-        # =====================================================
+        # ====================================================================
         # Separate counts avoid multiplying users by branches in a join.
         users = User.objects.filter(retailer_id=OuterRef("pk"), is_deleted=False)
         branches = Branch.objects.filter(
@@ -705,9 +707,9 @@ class RetailerSubscriptionListView(ListAPIView):
         return Response({"success": True, **pagination, "data": data})
 
 
-# =====================================================
+# ====================================================================
 # Update the selected retailer’s account details.
-# =====================================================
+# ====================================================================
 class UpdateRetailerView(APIView):
 
     permission_classes = [IsAuthenticated]
@@ -749,9 +751,9 @@ class UpdateRetailerView(APIView):
         return Response(serializer.errors, status=400)
 
 
-# =====================================================
+# ====================================================================
 # Permanently remove a retailer and its associated records.
-# =====================================================
+# ====================================================================
 class HardDeleteRetailerView(APIView):
 
     permission_classes = [IsAuthenticated]
@@ -841,9 +843,9 @@ class HardDeleteRetailerView(APIView):
         return Response({"success": True, "message": "Retailer permanently deleted"})
 
 
-# =====================================================
+# ====================================================================
 # Restore access for a deactivated retailer.
-# =====================================================
+# ====================================================================
 class ReactivateRetailerView(APIView):
 
     permission_classes = [IsAuthenticated]
@@ -879,9 +881,9 @@ class ReactivateRetailerView(APIView):
         )
 
 
-# =====================================================
+# ====================================================================
 # Disable retailer access while keeping the account records.
-# =====================================================
+# ====================================================================
 class DeactivateRetailerView(APIView):
 
     permission_classes = [IsAuthenticated]
@@ -919,9 +921,9 @@ class DeactivateRetailerView(APIView):
         )
 
 
-# =====================================================
+# ====================================================================
 # Find retailers that match the requested filters.
-# =====================================================
+# ====================================================================
 class RetailerFilterView(ListAPIView):
 
     permission_classes = [IsAuthenticated]

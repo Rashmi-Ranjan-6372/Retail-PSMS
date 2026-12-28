@@ -28,12 +28,15 @@ class PauseRules(serializers.Serializer):
 
     def validate(self, data):
         if not data["minimum"] <= data["maximum"] <= data["days"]:
-            raise serializers.ValidationError("Minimum days must fit within the per-pause and total limits.")
+            raise serializers.ValidationError(
+                "Minimum days must fit within the per-pause and total limits."
+            )
         return data
 
 
 class PausePolicy(serializers.Serializer):
     monthly = PauseRules()
+    quarterly = PauseRules(required=False)
     yearly = PauseRules()
 
 
@@ -43,7 +46,6 @@ class SubscriptionPlanSerializer(serializers.ModelSerializer):
         policy.is_valid(raise_exception=True)
         return policy.validated_data
 
-
     class Meta:
         model = SubscriptionPlan
 
@@ -52,6 +54,7 @@ class SubscriptionPlanSerializer(serializers.ModelSerializer):
             "name",
             "plan_type",
             "monthly_price",
+            "quarterly_price",
             "yearly_price",
             "max_users",
             "max_branches",
@@ -184,7 +187,6 @@ class RetailerSubscriptionCreateSerializer(serializers.ModelSerializer):
         if attrs.get("status") == "paused":
             raise serializers.ValidationError("Use the subscription pause workflow.")
 
-
         start_date = attrs.get("start_date")
         expiry_date = attrs.get("expiry_date")
 
@@ -237,7 +239,6 @@ class RetailerSubscriptionUpdateSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if attrs.get("status") == "paused":
             raise serializers.ValidationError("Use the subscription pause workflow.")
-
 
         instance = self.instance
 

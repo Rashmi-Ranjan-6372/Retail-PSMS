@@ -7,7 +7,7 @@ from django.core.servers.basehttp import run
 from django.core.wsgi import get_wsgi_application
 from django.urls import path, reverse
 
-from inventory.views.purchases import InvoiceUploadView
+from inventory.views.purchases_views import InvoiceUploadView
 from inventory.views.sales_views import PrescriptionUploadView
 
 

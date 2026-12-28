@@ -294,7 +294,7 @@ const RetailerForm = ({ onSubmit, onClose, submitting = false }) => {
               <option value="" />
               {plans.map((plan) => (
                 <option key={plan.id} value={plan.id}>
-                  {plan.name} — Monthly: ₹{plan.monthly_price} / Yearly: ₹
+                  {plan.name} — Monthly: ₹{plan.monthly_price} / Quarterly: ₹{plan.quarterly_price} / Yearly: ₹
                   {plan.yearly_price}
                 </option>
               ))}
@@ -308,6 +308,7 @@ const RetailerForm = ({ onSubmit, onClose, submitting = false }) => {
               isRequired
             >
               <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
               <option value="yearly">Yearly</option>
             </SelectInput>
 

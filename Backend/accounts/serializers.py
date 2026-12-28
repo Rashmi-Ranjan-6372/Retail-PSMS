@@ -9,7 +9,8 @@ from accounts.models import Retailer, User
 from branches.models import Branch
 from subscriptions.models import (
     SubscriptionPlan,
-    RetailerSubscription
+    RetailerSubscription,
+    cycle_expiry,
 )
 
 
@@ -27,7 +28,7 @@ class RetailerCreateSerializer(serializers.Serializer):
     plan_id = serializers.IntegerField()
 
     billing_cycle = serializers.ChoiceField(
-        choices=["monthly", "yearly"]
+        choices=RetailerSubscription.BILLING_CYCLE_CHOICES
     )
 
     start_date = serializers.DateField()
@@ -35,36 +36,25 @@ class RetailerCreateSerializer(serializers.Serializer):
     def validate_email(self, value):
 
         if Retailer.objects.filter(email=value).exists():
-            raise serializers.ValidationError(
-                "Retailer email already exists."
-            )
+            raise serializers.ValidationError("Retailer email already exists.")
 
         if User.objects.filter(email=value).exists():
-            raise serializers.ValidationError(
-                "User email already exists."
-            )
+            raise serializers.ValidationError("User email already exists.")
 
         return value
 
     def validate_mobile(self, value):
 
         if Retailer.objects.filter(mobile=value).exists():
-            raise serializers.ValidationError(
-                "Mobile number already exists."
-            )
+            raise serializers.ValidationError("Mobile number already exists.")
 
         return value
 
     def validate_plan_id(self, value):
 
-        if not SubscriptionPlan.objects.filter(
-            id=value,
-            is_active=True
-        ).exists():
+        if not SubscriptionPlan.objects.filter(id=value, is_active=True).exists():
 
-            raise serializers.ValidationError(
-                "Invalid subscription plan."
-            )
+            raise serializers.ValidationError("Invalid subscription plan.")
 
         return value
 
@@ -81,7 +71,7 @@ class RetailerCreateSerializer(serializers.Serializer):
             address=validated_data.get("address", ""),
             gst_number=validated_data.get("gst_number", ""),
             license_number=validated_data.get("license_number", ""),
-            created_by=request.user
+            created_by=request.user,
         )
 
         branch = Branch.objects.create(
@@ -92,14 +82,10 @@ class RetailerCreateSerializer(serializers.Serializer):
             email=validated_data["email"],
             license_number=validated_data.get("license_number", ""),
             gst_number=validated_data.get("gst_number", ""),
-            created_by=request.user
+            created_by=request.user,
         )
 
-        first_word = (
-            validated_data["retailer_name"]
-            .split()[0]
-            .upper()
-        )
+        first_word = validated_data["retailer_name"].split()[0].upper()
 
         last_four = validated_data["mobile"][-4:]
 
@@ -108,9 +94,7 @@ class RetailerCreateSerializer(serializers.Serializer):
         username = base_username
         counter = 1
 
-        while User.objects.filter(
-            username=username
-        ).exists():
+        while User.objects.filter(username=username).exists():
 
             username = f"{base_username}{counter}"
             counter += 1
@@ -124,24 +108,19 @@ class RetailerCreateSerializer(serializers.Serializer):
             branch=branch,
             created_by=request.user,
             is_active=True,
-            is_staff=True
+            is_staff=True,
         )
 
         superadmin.set_unusable_password()
         superadmin.save(update_fields=["password"])
 
-        plan = SubscriptionPlan.objects.get(
-            id=validated_data["plan_id"]
-        )
+        plan = SubscriptionPlan.objects.get(id=validated_data["plan_id"])
 
         billing_cycle = validated_data["billing_cycle"]
 
         start_date = validated_data["start_date"]
 
-        if billing_cycle == "yearly":
-            expiry_date = start_date + timedelta(days=365)
-        else:
-            expiry_date = start_date + timedelta(days=30)
+        expiry_date = cycle_expiry(start_date, billing_cycle)
 
         subscription = RetailerSubscription.objects.create(
             retailer=retailer,
@@ -149,16 +128,17 @@ class RetailerCreateSerializer(serializers.Serializer):
             billing_cycle=billing_cycle,
             start_date=start_date,
             expiry_date=expiry_date,
-            status="active"
+            status="active",
         )
 
         return {
             "retailer": retailer,
             "branch": branch,
             "user": superadmin,
-            "subscription": subscription
+            "subscription": subscription,
         }
-    
+
+
 # ===========================================================
 #                       SETPASSWORD
 # ===========================================================
@@ -169,15 +149,11 @@ class SetPasswordSerializer(serializers.Serializer):
 
     def validate(self, attrs):
 
-        if (
-            attrs["password"] !=
-            attrs["confirm_password"]
-        ):
-            raise serializers.ValidationError(
-                "Passwords do not match"
-            )
+        if attrs["password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError("Passwords do not match")
 
         return attrs
+
 
 # =========================================================
 #               SUBSCRIPTION SERIALIZERS
@@ -186,23 +162,21 @@ class AssignSubscriptionSerializer(serializers.Serializer):
 
     retailer_id = serializers.IntegerField()
     plan_id = serializers.IntegerField()
-    duration_days = serializers.IntegerField(default=30)
+    duration_days = serializers.IntegerField(required=False, min_value=1)
+    billing_cycle = serializers.ChoiceField(
+        choices=RetailerSubscription.BILLING_CYCLE_CHOICES, default="monthly"
+    )
 
     def validate(self, attrs):
 
         try:
-            attrs["retailer"] = Retailer.objects.get(
-                id=attrs["retailer_id"]
-            )
+            attrs["retailer"] = Retailer.objects.get(id=attrs["retailer_id"])
         except Retailer.DoesNotExist:
-            raise serializers.ValidationError(
-                {"retailer_id": "Retailer not found"}
-            )
+            raise serializers.ValidationError({"retailer_id": "Retailer not found"})
 
         try:
             attrs["plan"] = SubscriptionPlan.objects.get(
-                id=attrs["plan_id"],
-                is_active=True
+                id=attrs["plan_id"], is_active=True
             )
         except SubscriptionPlan.DoesNotExist:
             raise serializers.ValidationError(
@@ -216,26 +190,39 @@ class AssignSubscriptionSerializer(serializers.Serializer):
 
         retailer = self.validated_data["retailer"]
         plan = self.validated_data["plan"]
-        duration_days = self.validated_data["duration_days"]
-
-        start_date = timezone.now().date()
-        expiry_date = start_date + timedelta(days=duration_days)
+        cycle = self.validated_data["billing_cycle"]
+        start_date = timezone.localdate()
+        expiry_date = cycle_expiry(start_date, cycle)
+        if "duration_days" in self.validated_data:
+            expiry_date = start_date + timedelta(
+                days=self.validated_data["duration_days"]
+            )
 
         from subscriptions.pauses import OPEN
-        current = RetailerSubscription.objects.select_for_update().filter(retailer=retailer).first()
+
+        current = (
+            RetailerSubscription.objects.select_for_update()
+            .filter(retailer=retailer)
+            .first()
+        )
         if current and current.pauses.filter(state__in=OPEN).exists():
-            raise serializers.ValidationError("Resolve the open pause request before reassigning this plan.")
+            raise serializers.ValidationError(
+                "Resolve the open pause request before reassigning this plan."
+            )
         subscription, created = RetailerSubscription.objects.update_or_create(
             retailer=retailer,
             defaults={
                 "plan": plan,
+                "billing_cycle": cycle,
+                "auto_renew": False,
                 "start_date": start_date,
                 "expiry_date": expiry_date,
-                "status": "active"
-            }
+                "status": "active",
+            },
         )
 
         return subscription
+
 
 # =======================================================================
 #       SUBSCRIPTION PLAN & RETAILER SUBSCRIPTION SERIALIZERS
@@ -258,16 +245,14 @@ class RetailerUpdateSerializer(serializers.ModelSerializer):
     def validate_email(self, value):
         retailer = self.instance
 
-        if Retailer.objects.filter(
-            email__iexact=value
-        ).exclude(pk=retailer.pk).exists():
-            raise serializers.ValidationError(
-                "This retailer email already exists."
-            )
+        if (
+            Retailer.objects.filter(email__iexact=value)
+            .exclude(pk=retailer.pk)
+            .exists()
+        ):
+            raise serializers.ValidationError("This retailer email already exists.")
 
-        if User.objects.filter(
-            email__iexact=value
-        ).exclude(retailer=retailer).exists():
+        if User.objects.filter(email__iexact=value).exclude(retailer=retailer).exists():
             raise serializers.ValidationError(
                 "This email is already used by another user."
             )
@@ -277,24 +262,30 @@ class RetailerUpdateSerializer(serializers.ModelSerializer):
     def validate_mobile(self, value):
         retailer = self.instance
 
-        if Retailer.objects.filter(
-            mobile=value
-        ).exclude(pk=retailer.pk).exists():
-            raise serializers.ValidationError(
-                "This mobile number already exists."
-            )
+        if Retailer.objects.filter(mobile=value).exclude(pk=retailer.pk).exists():
+            raise serializers.ValidationError("This mobile number already exists.")
 
         return value
 
 
 class RetailerSubscriptionListSerializer(serializers.ModelSerializer):
     plan_name = serializers.CharField(source="subscription.plan.name", read_only=True)
-    plan_type = serializers.CharField(source="subscription.plan.plan_type", read_only=True)
-    max_users = serializers.IntegerField(source="subscription.plan.max_users", read_only=True)
-    max_branches = serializers.IntegerField(source="subscription.plan.max_branches", read_only=True)
-    subscription_status = serializers.CharField(source="subscription.status", read_only=True)
+    plan_type = serializers.CharField(
+        source="subscription.plan.plan_type", read_only=True
+    )
+    max_users = serializers.IntegerField(
+        source="subscription.plan.max_users", read_only=True
+    )
+    max_branches = serializers.IntegerField(
+        source="subscription.plan.max_branches", read_only=True
+    )
+    subscription_status = serializers.CharField(
+        source="subscription.status", read_only=True
+    )
     start_date = serializers.DateField(source="subscription.start_date", read_only=True)
-    expiry_date = serializers.DateField(source="subscription.expiry_date", read_only=True)
+    expiry_date = serializers.DateField(
+        source="subscription.expiry_date", read_only=True
+    )
     current_users = serializers.IntegerField(read_only=True)
     current_branches = serializers.IntegerField(read_only=True)
 
@@ -308,16 +299,13 @@ class RetailerSubscriptionListSerializer(serializers.ModelSerializer):
             "mobile",
             "email",
             "is_active",
-
             "plan_name",
             "plan_type",
             "subscription_status",
             "start_date",
             "expiry_date",
-
             "max_users",
             "max_branches",
-
             "current_users",
             "current_branches",
         ]
@@ -342,16 +330,12 @@ class RetailerSerializer(serializers.ModelSerializer):
             "is_active",
             "subscription_plan",
             "subscription_status",
-            "created_at"
+            "created_at",
         ]
 
     def get_subscription_plan(self, obj):
 
-        subscription = getattr(
-            obj,
-            "subscription",
-            None
-        )
+        subscription = getattr(obj, "subscription", None)
 
         if subscription:
             return subscription.plan.name
@@ -360,18 +344,16 @@ class RetailerSerializer(serializers.ModelSerializer):
 
     def get_subscription_status(self, obj):
 
-        subscription = getattr(
-            obj,
-            "subscription",
-            None
-        )
+        subscription = getattr(obj, "subscription", None)
 
         if subscription:
             return subscription.status
 
         return "No Subscription"
 
+
 # ================= USER SERIALIZER ================= #
+
 
 class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
@@ -406,9 +388,7 @@ class UserListSerializer(UserSerializer):
         fields = UserSerializer.Meta.fields + ["branch_name", "is_active", "created_at"]
 
 
-class CreateStaffSerializer(
-    serializers.ModelSerializer
-):
+class CreateStaffSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(
         write_only=True, trim_whitespace=False, min_length=8
@@ -416,10 +396,7 @@ class CreateStaffSerializer(
 
     email = serializers.EmailField(max_length=254)
     branch = serializers.IntegerField(required=False, min_value=1, write_only=True)
-    role = serializers.CharField(
-        required=False,
-        default="staff"
-    )
+    role = serializers.CharField(required=False, default="staff")
 
     class Meta:
 
@@ -438,18 +415,11 @@ class CreateStaffSerializer(
     # VALIDATE USERNAME
     # =====================================================
 
-    def validate_username(
-        self,
-        value
-    ):
+    def validate_username(self, value):
 
-        if User.objects.filter(
-            username=value
-        ).exists():
+        if User.objects.filter(username=value).exists():
 
-            raise serializers.ValidationError(
-                "Username already exists"
-            )
+            raise serializers.ValidationError("Username already exists")
 
         return value
 
@@ -457,18 +427,11 @@ class CreateStaffSerializer(
     # VALIDATE EMAIL
     # =====================================================
 
-    def validate_email(
-        self,
-        value
-    ):
+    def validate_email(self, value):
 
-        if User.objects.filter(
-            email__iexact=value
-        ).exists():
+        if User.objects.filter(email__iexact=value).exists():
 
-            raise serializers.ValidationError(
-                "Email already exists"
-            )
+            raise serializers.ValidationError("Email already exists")
 
         return value
 
@@ -476,10 +439,7 @@ class CreateStaffSerializer(
     # VALIDATE PASSWORD
     # =====================================================
 
-    def validate_password(
-        self,
-        value
-    ):
+    def validate_password(self, value):
 
         validate_password(value)
 
@@ -489,19 +449,11 @@ class CreateStaffSerializer(
     # CREATE USER
     # =====================================================
 
-    def create(
-        self,
-        validated_data
-    ):
+    def create(self, validated_data):
 
-        request = self.context.get(
-            "request"
-        )
+        request = self.context.get("request")
 
-        role = validated_data.pop(
-            "role",
-            "staff"
-        )
+        role = validated_data.pop("role", "staff")
 
         # =====================================================
         # ROLE RESTRICTION
@@ -534,12 +486,9 @@ class CreateStaffSerializer(
         # STAFF CANNOT CREATE USERS
         else:
 
-            raise serializers.ValidationError({
-                "error": (
-                    "You do not have permission "
-                    "to create users"
-                )
-            })
+            raise serializers.ValidationError(
+                {"error": ("You do not have permission " "to create users")}
+            )
 
         # =====================================================
         # INVALID ROLE CHECK
@@ -547,26 +496,17 @@ class CreateStaffSerializer(
 
         if role not in allowed_roles:
 
-            raise serializers.ValidationError({
-                "role": (
-                    f"You cannot create "
-                    f"{role} users"
-                )
-            })
+            raise serializers.ValidationError(
+                {"role": (f"You cannot create " f"{role} users")}
+            )
 
         # =====================================================
         # RETAILER / BRANCH ASSIGNMENT
         # =====================================================
 
-        retailer = validated_data.pop(
-            "retailer",
-            request.user.retailer
-        )
+        retailer = validated_data.pop("retailer", request.user.retailer)
 
-        branch = validated_data.pop(
-            "branch",
-            request.user.branch
-        )
+        branch = validated_data.pop("branch", request.user.branch)
 
         # =====================================================
         # CREATE USER
@@ -589,11 +529,7 @@ class CreateStaffSerializer(
 
         user.password_changed_at = timezone.now()
 
-        user.save(
-            update_fields=[
-                "password_changed_at"
-            ]
-        )
+        user.save(update_fields=["password_changed_at"])
 
         return user
 
@@ -601,6 +537,7 @@ class CreateStaffSerializer(
 # =====================================================
 # LOGIN
 # =====================================================
+
 
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField()
@@ -740,11 +677,14 @@ class LoginSerializer(serializers.Serializer):
 
 # ================= VERIFY OTP ================= #
 
+
 class ResendOTPSerializer(serializers.Serializer):
     user_id = serializers.IntegerField()
 
     def validate(self, attrs):
-        user = User.objects.filter(pk=attrs["user_id"], is_active=True, is_deleted=False).first()
+        user = User.objects.filter(
+            pk=attrs["user_id"], is_active=True, is_deleted=False
+        ).first()
         if not user or not user.requires_login_otp:
             raise serializers.ValidationError("User not found.")
         attrs["user"] = user
@@ -757,22 +697,19 @@ class VerifyOTPSerializer(ResendOTPSerializer):
 
 # ================= ADMIN RESET PASSWORD ================= #
 
+
 class AdminResetPasswordSerializer(serializers.Serializer):
     username = serializers.CharField()
     new_password = serializers.CharField(write_only=True)
 
     def validate(self, data):
-        request = self.context.get('request')
+        request = self.context.get("request")
 
         try:
-            user = User.objects.get(
-                username=data['username']
-            )
+            user = User.objects.get(username=data["username"])
 
         except User.DoesNotExist:
-            raise serializers.ValidationError(
-                "User not found"
-            )
+            raise serializers.ValidationError("User not found")
 
         # ================= SUPER ADMIN ================= #
 
@@ -784,14 +721,10 @@ class AdminResetPasswordSerializer(serializers.Serializer):
         else:
 
             if user == request.user:
-                raise serializers.ValidationError(
-                    "You cannot reset your own password"
-                )
+                raise serializers.ValidationError("You cannot reset your own password")
 
-            if user.role != 'staff':
-                raise serializers.ValidationError(
-                    "You can only reset staff passwords"
-                )
+            if user.role != "staff":
+                raise serializers.ValidationError("You can only reset staff passwords")
 
             # ================= RETAILER SECURITY ================= #
 
@@ -807,27 +740,24 @@ class AdminResetPasswordSerializer(serializers.Serializer):
                     "You cannot access another branch user"
                 )
 
-        validate_password(
-            data['new_password']
-        )
+        validate_password(data["new_password"])
 
-        data['user'] = user
+        data["user"] = user
 
         return data
 
     def save(self):
-        user = self.validated_data['user']
+        user = self.validated_data["user"]
 
-        user.set_password(
-            self.validated_data['new_password']
-        )
+        user.set_password(self.validated_data["new_password"])
 
         user.password_changed_at = timezone.now()
 
         user.save()
 
         return user
-    
+
+
 class ForgotPasswordSerializer(serializers.Serializer):
     email = serializers.EmailField()
 
@@ -835,8 +765,6 @@ class ForgotPasswordSerializer(serializers.Serializer):
         from .models import User
 
         if not User.objects.filter(email=value).exists():
-            raise serializers.ValidationError(
-                "No account found with this email."
-            )
+            raise serializers.ValidationError("No account found with this email.")
 
         return value
