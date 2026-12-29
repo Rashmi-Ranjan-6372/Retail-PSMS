@@ -26,7 +26,11 @@ export const navbarWrapper = {
   justifyContent: "space-between",
   alignItems: "center",
 
-  gap: { base: 2, md: 3, xl: 4 },
+  gap: { base: 1, sm: 2, md: 3, xl: 4 },
+  "@media (max-width: 359px)": {
+    px: 1,
+    "& button[aria-label]": { minW: "32px", maxW: "34px", px: 0 },
+  },
   flexShrink: 0,
   alignSelf: "stretch",
   boxSizing: "border-box",
@@ -42,6 +46,14 @@ export const navbarWrapper = {
 };
 
 export const searchWrapper = {
+  "@media (max-width: 479px)": {
+    "&:not(:focus-within) input": { px: 0, color: "transparent" },
+    "&:not(:focus-within) input::placeholder": { color: "transparent" },
+    "&:focus-within": {
+      position: "absolute", left: 2, right: 2, width: "auto",
+      zIndex: 2, bg: colors.surface, borderRadius: radius.glass,
+    },
+  },
   width: "100%",
   maxWidth: { base: "100%", md: "360px", xl: "470px" },
   minWidth: 0,

@@ -1243,6 +1243,7 @@ class VerifyOTPView(APIView):
         otp_obj.is_verified = True
         otp_obj.save(update_fields=["is_verified"])
 
+
         ip = get_client_ip(request)
         user_agent = get_user_agent(request)
 
@@ -2388,6 +2389,16 @@ def thumbnail(file):
         return output.getvalue()
 
 
+def logo_data_url(logo):
+    if not logo:
+        return None
+    try:
+        with logo.open("rb") as file:
+            return "data:image/png;base64," + b64encode(thumbnail(file)).decode()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+
+
 class RetailerBrandingView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -2405,15 +2416,7 @@ class RetailerBrandingView(APIView):
 
     def get(self, request):
         retailer = self.retailer(request.user)
-        logo = None
-        if retailer.logo:
-            try:
-                with retailer.logo.open("rb") as file:
-                    logo = (
-                        "data:image/png;base64," + b64encode(thumbnail(file)).decode()
-                    )
-            except (OSError, ValueError, Image.DecompressionBombError):
-                pass  # Missing or unreadable legacy file uses the default icon.
+        logo = logo_data_url(retailer.logo)
         from settings.models import GeneralSetting
 
         data = {"name": retailer.name, "logo": logo}

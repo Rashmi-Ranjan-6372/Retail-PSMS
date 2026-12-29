@@ -1,8 +1,8 @@
 import { ENDPOINTS } from "../../../api/endpoints.js";
 import { day, label, money } from "../../shared/reports/metrics.js";
 
-const methodLabels = { CASH: "Cash", UPI: "UPI", BANK_TRANSFER: "Bank Transfer", CARD: "Card" };
-const paymentMethods = Object.values(methodLabels);
+const methodLabels = { EXCHANGE: "Exchange credit", CASH: "Cash", UPI: "UPI", BANK_TRANSFER: "Bank Transfer", CARD: "Card" };
+const paymentMethods = Object.values(methodLabels).filter(method => method !== methodLabels.EXCHANGE);
 function paymentFields(codes) {
   const methods = codes.filter(Boolean).map(code => methodLabels[code] || code);
   return { methods, method: methods.join(", ") || "—" };
@@ -15,7 +15,7 @@ const lines = row => row.items.map(item =>
 
 export const salesPages = {
   "sales-list": {
-    paymentMethods, dateLabel: "Invoice date",
+    paymentMethods: Object.values(methodLabels), dateLabel: "Invoice date",
     extraFields: ["date", "methods", "id", "created_at", "lines", "previous_dues", "combined_paid_at_checkout"],
     endpoint: ENDPOINTS.SALES, filename: "sales", action: "New sale",
     subtitle: "Select an invoice number to view or print the customer bill, or download a copy. Outstanding balances include return credits.",
@@ -23,7 +23,7 @@ export const salesPages = {
       discount: "Discount", net_amount: "Invoice total", paid_amount: "Collected", method: "Method",
       outstanding: "Due", status: "Payment status" },
     currency: ["discount", "net_amount", "paid_amount", "outstanding"],
-    rows: records => records.map(row => ({ ...row, ...paymentFields(row.payment_methods || []), issuedAt: invoiceDateTime(row), customer_name: row.customer_name || "Walk-in",
+    rows: records => records.map(row => ({ ...row, paid_amount: row.collected_amount ?? row.paid_amount, ...paymentFields(row.payment_methods || []), issuedAt: invoiceDateTime(row), customer_name: row.customer_name || "Walk-in",
       lines: lines(row), status: display(row.status === "COMPLETED" ? row.balance_status : row.status) })),
     stats(records) {
       const posted = records.filter(row => !["Cancelled", "Draft"].includes(row.status));
@@ -32,11 +32,12 @@ export const salesPages = {
     },
   },
   "sales-returns": {
+    extraFields: ["replacement_sale"],
     endpoint: ENDPOINTS.SALES_RETURNS, filename: "sales-returns", action: "Return items",
     subtitle: "Review customer returns, credits against invoices and recorded refunds.",
     columns: { date: "Return date", return_no: "Return", sales_no: "Invoice", branch_name: "Branch",
-      lines: "Items and batches", total_amount: "Value", refund_amount: "Refund", remarks: "Details", status: "Status" },
-    currency: ["total_amount", "refund_amount"],
+      lines: "Items and batches", total_amount: "Value", replacement_invoice: "Replacement invoice", exchange_credit: "Exchange credit", refund_amount: "Refund", remarks: "Details", status: "Status" },
+    currency: ["total_amount", "exchange_credit", "refund_amount"],
     rows: records => records.map(row => ({ ...row, lines: lines(row), status: display(row.status) })),
     stats(records) {
       const posted = records.filter(row => row.status === "Completed");

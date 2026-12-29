@@ -46,10 +46,10 @@ export default function NotificationDelivery({ refresh }) {
   }
 
   return (
-    <Stack as="form" spacing={5} onSubmit={save}>
-      <Flex as="label" justify="space-between" align="center">
-        <Text>Do Not Disturb</Text>
-        <Switch colorScheme="teal" isChecked={quiet_start !== null}
+    <Stack as="form" spacing={4} onSubmit={save} borderTopWidth="1px" pt={4}>
+      <Flex gap={3} justify="space-between" align="center">
+        <Text as="label" htmlFor="quiet-hours" sx={{ fontWeight: 600 }}>Do Not Disturb</Text>
+        <Switch id="quiet-hours" colorScheme="teal" isChecked={quiet_start !== null}
           onChange={e => update(e.target.checked
             ? { quiet_start: "22:00", quiet_end: "07:00" }
             : { quiet_start: null, quiet_end: null })} />
@@ -57,19 +57,21 @@ export default function NotificationDelivery({ refresh }) {
       {quiet_start !== null && (
         <>
           <Text variant="muted">Hide the badge and hold emails during quiet hours ({timezone}).</Text>
-          <SimpleGrid columns={2} spacing={4}>
-            <TextInput type="time" label="Start" isRequired value={quiet_start.slice(0, 5)}
+          <SimpleGrid minChildWidth="min(100%, 10rem)" spacing={4}>
+            <TextInput size="sm" type="time" label="Start" isRequired value={quiet_start.slice(0, 5)}
               onChange={e => update({ quiet_start: e.target.value })} />
-            <TextInput type="time" label="End" isRequired value={quiet_end.slice(0, 5)}
+            <TextInput size="sm" type="time" label="End" isRequired value={quiet_end.slice(0, 5)}
               onChange={e => update({ quiet_end: e.target.value })} />
           </SimpleGrid>
         </>
       )}
-      <Text>Delivery for new notifications</Text>
-      <Text variant="muted">Email uses your account address. If delivery fails, the notification appears in your inbox.</Text>
-      <SimpleGrid minChildWidth="min(100%, 17rem)" spacing={5}>
+      <Stack spacing={1} borderTopWidth="1px" pt={4}>
+        <Text as="h3" sx={{ fontWeight: 600 }}>Delivery by notification type</Text>
+        <Text variant="muted">Emails go to your account address. If delivery fails, check your in-app inbox.</Text>
+      </Stack>
+      <SimpleGrid minChildWidth="min(100%, 14rem)" spacing={4}>
         {Object.entries(types).map(([key, label]) => (
-          <SelectInput key={key} label={label} value={channels[key] || "app"}
+          <SelectInput size="sm" key={key} label={label} value={channels[key] || "app"}
             onChange={e => update({ channels: { ...channels, [key]: e.target.value } })}>
             <option value="app">In-app only</option>
             <option value="email">Email only</option>
@@ -78,7 +80,11 @@ export default function NotificationDelivery({ refresh }) {
         ))}
       </SimpleGrid>
       {notice && <Alert status={notice.status}>{notice.text}</Alert>}
-      <PrimaryButton type="submit" isLoading={saving}>Save delivery preferences</PrimaryButton>
+      <Flex justify="flex-end">
+        <PrimaryButton type="submit" isLoading={saving} sx={{ width: { base: "100%", sm: "auto" } }}>
+          Save delivery preferences
+        </PrimaryButton>
+      </Flex>
     </Stack>
   );
 }

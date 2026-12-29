@@ -62,12 +62,24 @@ export default function FilterSection({ activeFilterCount, onReset, action, chil
           </Box>
         </Flex>
 
-        <Flex gap={2} align="center" wrap="wrap" maxW="100%"
-          direction={{ base: action ? "column" : "row", sm: "row" }}
-          sx={action ? { "& > button": { width: { base: "100%", sm: "auto" } } } : undefined}>
+        <Flex
+          gap={spacing.sm}
+          align="center"
+          wrap="wrap"
+          maxW="100%"
+          w={{ base: "100%", sm: "auto" }}
+          sx={{
+            "& > button": {
+              width: { base: "100%", sm: "auto" },
+              h: "40px",
+              px: spacing.lg,
+              fontSize: "13px",
+              fontWeight: 600,
+              borderRadius: radius.lg,
+            },
+          }}
+        >
           <OutlineButton
-            size="sm"
-            sx={{ width: "auto", h: "38px", px: spacing.md, fontSize: "sm" }}
             leftIcon={<FaRedo />}
             onClick={onReset}
           >

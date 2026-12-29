@@ -1,3 +1,9 @@
+import { ReplacementFields, ExchangeReview } from "./Exchange";
+import SearchableSelect from "../../../components/common/inputs/SearchableSelect";
+import { CashCalculator, PosScreen } from "./PosTools";
+import useBillDraft from "./useBillDraft";
+import { readDraft, clearDraft } from "./billDraft";
+import { useAccountKey } from "../../../components/common/workspace/preferences";
 import BillTools from "./BillTools";
 import useAuth from "../../../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
@@ -6,9 +12,9 @@ import { fieldGrid, responsiveForm } from "../../../styles/components/forms";
 import PreviousDues from "./PreviousDues";
 import EntryChoices from "../inventory/EntryChoices";
 import PrescriptionScanner from "./PrescriptionScanner";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, AlertIcon, Box, Button, Checkbox, Flex, Grid, Input, Stack, Text, useToast } from "@chakra-ui/react";
-import { FaPlus } from "react-icons/fa";
+import { FaExchangeAlt, FaPlus } from "react-icons/fa";
 import api from "../../../api/api";
 import { readCollection } from "../../../api/collection";
 import { ENDPOINTS } from "../../../api/endpoints";
@@ -24,7 +30,7 @@ import { estimatedProfit, addProduct, allocateLine, checkoutItems, checkoutMobil
 const byId = (rows, id) => rows?.find(row => String(row.id) === id);
 const price = { type: "number", min: 0, step: "0.01" };
 
-async function loadChoices(endpoint, signal, branchId) {
+async function loadChoices(endpoint, signal, branchId, exchange = false) {
   const inBranch = row => !branchId || String(row.branch) === branchId;
   if (endpoint === ENDPOINTS.SALES) {
     const [branches, customers, batches] = await Promise.all([
@@ -33,11 +39,14 @@ async function loadChoices(endpoint, signal, branchId) {
     ]);
     return { branches: branches.filter(row => !branchId || String(row.id) === branchId), customers, batches };
   }
-  const sales = (await allRecords(ENDPOINTS.SALES, signal)).filter(inBranch);
+  const filters = endpoint === ENDPOINTS.SALES_RETURNS ? { for_return: true } : {};
+  const sales = (await readCollection(api, ENDPOINTS.SALES, signal, filters)).filter(inBranch);
   if (endpoint === ENDPOINTS.RECEIPTS) {
     return { invoices: sales.filter(row => row.status === "COMPLETED" && row.customer && Number(row.outstanding) > 0) };
   }
-  return { invoices: remainingInvoices(sales, await allRecords(ENDPOINTS.SALES_RETURNS, signal)) };
+  const returns = await allRecords(ENDPOINTS.SALES_RETURNS, signal);
+  const batches = exchange ? await readCollection(api, ENDPOINTS.STOCK_BATCHES, signal, { sellable: true }) : [];
+  return { invoices: remainingInvoices(sales, returns), batches };
 }
 
 function PaymentMethod({ field }) {
@@ -47,7 +56,7 @@ function PaymentMethod({ field }) {
   </SelectInput>;
 }
 
-function Checkout({ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, children }) {
+function Checkout({ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect, children }) {
   const { role } = useAuth();
   const profit = role === "superadmin" ? estimatedProfit(allocations, total) : null;
   const choices = useMemo(() => [...products.values()].sort((a, b) => a.name.localeCompare(b.name)), [products]);
@@ -81,7 +90,10 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
           <ProductSearch key={form.branch} choices={choices} lines={lines} query={query}
             onChange={(text, id) => {
               setQuery(id ? "" : text);
-              if (id) setLines(rows => addProduct(rows, products.get(id)));
+              if (id) {
+                if (!lines.length) setCash("");
+                setLines(rows => addProduct(rows, products.get(id)));
+              }
             }} />
           <Text fontSize="xs">Select again to add one more. Use ↑ ↓ to choose and Enter to add.</Text>
         </>}
@@ -177,25 +189,40 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
           {form.dues && <Text>Combined total {money(payable)}</Text>}
           <Text>{form.dues ? "Remaining balance" : "Due on this invoice"} {money(form.partial ? payable - Number(form.paid_amount) : 0)}</Text>
         </Flex>
+        {form.payment_method === "CASH" && lines.length > 0 && collect > 0 &&
+          <CashCalculator amount={collect} cash={cash} setCash={setCash} />}
         {children}
       </Stack>
     </Grid>
   );
 }
 
-function Settlement({ options, form, field, receipt }) {
+function Settlement({ options, form, field, receipt, exchange, products }) {
   const sale = byId(options.invoices, form.sales);
   const item = byId(sale?.items, form.item);
   if (!options.invoices.length) return <Alert status="info">
-    {receipt ? "No customer invoices have an outstanding balance." : "No invoiced units are left to return."}
+    {receipt ? "No customer invoices have an outstanding balance." : "No items are eligible for return within the 7-day window."}
   </Alert>;
   return <>
-    <SelectInput label="Invoice" {...field("sales")}>
-      <option value="">Choose invoice</option>
-      {options.invoices.map(row => <option key={row.id} value={row.id}>
-        {row.invoice_no} · {!receipt && invoiceDateTime(row) + " · "}{row.customer_name || "Walk-in"} · {row.branch_name} · {money(receipt ? row.outstanding : row.net_amount)}
-      </option>)}
-    </SelectInput>
+    {receipt ? (
+      <SelectInput label="Invoice" {...field("sales")}>
+        <option value="">Choose invoice</option>
+        {options.invoices.map(row => <option key={row.id} value={row.id}>
+          {row.invoice_no} · {row.customer_name || "Walk-in"} · {row.branch_name} · {money(row.outstanding)}
+        </option>)}
+      </SelectInput>
+    ) : (
+      <Stack spacing={2}>
+        <Text fontSize="sm">Returns are allowed through the seventh day after the sale date.</Text>
+        <SearchableSelect label="Invoice" placeholder="Search invoice number, customer or branch"
+          value={form.sales || ""}
+          options={options.invoices.map(row => ({
+            value: String(row.id),
+            label: [row.invoice_no, invoiceDateTime(row), row.customer_name || "Walk-in", row.branch_name, money(row.net_amount)].join(" · "),
+          }))}
+          onChange={value => field("sales").onChange({ target: { value } })} />
+      </Stack>
+    )}
     {sale && !receipt && <Text fontSize="sm">Invoice date and time · {invoiceDateTime(sale)}</Text>}
     {sale && <Text fontWeight="bold">Outstanding {money(sale.outstanding)}</Text>}
     {receipt ? <>
@@ -213,12 +240,21 @@ function Settlement({ options, form, field, receipt }) {
       <TextInput label="Units to return" type="number" min={1} max={item?.remaining} step={1} {...field("qty")} />
       <TextInput label="Return reason" maxLength={255} {...field("reason")} />
       <Checkbox {...field("restock")} isRequired={false}>Suitable for resale. Restore available stock.</Checkbox>
-      <Text fontSize="sm">The return reduces the outstanding balance first. Any remainder is recorded as a refund. No funds are transferred.</Text>
+      {exchange ? <>
+        <Text fontSize="sm">The return reduces this invoice’s balance first. The remaining credit goes toward the replacement.</Text>
+        {item && <>
+          <ReplacementFields {...{ products, field, form }} />
+          <PaymentMethod field={field} />
+          <Text fontSize="sm">Payment method applies only to any extra amount collected.</Text>
+        </>}
+      </> : <Text fontSize="sm">The return reduces the outstanding balance first. Any remainder is recorded as a refund. No funds are transferred.</Text>}
     </>}
   </>;
 }
 
-export function Entry({ branchId, report, close, onSaved }) {
+export function Entry({ branchId, report, close, onSaved, exchange = false }) {
+  const navigate = useNavigate();
+  const [review, setReview] = useState(null);
   const checkout = report.endpoint === ENDPOINTS.SALES;
   const receipt = report.endpoint === ENDPOINTS.RECEIPTS;
   const [options, setOptions] = useState(null);
@@ -229,17 +265,36 @@ export function Entry({ branchId, report, close, onSaved }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const toast = useToast();
+  const [full, setFull] = useState(false);
+  const [cash, setCash] = useState("");
+  const [recovered, setRecovered] = useState("");
+  const account = useAccountKey();
+  const prefix = "unfinishedBill:" + account + ":";
+  const draftKey = checkout && form.branch ? prefix + form.branch : "";
+  const storageFailed = useBillDraft(draftKey, form, lines, query, saving);
+
+  const openBranch = useCallback((branch, customers) => {
+    const draft = readDraft(prefix + branch, branch, customers);
+    setCash("");
+    setLines(draft?.lines || []);
+    setQuery(draft?.query || "");
+    setForm({ branch, payment_method: "CASH", discount: "0", paid_amount: "0", ...draft?.form });
+    let notice = draft ? "Unfinished bill recovered." : "";
+    if (draft?.customerMissing) notice += " The original customer is unavailable.";
+    setRecovered(notice);
+  }, [prefix]);
+
   useEffect(() => {
     const controller = new AbortController();
-    loadChoices(report.endpoint, controller.signal, branchId).then(data => {
+    loadChoices(report.endpoint, controller.signal, branchId, exchange).then(data => {
       if (controller.signal.aborted) return;
       setOptions(data);
-      if (data.branches?.length === 1) setForm(prev => ({ ...prev, branch: String(data.branches[0].id) }));
+      if (data.branches?.length === 1) openBranch(String(data.branches[0].id), data.customers);
     }).catch(err => {
       if (!controller.signal.aborted) setError(errorText(err));
     });
     return () => controller.abort();
-  }, [report, branchId]);
+  }, [report, branchId, openBranch, exchange]);
 
   const field = name => ({
     name, isRequired: true,
@@ -248,16 +303,19 @@ export function Entry({ branchId, report, close, onSaved }) {
       const target = event.target;
       const value = target.type === "checkbox" ? target.checked : target.value;
       setError("");
-      if (name === "branch") { setLines([]); setQuery(""); }
+      if (name === "branch") return openBranch(value, options.customers);
+      if (["partial", "payment_method", "paid_amount"].includes(name)) setCash("");
       setForm(prev => ({
         ...prev, [name]: value,
-        ...(name === "branch" && { customer: "", search: "", customer_name: "", partial: false, dues: null }),
         ...(name === "sales" && { item: "", qty: "1", restock: false, paid_amount: byId(options.invoices, value)?.outstanding ?? "" }),
+        ...(["sales", "item"].includes(name) && { replacement: "" }),
+        ...(name === "replacement" && { replacementQty: "1" }),
         ...(name === "item" && { qty: "1", restock: false }),
       }));
     },
   });
   function onCustomer(search, customer) {
+    setCash("");
     setError("");
     setForm(prev => ({ ...prev, search, customer, customer_name: "", dues: null, partial: false, paid_amount: "0" }));
   }
@@ -278,14 +336,20 @@ export function Entry({ branchId, report, close, onSaved }) {
     };
   }, [checkout, today]);
 
-  const products = useMemo(() => stockByProduct(options?.batches || [], form.branch, today), [options, form.branch, today]);
+  const original = exchange && byId(options?.invoices, form.sales);
+  const stockBranch = exchange ? String(original?.branch || "") : form.branch;
+  const products = useMemo(() => stockByProduct(options?.batches || [], stockBranch, today), [options, stockBranch, today]);
+  const replacement = products.get(form.replacement);
   const allocations = lines.map(line => allocateLine(line, products));
   const total = checkoutTotal(allocations, form.discount);
   const payable = Number((total + previousTotal(form.dues || [])).toFixed(2));
   const newMobile = checkout && form.branch && !form.customer ? checkoutMobile(form.search) : "";
-  const blocked = !options || (checkout ? !lines.length || !!query.trim() || !form.branch || allocations.some(row => !row.parts.length) || total < 0
+  const collect = form.partial ? Number(form.paid_amount) : payable;
+  const shortCash = form.payment_method === "CASH" && cash !== "" && Math.round(Number(cash) * 100) < Math.round(collect * 100);
+  const needsReview = !!recovered && lines.length > 0;
+  const blocked = !options || (checkout ? shortCash || needsReview || !lines.length || !!query.trim() || !form.branch || allocations.some(row => !row.parts.length) || total < 0
     || Boolean(form.search?.trim() && !form.customer && !newMobile)
-    : !form.sales || (!receipt && !form.item));
+    : !form.sales || (!receipt && !form.item) || (exchange && !replacement));
 
   async function submit(event) {
     event.preventDefault();
@@ -300,12 +364,31 @@ export function Entry({ branchId, report, close, onSaved }) {
         ...(form.dues && { include_dues: form.dues.map(({ invoice_no, outstanding }) => ({ invoice_no, outstanding })) }),
         paid_amount: (customer || newMobile) && form.partial ? paid_amount : payable.toFixed(2),
       } : receipt ? { sales, paid_amount, payment_method, remarks } : { sales, item, qty, reason, restock: Boolean(restock) };
+      if (exchange) {
+        const { data } = await api.post(ENDPOINTS.SALES_EXCHANGE, {
+          ...payload, payment_method,
+          replacement: {
+            product: replacement.id.split(":")[0], qty: form.replacementQty,
+            loose_sale_allowed: Boolean(replacement.batches[0].loose_sale_allowed),
+          },
+          ...(review && { review }),
+        });
+        if (data.review) {
+          setReview(data.review);
+          setSaving(false);
+          return;
+        }
+        toast({ status: "success", title: "Exchange saved · " + data.replacement_invoice });
+        navigate("/sales/" + data.replacement_sale + "/bill");
+        return;
+      }
       const { data } = await api.post(checkout ? ENDPOINTS.SALES : receipt ? ENDPOINTS.COLLECT_RECEIPT : ENDPOINTS.POST_SALES_RETURN, payload);
       toast({ status: "success",
         description: checkout && data.customer_created ? "New customer saved in Masters → Customers." : undefined,
         title: checkout ? "Sale saved · " + data.data.invoice_no
         : receipt ? "Receipt saved · " + data.receipt_no : "Return saved · Refund " + money(data.refund_amount) });
       if (checkout) {
+        clearDraft(draftKey);
         onSaved(data.data);
         return;
       }
@@ -317,6 +400,8 @@ export function Entry({ branchId, report, close, onSaved }) {
     }
   }
   function resetBill() {
+    setCash("");
+    setRecovered("");
     setForm({ branch: form.branch, payment_method: "CASH", discount: "0", paid_amount: "0" });
     setLines([]);
     setQuery("");
@@ -334,6 +419,8 @@ export function Entry({ branchId, report, close, onSaved }) {
       throw new Error("This customer is no longer available at this branch.");
     }
     setOptions(current);
+    setCash("");
+    setRecovered("");
     setForm({ ...draft.form, dues: null, paid_amount: "0", partial: false });
     setLines(draft.lines);
     setQuery(draft.query || "");
@@ -361,36 +448,53 @@ export function Entry({ branchId, report, close, onSaved }) {
   }
 
   if (checkout) {
-    return <Box minW={0}>
+    return <PosScreen full={full} exit={() => setFull(false)}>
       <PageHeader title={mode === "manual" ? "Manual sale" : mode === "review" ? "Review prescription sale" : "Automatic sale"}>
-        <OutlineButton sx={formButton} onClick={() => setMode(null)} isDisabled={saving}>Back</OutlineButton>
+        <OutlineButton sx={formButton} onClick={() => setFull(!full)} isDisabled={saving}>
+          {full ? "Exit full screen" : "Full screen"}
+        </OutlineButton>
+        <OutlineButton sx={formButton} onClick={() => { setFull(false); setMode(null); }} isDisabled={saving}>Back</OutlineButton>
         <OutlineButton sx={formButton} onClick={close} isDisabled={saving}>Cancel</OutlineButton>
       </PageHeader>
       {!options && !error && <Text role="status">Loading options…</Text>}
       {!options && error && <Alert status="error">{error}</Alert>}
+      {storageFailed && <Alert status="warning" mb={3}>Browser storage unavailable. Your bill may not be recovered.</Alert>}
+      {needsReview && <Alert status="warning" mb={3} gap={3} flexWrap="wrap">
+        <Text flex="1">{recovered} Check existing invoices, prices, dues and payment before completing this sale.</Text>
+        <Button size="sm" onClick={() => setRecovered("")}>Keep bill</Button>
+        <Button size="sm" isDisabled={saving} onClick={resetBill}>Discard bill</Button>
+      </Alert>}
+      {lines.length > 0 && !storageFailed && <Text mb={2} fontSize="sm">Draft saved in this tab · Reopen this branch to recover it.</Text>}
       {options && form.branch && <BillTools key={form.branch} form={form} lines={lines} query={query}
         restore={restoreBill} reset={resetBill} busy={saving} />}
       {options && <Box as="form" sx={responsiveForm} onSubmit={submit}>
-        <Checkout {...{ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile }}>
-          {error && <Alert status="error">{error}</Alert>}
-          <AccentButton type="submit" sx={{ ...formButton, width: "100%" }} isDisabled={blocked} isLoading={saving}>
-            Complete sale · {money(payable)}
-          </AccentButton>
-        </Checkout>
+        <Box as="fieldset" disabled={saving} minW={0} border={0}>
+          <Checkout {...{ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect }}>
+            {error && <Alert status="error">{error}</Alert>}
+            <AccentButton type="submit" sx={{ ...formButton, width: "100%" }} isDisabled={blocked} isLoading={saving}>
+              Complete sale · {money(payable)}
+            </AccentButton>
+          </Checkout>
+        </Box>
       </Box>}
-    </Box>;
+    </PosScreen>;
   }
 
-  return <AppModal isOpen title={report.action} size="xl"
+  const title = review ? "Review exchange" : exchange ? "Product exchange" : report.action;
+  return <AppModal isOpen title={title} size="xl"
     onClose={saving ? () => {} : close} footer={<>
+      {review && <Button variant="ghost" isDisabled={saving} onClick={() => { setReview(null); setError(""); }}>Edit</Button>}
       <Button variant="ghost" onClick={close} isDisabled={saving}>Cancel</Button>
       <Button type="submit" form="sales-entry" colorScheme="teal" isDisabled={blocked} isLoading={saving}>
-        {receipt ? "Record receipt" : "Save return"}
+        {review ? "Confirm exchange" : exchange ? "Review exchange" : receipt ? "Record receipt" : "Save return"}
       </Button>
     </>}>
     <Stack as="form" id="sales-entry" onSubmit={submit} spacing={4}>
       {!options && !error && <Text>Loading options…</Text>}
-      {options && <Settlement {...{ options, form, field, receipt }} />}
+      {review ? <ExchangeReview review={review} sale={original} product={replacement} /> :
+        options && <Box as="fieldset" disabled={saving} minW={0} border={0}>
+          <Stack spacing={4}><Settlement {...{ options, form, field, receipt, exchange, products }} /></Stack>
+        </Box>}
       {error && <Alert status="error">{error}</Alert>}
     </Stack>
   </AppModal>;
@@ -400,21 +504,23 @@ export default function SalesAction({ report, onSaved, disabled }) {
   const navigate = useNavigate();
   const [opener, setOpener] = useState(null);
 
-  function openForm(event) {
+  function openForm(event, exchange = false) {
     if (report.endpoint === ENDPOINTS.SALES) return navigate("/sales/new");
     event.currentTarget.blur();
-    setOpener(event.currentTarget);
+    setOpener({ button: event.currentTarget, exchange });
   }
 
   function closeForm() {
     setOpener(null);
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body) opener.focus();
+      if (document.activeElement === document.body) opener.button.focus();
     });
   }
 
   return <>
     <AccentButton isDisabled={disabled} leftIcon={<FaPlus />} onClick={openForm}>{report.action}</AccentButton>
-    {opener && <Entry report={report} close={closeForm} onSaved={onSaved} />}
+    {report.endpoint === ENDPOINTS.SALES_RETURNS && <OutlineButton isDisabled={disabled} leftIcon={<FaExchangeAlt />}
+      onClick={event => openForm(event, true)}>Product exchange</OutlineButton>}
+    {opener && <Entry exchange={opener.exchange} report={report} close={closeForm} onSaved={onSaved} />}
   </>;
 }

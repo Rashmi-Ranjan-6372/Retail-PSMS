@@ -54,6 +54,8 @@ def process_sales_return_item(sales_return_item):
     if sales_return.branch_id != sales_return_item.branch_id:
         raise ValueError("Sales return item branch does not match sales return branch.")
 
+    sales_return.sales.validate_return_window()
+
     # =========================
     # LOCK STOCK BATCH
     # =========================

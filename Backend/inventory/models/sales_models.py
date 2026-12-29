@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import models, transaction
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -87,9 +89,19 @@ class Sales(models.Model):
             ),
         ]
 
+    @staticmethod
+    def return_date_range():
+        today = timezone.localdate()
+        return today - timedelta(days=7), today
+
+    def validate_return_window(self):
+        earliest, today = self.return_date_range()
+        if not earliest <= timezone.localdate(self.created_at) <= today:
+            raise ValidationError("Returns are allowed only within 7 days of the sale date.")
+
     @property
     def outstanding(self):
-        credits = sum(r.total_amount - r.refund_amount for r in self.sales_returns.all()
+        credits = sum(r.total_amount - r.refund_amount - r.exchange_credit for r in self.sales_returns.all()
                       if r.status == "COMPLETED")
         return max(self.due_amount - credits, 0)
 

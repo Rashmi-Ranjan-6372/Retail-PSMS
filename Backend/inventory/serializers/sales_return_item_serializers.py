@@ -172,6 +172,7 @@ class SalesReturnItemSerializer(serializers.ModelSerializer):
 
         attrs["retailer"] = retailer
 
+        sales_return.sales.validate_return_window()
         return attrs
 
     def calculate_amount(self, qty, unit_price, discount):

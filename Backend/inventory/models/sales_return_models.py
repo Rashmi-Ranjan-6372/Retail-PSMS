@@ -20,6 +20,11 @@ class SalesReturn(models.Model):
     return_no = models.CharField(max_length=50,unique=True,blank=True)
     sales = models.ForeignKey("Sales",on_delete=models.PROTECT,related_name="sales_returns")
     total_amount = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=[MinValueValidator(0)])
+    replacement_sale = models.OneToOneField(
+        "Sales", on_delete=models.PROTECT, related_name="exchange_return",
+        null=True, blank=True, editable=False,
+    )
+    exchange_credit = models.DecimalField(max_digits=12, decimal_places=2, default=0, editable=False)
     refund_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     status = models.CharField(max_length=20,choices=RETURN_STATUS,default="DRAFT")
     remarks = models.TextField( null=True,blank=True)

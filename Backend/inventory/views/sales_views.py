@@ -37,7 +37,7 @@ from inventory.access import check_inventory_write
 from inventory.models import InvoiceScan, Receipt
 from inventory.views.purchases_views import permitted_scan_branches, start_phone_scan
 from masters.models import Customer, RetailerCustomer, Product
-from accounts.views import create_audit_log
+from accounts.views import create_audit_log, logo_data_url
 from django.db.models import Q
 from branches.mixins import BranchFilterMixin
 
@@ -46,13 +46,17 @@ def add_payment_methods(sales, rows):
     by_invoice = {}
     for sale, row in zip(sales, rows):
         row["payment_methods"] = []
+        exchange = getattr(sale, "exchange_return", None)
+        if exchange and exchange.exchange_credit:
+            row["payment_methods"].append("EXCHANGE")
+            row["collected_amount"] = sale.paid_amount - exchange.exchange_credit
         if sale.customer_id:
             key = (sale.retailer_id, sale.branch_id, sale.customer_id, sale.invoice_no)
             by_invoice[key] = row["payment_methods"]
         elif sale.paid_amount:
             parts = (sale.remarks or "").split(" · ")
             if parts[0] == "Walk-in":
-                row["payment_methods"] = parts[1:2]
+                row["payment_methods"].extend(parts[1:2])
 
     if not by_invoice:
         return
@@ -83,6 +87,7 @@ class SalesBaseView(BranchFilterMixin, APIView):
 
         return (
             Sales.objects.select_related(
+                "exchange_return",
                 "retailer",
                 "branch",
                 "customer",
@@ -410,6 +415,10 @@ class SalesListCreateView(SalesBaseView):
             return Response({"data": previous_dues(invoices, customer, branch)})
 
         queryset = self.get_queryset().order_by("-id")
+        if request.query_params.get("for_return") == "true":
+            queryset = queryset.filter(
+                status="COMPLETED", created_at__date__range=Sales.return_date_range()
+            )
 
         queryset, pagination = paginate(request, queryset)
         serializer = SalesSerializer(
@@ -630,9 +639,11 @@ class SalesDetailView(SalesBaseView):
         bill = SalesSerializer(sale).data
         shop = sale.retailer
         branch = sale.branch
-        logo = shop.logo or (branch and branch.logo)
+        branch_logo = branch.logo if branch else None
+        logo = shop.logo or branch_logo
         bill.update(
             retailer_logo=logo.url if logo else None,
+            invoice_logo=logo_data_url(branch_logo) or logo_data_url(shop.logo),
             retailer_address=shop.address,
             branch_address=branch.address if branch else None,
             phone=(branch and branch.phone) or shop.mobile,
@@ -646,6 +657,16 @@ class SalesDetailView(SalesBaseView):
             item["expiry_date"] = batch.expiry_date
             item["loose_sale_allowed"] = batch.loose_sale_allowed
 
+        exchange = getattr(sale, "exchange_return", None)
+        if exchange:
+            bill["exchange"] = {
+                "original": exchange.sales.invoice_no,
+                "return_no": exchange.return_no,
+                "value": exchange.total_amount,
+                "credit": exchange.exchange_credit,
+                "refund": exchange.refund_amount,
+                "collected": sale.net_amount - exchange.exchange_credit,
+            }
         add_payment_methods([sale], [bill])
 
         response = Response(

@@ -1289,6 +1289,148 @@ class InventoryTests(TestCase):
         self.client.force_authenticate(None)
         self.assertIn(scan(image.getvalue()).status_code, (401, 403))
 
+    def exchange_input(self, **sale_changes):
+        sale_data = {**self.sale_input(), **sale_changes}
+        response = self.client.post("/inventory/sales/", sale_data, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        sale = Sales.objects.get()
+        return dict(
+            sales=sale.pk,
+            item=sale.items.get().pk,
+            qty=2,
+            reason="Wrong size",
+            restock=True,
+            payment_method="CASH",
+            replacement=dict(product=self.batch.product_id, qty=2),
+        )
+
+    def exchange(self, data, expected=200):
+        response = self.client.post("/inventory/sales/exchange/", data, format="json")
+        self.assertEqual(response.status_code, expected, response.data)
+        return response.data
+
+    def test_even_exchange_for_different_product(self):
+        data = self.exchange_input(paid_amount=22)
+        product = Product.objects.create(
+            retailer=self.source.retailer,
+            name="Replacement",
+            category=self.batch.product.category,
+        )
+        batch = StockBatch.objects.create(
+            retailer=self.source.retailer,
+            branch=self.source,
+            product=product,
+            batch_no="B2",
+            expiry_date=self.batch.expiry_date,
+            purchase_price=4,
+            sale_price=11,
+            mrp=12,
+            quantity=2,
+            available_qty=2,
+        )
+        data["replacement"] = dict(product=product.pk, qty=1)
+        data["review"] = self.exchange(data)["review"]
+        result = self.exchange(data, 201)
+        self.assertEqual(Receipt.objects.count(), 1)
+        batch.refresh_from_db()
+        self.batch.refresh_from_db()
+        self.assertEqual((batch.available_qty, self.batch.available_qty), (1, 8))
+        invoice = self.client.get("/inventory/sales/").data["data"][0]
+        self.assertEqual(invoice["invoice_no"], result["replacement_invoice"])
+        self.assertEqual(invoice["payment_methods"], ["EXCHANGE"])
+        self.assertEqual(invoice["collected_amount"], 0)
+
+    def test_exchange_paid_invoice(self):
+        data = self.exchange_input(paid_amount=22)
+        review = self.exchange(data)["review"]
+        self.assertEqual(review["collect"], "1.00")
+        self.assertFalse(Sales.objects.get().sales_returns.exists())
+        data["review"] = review
+        result = self.exchange(data, 201)
+        replacement = Sales.objects.get(pk=result["replacement_sale"])
+        self.assertEqual(replacement.outstanding, 0)
+        self.assertEqual(
+            Receipt.objects.get(reference_no=replacement.invoice_no).paid_amount, 1
+        )
+        bill = self.client.get(f"/inventory/sales/{replacement.pk}/").data["data"]
+        self.assertEqual(bill["exchange"]["credit"], 11)
+        self.batch.refresh_from_db()
+        self.assertEqual(self.batch.available_qty, 6)
+        self.exchange(data, 400)  # The same confirmation cannot be used twice.
+        self.assertEqual(Sales.objects.count(), 2)
+
+    def test_exchange_refund_and_walk_in_cash(self):
+        from inventory.services.operations_service import cash_summary
+
+        data = self.exchange_input(customer=None, paid_amount=22, payment_method="CASH")
+        data["replacement"]["qty"] = 1
+        data["review"] = self.exchange(data)["review"]
+        self.assertEqual(data["review"]["refund"], "5.00")
+        self.exchange(data, 201)
+        summary = cash_summary(
+            dict(retailer=self.source.retailer, branch=self.source),
+            timezone.localdate(),
+        )
+        self.assertEqual(summary["income"], 22)
+        self.assertEqual(summary["refund_total"], 5)
+
+    def test_exchange_reduces_dues_first_and_checks_prices(self):
+        data = self.exchange_input()
+        data["review"] = self.exchange(data)["review"]
+        self.assertEqual(data["review"]["debt_reduction"], "11.00")
+        self.assertEqual(data["review"]["collect"], "12.00")
+        StockBatch.objects.filter(pk=self.batch.pk).update(sale_price=7)
+        self.exchange(data, 400)
+        self.assertFalse(Sales.objects.get().sales_returns.exists())
+        del data["review"]
+        data["review"] = self.exchange(data)["review"]
+        self.exchange(data, 201)
+        self.assertEqual(Sales.objects.get(pk=data["sales"]).outstanding, 6)
+
+    def test_exchange_failure_rolls_back_return(self):
+        from unittest.mock import patch
+
+        data = self.exchange_input()
+        data["review"] = self.exchange(data)["review"]
+        with patch(
+            "inventory.views.sale_settlements_views.create_sale",
+            side_effect=ValueError("Out of stock"),
+        ):
+            self.exchange(data, 400)
+        self.assertFalse(Sales.objects.get().sales_returns.exists())
+        self.batch.refresh_from_db()
+        self.assertEqual(self.batch.available_qty, 6)
+        Sales.objects.update(created_at=timezone.now() - timedelta(days=8))
+        self.exchange(data, 400)
+
+    def test_sales_return_window(self):
+        self.client.post("/inventory/sales/", self.sale_input(), format="json")
+        sale = Sales.objects.get()
+        payload = dict(
+            sales=sale.pk,
+            item=sale.items.get().pk,
+            qty=1,
+            reason="Unopened",
+            restock=True,
+        )
+        picker = "/inventory/sales/?for_return=true"
+        url = "/inventory/sales/return/"
+        now = timezone.now()
+        Sales.objects.filter(pk=sale.pk).update(created_at=now - timedelta(days=8))
+        self.assertEqual(self.client.get(picker).data["data"], [])
+        self.assertEqual(
+            self.client.get("/inventory/sales/").data["data"][0]["id"], sale.pk
+        )
+        for path in [url, "/inventory/sales-return/"]:
+            response = self.client.post(path, payload, format="json")
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn("7 days", str(response.data))
+        self.assertEqual(StockTransaction.objects.count(), 1)
+        Sales.objects.filter(pk=sale.pk).update(created_at=now - timedelta(days=7))
+        self.assertEqual(self.client.get(picker).data["data"][0]["id"], sale.pk)
+        response = self.client.post(url, payload, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+
     def test_checkout_return_and_collection(self):
         self.plan.max_branches = 2
         self.plan.save()

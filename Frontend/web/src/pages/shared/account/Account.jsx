@@ -33,11 +33,11 @@ export default function Account({ item }) {
           <MyProfile />
           <ChangePassword />
           <NotificationPreferences />
-          <DashboardPanel icon={FaHistory} title="My Activity" tone="blue">
-            <Box maxH="22rem" overflowY="auto">
+          <Box alignSelf="start" minW={0}>
+            <DashboardPanel icon={FaHistory} title="My Activity" tone="blue">
               <MyActivity />
-            </Box>
-          </DashboardPanel>
+            </DashboardPanel>
+          </Box>
         </Grid>
       ) : (
         <Page />

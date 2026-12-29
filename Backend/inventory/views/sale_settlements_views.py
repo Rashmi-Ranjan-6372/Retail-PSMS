@@ -21,6 +21,7 @@ from inventory.models import (
     StockTransaction,
     StockTransactionItem,
 )
+from inventory.services.sales_service import allocate_fefo, create_sale
 from inventory.models.constants import PAYMENT_METHOD
 from inventory.serializers.receipt_serializers import ReceiptSerializer
 from inventory.serializers.sales_return_serializers import SalesReturnSerializer
@@ -71,6 +72,8 @@ class InvoiceAction(BranchFilterMixin, APIView):
             result = self.apply(sale, data, scope)
         except ModelError as exc:
             raise serializers.ValidationError(exc.messages) from exc
+        if isinstance(result, Response):
+            return result
         return Response(self.output_class(result).data, status=201)
 
 
@@ -119,6 +122,7 @@ class PostSalesReturnView(InvoiceAction):
     output_class = SalesReturnSerializer
 
     def apply(self, sale, data, scope):
+        sale.validate_return_window()
         line = sale.items.filter(
             pk=data["item"], retailer=sale.retailer, branch=sale.branch
         ).first()
@@ -166,6 +170,18 @@ class PostSalesReturnView(InvoiceAction):
                 "Previous returns exceed this item's value."
             )
         refund = max(amount - sale.outstanding, Decimal("0.00"))
+        credit = Decimal("0.00")
+        if "replacement" in data:
+            quote = exchange_quote(sale, data, amount, refund, returned)
+            if "review" not in data:
+                return Response({"review": quote})
+            if data["review"] != quote:
+                raise serializers.ValidationError(
+                    "The return or replacement changed. Review the exchange again."
+                )
+            credit = Decimal(quote["credit"])
+            refund -= credit
+
         reason = data["reason"]
         disposition = "Restocked" if data["restock"] else "Not restocked"
         record = SalesReturn.objects.create(
@@ -174,6 +190,7 @@ class PostSalesReturnView(InvoiceAction):
             status=next_state(RETURN, "DRAFT", "complete"),
             total_amount=amount,
             refund_amount=refund,
+            exchange_credit=credit,
             remarks=f"{disposition} · {reason}",
         )
         unit = max(line.unit_price, (amount / qty).quantize(penny, rounding=ROUND_UP))
@@ -187,6 +204,10 @@ class PostSalesReturnView(InvoiceAction):
             discount=unit * qty - amount,
             reason=reason,
         )
+        if "replacement" in data:
+            save_replacement(record, data, quote, scope, self.request)
+            # The replacement may have used the same stock batch.
+            batch.refresh_from_db()
         if data["restock"]:
             batch.quantity += qty
             batch.available_qty += qty
@@ -212,3 +233,91 @@ class PostSalesReturnView(InvoiceAction):
                 available_after=batch.available_qty,
             )
         return record
+
+
+class ReplacementInput(serializers.Serializer):
+    product = serializers.IntegerField(min_value=1)
+    qty = serializers.IntegerField(min_value=1)
+    loose_sale_allowed = serializers.BooleanField(default=False)
+
+
+class ExchangeInput(ReturnInput):
+    replacement = ReplacementInput()
+    payment_method = serializers.ChoiceField(choices=PAYMENT_METHOD)
+    review = serializers.DictField(required=False)
+
+
+class ExchangeView(PostSalesReturnView):
+    input_class = ExchangeInput
+
+
+def exchange_quote(sale, data, amount, available, returned):
+    """Recalculate the review under stock and invoice locks on confirmation."""
+    try:
+        parts, batches = allocate_fefo(
+            sale.retailer, sale.branch, [data["replacement"]]
+        )
+    except ValueError as error:
+        raise serializers.ValidationError(str(error)) from error
+    price = sum(part["qty"] * part["sale_price"] for part in parts)
+    credit = min(available, price)
+    return {
+        "sales": sale.pk,
+        "item": data["item"],
+        "qty": data["qty"],
+        "returned": returned,
+        "replacement": dict(data["replacement"]),
+        "restock": data["restock"],
+        "payment_method": data["payment_method"],
+        "value": str(amount),
+        "debt_reduction": str(amount - available),
+        "price": str(price),
+        "credit": str(credit),
+        "collect": str(price - credit),
+        "refund": str(available - credit),
+        "batches": [
+            {
+                "id": part["batch"],
+                "name": batches[part["batch"]].batch_no,
+                "qty": part["qty"],
+                "price": str(part["sale_price"]),
+            }
+            for part in parts
+        ],
+    }
+
+
+def save_replacement(record, data, quote, scope, request):
+    original = record.sales
+    method = data["payment_method"]
+    collected = Decimal(quote["collect"])
+    remarks = f"Exchange for {original.invoice_no}"
+    if not original.customer_id and collected:
+        remarks = f"Walk-in · {method} · {remarks}"
+    try:
+        invoice = create_sale(
+            **scope,
+            customer=original.customer,
+            items=[data["replacement"]],
+            paid_amount=Decimal(quote["price"]),
+            remarks=remarks,
+            request=request,
+        )
+    except ValueError as error:
+        raise serializers.ValidationError(str(error)) from error
+    if invoice.net_amount != Decimal(quote["price"]):
+        raise serializers.ValidationError(
+            "The replacement price changed. Review the exchange again."
+        )
+    record.replacement_sale = invoice
+    record.save(update_fields=["replacement_sale"])
+    if original.customer_id and collected:
+        Receipt.objects.create(
+            **scope,
+            customer=original.customer,
+            reference_no=invoice.invoice_no,
+            amount=collected,
+            paid_amount=collected,
+            payment_method=method,
+            remarks=remarks,
+        )

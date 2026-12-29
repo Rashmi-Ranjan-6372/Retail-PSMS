@@ -44,6 +44,7 @@ def process_sales_return(sales_return_id):
             "Sales return branch does not match the original sales branch."
         )
 
+    sales.validate_return_window()
     next_state(INVOICE, sales.status, "return")
 
     # Lock return items.

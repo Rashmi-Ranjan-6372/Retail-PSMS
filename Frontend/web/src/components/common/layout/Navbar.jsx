@@ -38,6 +38,7 @@ import navbar from "../../../styles/components/layout/navbar";
 import { breakpoints } from "../../../styles/common/spacing";
 import { notificationButton } from "../../../styles/components/buttons";
 import NotificationBell from "./NotificationBell";
+import Calculator from "../calculator/Calculator";
 import { ConfirmModal } from "../modal";
 import { colors } from "../../../styles/common/colors";
 
@@ -181,7 +182,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
       {showClock && <NavbarClock timeZone={branding.timezone} />}
 
       {/* Right Section */}
-      <HStack spacing={{ base: 2, md: 3, xl: 4 }} flexShrink={0}>
+      <HStack spacing={{ base: 1, sm: 2, md: 3, xl: 4 }} flexShrink={0}>
         {/* Platform Owner */}
         {isPlatformOwner && (
           <HStack
@@ -201,6 +202,8 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
           <BranchDropdown key={searchAccount} assignedId={user.branch} assignedName={branding.branchName} />
         )}
 
+        <Calculator key={searchAccount} />
+
         <IconButton
           aria-label={`Switch to ${colorMode === "light" ? "dark" : "light"} mode`}
           title={`Switch to ${colorMode === "light" ? "dark" : "light"} mode`}
@@ -215,7 +218,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
         {/* User Menu */}
         <Menu>
           <MenuButton aria-label="Account menu" cursor="pointer">
-            <HStack sx={navbar.userButton} spacing={2}>
+            <HStack sx={{ ...navbar.userButton, px: { base: 0, sm: 3 } }} spacing={2}>
               <Avatar size="sm" name={userName} src={profileImage} />
 
               <Box sx={navbar.userInfo}>

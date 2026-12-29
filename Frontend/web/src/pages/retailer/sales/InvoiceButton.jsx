@@ -6,7 +6,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Flex, Select, Stack, Text } from "@chakra-ui/react";
 import { FaEye, FaPrint } from "react-icons/fa";
 import api from "../../../api/api";
-import { API_BASE_URL, ENDPOINTS } from "../../../api/endpoints";
+import defaultLogo from "../../../assets/pharmacy-icons/pharmacy-logo.svg?inline";
+import { ENDPOINTS } from "../../../api/endpoints";
 import { AccentButton, OutlineButton, PageHeader } from "../../../components/common";
 import { formButton } from "../../../styles/components/buttons";
 import { money } from "../../shared/reports/metrics";
@@ -84,7 +85,7 @@ export function SaleBill({ saleId }) {
         <option value="58">Thermal 58 mm</option>
       </Select>
       <AccentButton sx={formButton} leftIcon={<FaPrint />} onClick={() => window.print()}
-        isDisabled={!bill || (Boolean(bill.retailer_logo) && !logoReady)}>Print / Save PDF</AccentButton>
+        isDisabled={!bill || !logoReady}>Print / Save PDF</AccentButton>
     </Flex>
     {failed ? <Alert status="error" flexWrap="wrap" gap={2}>
       <Text>Could not load this bill. Retry here without repeating checkout.</Text>
@@ -105,13 +106,11 @@ export function SaleBill({ saleId }) {
 function BillContent({ bill, onLogoReady }) {
   const combined = Number(bill.net_amount) + previousTotal(bill.previous_dues || []);
   const credit = Number(bill.due_amount) - Number(bill.outstanding);
-  const logoUrl = bill.retailer_logo ? new URL(bill.retailer_logo, API_BASE_URL).href : null;
+  const logoUrl = bill.invoice_logo || defaultLogo;
   return <article className="sale-invoice">
-    {logoUrl && <img className="invoice-watermark" src={logoUrl} alt="" aria-hidden="true"
-      onError={event => { event.currentTarget.hidden = true; }} />}
+    <img className="invoice-watermark" src={logoUrl} alt="" aria-hidden="true"
+      onLoad={onLogoReady} onError={event => { event.currentTarget.hidden = true; onLogoReady?.(); }} />
     <header>
-      {logoUrl && <img src={logoUrl} alt=""
-        onLoad={onLogoReady} onError={event => { event.currentTarget.hidden = true; onLogoReady?.(); }} />}
       <div>
         <h1>{bill.retailer_name}</h1>
         {bill.retailer_address && <p>{bill.retailer_address}</p>}
@@ -143,7 +142,14 @@ function BillContent({ bill, onLogoReady }) {
       <p>Subtotal <span>{money(bill.total_amount)}</span></p>
       <p>Invoice discount <span>{money(bill.discount)}</span></p>
       <p className="invoice-net">Invoice total <span>{money(bill.net_amount)}</span></p>
-      <p>Paid {bill.payment_methods?.join(", ")} <span>{money(bill.paid_amount)}</span></p>
+      {bill.exchange ? <>
+        <p>Exchange for <span>{bill.exchange.original}</span></p>
+        <p>Return {bill.exchange.return_no} <span>{money(bill.exchange.value)}</span></p>
+        <p>Original balance reduced <span>{money(Number(bill.exchange.value) - Number(bill.exchange.credit) - Number(bill.exchange.refund))}</span></p>
+        <p>Exchange credit <span>{money(bill.exchange.credit)}</span></p>
+        <p>Collected {bill.payment_methods?.filter(method => method !== "EXCHANGE").join(", ")} <span>{money(bill.exchange.collected)}</span></p>
+        {Number(bill.exchange.refund) > 0 && <p>Refund <span>{money(bill.exchange.refund)}</span></p>}
+      </> : <p>Paid {bill.payment_methods?.join(", ")} <span>{money(bill.paid_amount)}</span></p>}
       {credit > 0 && <p>Return credit <span>{money(credit)}</span></p>}
       <p>Balance due <strong>{money(bill.outstanding)}</strong></p>
       <p>Status <strong>{bill.status === "COMPLETED" ? bill.balance_status : bill.status}</strong></p>
@@ -169,7 +175,6 @@ const billStyles = `
     font-size: 14px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
   .sale-invoice header, .sale-invoice .invoice-meta { display: flex; gap: 16px; align-items: center }
   .sale-invoice header { border-bottom: 2px solid #14756d; padding-bottom: 16px }
-  .sale-invoice header img { width: 72px; height: 72px; object-fit: contain }
   .sale-invoice h1 { font-weight: 700; font-size: 22px }
   .sale-invoice .invoice-meta { justify-content: space-between; flex-wrap: wrap; margin: 18px 0 }
   .sale-invoice table { width: 100%; border-collapse: collapse }
@@ -184,13 +189,12 @@ const billStyles = `
   @media screen and (max-width: 540px) {
     .sale-invoice { font-size: 12px }
     .sale-invoice :is(th,td) { padding: 8px 2px }
-    .sale-invoice header img { width: 48px; height: 48px }
     .sale-invoice h1 { font-size: 17px }
   }
   @media print {
     body > :not(.print-sale) { display: none !important }
     .print-sale { display: block }
-    .sale-invoice .invoice-watermark { position: fixed; print-color-adjust: exact }
+    .sale-invoice .invoice-watermark { print-color-adjust: exact }
     .sale-invoice { max-width: none; padding: 0; border: 0; font-size: 10pt }
     .sale-invoice tr { break-inside: avoid }
   }
@@ -201,9 +205,9 @@ function thermalStyles(paper) {
     @page { margin: 0 }
     .print-sale .sale-invoice { width: ${paper === "58" ? 48 : 72}mm; margin: 0 auto;
       font: 9pt/1.35 monospace; color: black; padding: 2mm 0; }
-    .print-sale img { display: none }
+    .print-sale .invoice-watermark { filter: grayscale(1) }
     .print-sale .sale-invoice h1 { font-size: 12pt }
-    .print-sale .sale-invoice header { padding-bottom: 2mm; border-color: black }
+    .print-sale .sale-invoice header { flex-direction: column; text-align: center; gap: 1mm; padding-bottom: 2mm; border-color: black }
     .print-sale .invoice-meta { margin: 2mm 0; display: block }
     .print-sale .sale-invoice table, .print-sale tbody { display: block }
     .print-sale thead { display: none }

@@ -440,6 +440,8 @@ def cash_summary(scope, date):
         remarks__startswith="Walk-in · CASH",
     )
     income = total(receipts, "paid_amount") + total(walk_ins, "paid_amount")
+    # Walk-in invoices include exchange credit, which never enters the drawer.
+    income -= total(walk_ins, "exchange_return__exchange_credit")
     expenses = ExpensePayment.objects.filter(
         expense__branch=scope["branch"],
         expense__retailer=scope["retailer"],

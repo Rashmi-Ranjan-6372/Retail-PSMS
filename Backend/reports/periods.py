@@ -70,7 +70,7 @@ def balances(scope, cutoff):
         **scope, sales__in=invoices, status="COMPLETED", created_at__date__lte=cutoff
     )
     receivable = total(invoices, "due_amount") + total(later_receipts, "paid_amount")
-    receivable -= total(returns, "total_amount") - total(returns, "refund_amount")
+    receivable -= total(returns, "total_amount") - total(returns, "refund_amount") - total(returns, "exchange_credit")
 
     bills = Payment.objects.filter(**scope, created_at__date__lte=cutoff)
     later = PaymentTransaction.objects.filter(

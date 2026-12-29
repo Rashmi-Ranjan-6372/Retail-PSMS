@@ -38,6 +38,7 @@ class SalesReturnBaseView(BranchFilterMixin):
         "retailer",
         "branch",
         "sales",
+        "replacement_sale",
         "created_by",
     ).prefetch_related("items__product", "items__batch")
 

@@ -25,6 +25,7 @@ class SalesReturnSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    replacement_invoice = serializers.CharField(source="replacement_sale.invoice_no", read_only=True, default=None)
     sales_no = serializers.CharField(
         source="sales.invoice_no",
         read_only=True,
@@ -120,6 +121,7 @@ class SalesReturnSerializer(serializers.ModelSerializer):
                 {"sales": "The original sale cannot be changed after creation."}
             )
 
+        sales.validate_return_window()
         return attrs
 
     def create(self, validated_data):

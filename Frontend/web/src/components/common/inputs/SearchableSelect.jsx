@@ -28,6 +28,7 @@ export default function SearchableSelect({ label, options, value, onChange, plac
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape" && open) {
       event.preventDefault();
+      event.stopPropagation();
       close();
     } else if (event.key === "Enter") {
       event.preventDefault();
@@ -48,7 +49,7 @@ export default function SearchableSelect({ label, options, value, onChange, plac
       <TextInput role="combobox" label={label} autoComplete="off" isDisabled={disabled}
         aria-expanded={open} aria-controls={open ? id : undefined} aria-autocomplete="list"
         aria-activedescendant={open && active >= 0 ? id + "-" + active : undefined}
-        value={open ? query : selected?.label ?? "#" + value}
+        value={open ? query : selected?.label ?? (value ? "#" + value : "")}
         placeholder={placeholder} sx={{ pr: 10, textOverflow: "ellipsis" }}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={close}
         onKeyDown={handleKey} onChange={event => {

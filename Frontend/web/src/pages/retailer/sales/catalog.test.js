@@ -192,3 +192,13 @@ test("profit preview uses all allocated batches and requires a known cost", () =
   assert.equal(estimatedProfit([{ parts: [] }], 8), null);
   assert.equal(estimatedProfit([{ parts: [{ batch: {}, units: 1 }] }], 8), null);
 });
+
+test("exchange credit is not counted as newly collected money", () => {
+  const page = salesPages["sales-list"];
+  const rows = inventoryRows(page, [{
+    status: "COMPLETED", items: [], net_amount: "12", paid_amount: "12", collected_amount: "1",
+    outstanding: "0", balance_status: "PAID", discount: "0", payment_methods: ["EXCHANGE", "CASH"],
+  }]);
+  assert.equal(rows[0].method, "Exchange credit, Cash");
+  assert.equal(page.stats(rows)[2][1], money(1));
+});

@@ -21,9 +21,15 @@ function DateTimeCell({ row }) {
   </time>;
 }
 
+function ReplacementInvoice({ row }) {
+  if (!row.replacement_sale) return "—";
+  return <InvoiceButton row={{ id: row.replacement_sale, invoice_no: row.replacement_invoice }} />;
+}
+
 const reports = {
   ...salesPages,
   "sales-list": invoices,
+  "sales-returns": { ...salesPages["sales-returns"], cells: { replacement_invoice: ReplacementInvoice } },
   receipts: { ...salesPages.receipts, cells: { receivedAt: DateTimeCell, reference_no: InvoiceButton } },
 };
 
