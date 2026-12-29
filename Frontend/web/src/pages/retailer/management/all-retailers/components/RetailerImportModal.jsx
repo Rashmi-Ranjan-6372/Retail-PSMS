@@ -1,3 +1,4 @@
+import ResponsiveModalContent from "../../../../../components/common/modal/ResponsiveModalContent";
 import { useRef, useState } from "react";
 import {
   Alert,
@@ -8,7 +9,6 @@ import {
   Modal,
   ModalBody,
   ModalCloseButton,
-  ModalContent,
   ModalFooter,
   ModalHeader,
   ModalOverlay,
@@ -19,7 +19,6 @@ import { FaFileCsv, FaUpload } from "react-icons/fa";
 import { colors } from "../../../../../styles/common/colors";
 import {
   modalOverlay,
-  modalContent,
   modalHeader,
   modalBody,
   modalFooter,
@@ -83,9 +82,9 @@ const RetailerImportModal = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} size="xl" isCentered>
+    <Modal isOpen={isOpen} onClose={handleClose} size="xl" isCentered scrollBehavior="inside">
       <ModalOverlay sx={modalOverlay} />
-      <ModalContent sx={modalContent}>
+      <ResponsiveModalContent>
         <ModalHeader sx={modalHeader}>Import Retailers</ModalHeader>
         <ModalCloseButton sx={modalCloseButton} isDisabled={importing} />
         <ModalBody sx={modalBody}>
@@ -175,7 +174,7 @@ const RetailerImportModal = ({
             Import {validRows.length || ""} Retailers
           </Button>
         </ModalFooter>
-      </ModalContent>
+      </ResponsiveModalContent>
     </Modal>
   );
 };

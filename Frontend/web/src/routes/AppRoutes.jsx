@@ -4,7 +4,7 @@ import { inventoryRoutes } from "../pages/retailer/routes/inventoryRoutes";
 import { retailerRoutes } from "../pages/retailer/routes/retailerRoutes";
 import { retailerPages } from "../pages/retailer/navigation/retailerPages";
 import { lazy, Suspense } from "react";
-import { Center, Spinner } from "@chakra-ui/react";
+import PageLoader from "../components/common/loaders/PageLoader";
 import {
   BrowserRouter,
   Routes,
@@ -83,6 +83,7 @@ const RestoreBackup = lazy(
 );
 
 import ProtectedRoute from "./ProtectedRoute";
+import { ServiceMonitor, StatusPage } from "../pages/shared/ServiceStatus";
 
 const Layout = lazy(() => import("../components/common/layout/Layout"));
 
@@ -100,15 +101,12 @@ function SearchDestination({ component: Page, ...props }) {
 const AppRoutes = () => {
   return (
     <BrowserRouter>
-      <Suspense
-        fallback={
-          <Center minH="60vh" role="status" aria-label="Loading page">
-            <Spinner color="teal.500" />
-          </Center>
-        }
-      >
+      <ServiceMonitor />
+      <Suspense fallback={<PageLoader fullScreen text="Loading workspace…" />}>
         <Routes>
           {/* Public Routes */}
+          <Route path="/server-down" element={<StatusPage type="server-down" preview />} />
+          <Route path="/maintenance" element={<StatusPage type="maintenance" preview />} />
           <Route path="/" element={<Navigate to="/login" replace />} />
 
           <Route path="/login" element={<Login />} />

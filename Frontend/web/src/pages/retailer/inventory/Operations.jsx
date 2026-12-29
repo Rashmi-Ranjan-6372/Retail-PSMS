@@ -1,10 +1,16 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
-  Alert, Badge, Box, Button, Flex, IconButton, Menu, MenuButton, MenuItem, MenuList,
+  Alert, Badge, Box, Button, Flex, Grid, Icon, IconButton, Menu, MenuButton, MenuItem, MenuList,
   Portal, SimpleGrid, Stack, Text, useToast,
 } from "@chakra-ui/react";
 import { FaEllipsisV } from "react-icons/fa";
+import {
+  FiBell, FiCalendar, FiCheckSquare, FiClock, FiCreditCard,
+  FiShoppingCart, FiTag, FiTrendingDown,
+} from "react-icons/fi";
+import { colors as theme } from "../../../styles/common/colors";
 import api from "../../../api/api";
 import {
   AppModal, DataTable, PageHeader, PageNavigation, Pagination, SelectInput, TableLoader, TextInput,
@@ -12,8 +18,16 @@ import {
 import { money } from "../../shared/reports/metrics";
 
 const endpoint = "/inventory/operations/";
+const sectionIcons = {
+  expiry: FiCalendar, slow: FiTrendingDown, count: FiCheckSquare, history: FiClock,
+  prices: FiTag, orders: FiShoppingCart, dues: FiBell, cash: FiCreditCard,
+};
+const panel = {
+  bg: theme.glass, border: "1px solid", borderColor: theme.glassBorderStrong,
+  rounded: "2xl", minW: 0, p: { base: 3, md: 4 }, shadow: "sm",
+};
 const sections = {
-  expiry: ["Expiry alerts", "Available batches grouped by the next 30, 60 or 90 days.",
+  expiry: ["Expiry alerts", "Available batches expiring within 90 days, soonest first.",
     "product batch expiry days alert available"],
   slow: ["Slow & dead stock", "Slow means at most 5 units sold in 90 days with stock aged 30+ days. Dead means no sales and stock aged 90+ days.",
     "product unit oldest available sold status"],
@@ -30,7 +44,8 @@ const sections = {
   cash: ["Daily cash", "Check the day's cash transactions before closing. The last counted balance is suggested for the next opening.",
     "date opening expected counted difference status"],
 };
-const labels = { due: "Due date", oldest: "Stock since", sold: "Sold (90 days)", price: "Unit cost" };
+const labels = { due: "Due date", oldest: "Stock since", sold: "Sold (90 days)", price: "Unit cost",
+  days: "Days left", alert: "Expiry window", batch: "Batch no." };
 const colors = { "30 days": "red", "60 days": "orange", "90 days": "teal", Overdue: "red",
   "Due today": "orange", "Due soon": "yellow", "Dead stock": "red", "Slow moving": "orange",
   Closed: "green", Ordered: "teal" };
@@ -132,7 +147,16 @@ export default function Operations() {
     Cell: row => {
       const value = row[key];
       if (value == null) return "—";
-      if (["alert", "status"].includes(key)) return <Badge colorScheme={colors[value] || "gray"}>{value}</Badge>;
+      if (key === "product") return <Text fontWeight="bold">{value}</Text>;
+      if (key === "batch") return <Text fontFamily="mono" fontWeight="semibold">{value}</Text>;
+      if (key === "days") return <Text fontWeight="semibold">{value === 0 ? "Today" : value}</Text>;
+      if (["alert", "status"].includes(key)) return (
+        <Badge display="inline-flex" alignItems="center" gap={1.5} rounded="full" px={2.5} py={1}
+          textTransform="none" colorScheme={colors[value] || "gray"}>
+          <Box as="span" boxSize="6px" rounded="full" bg="currentColor" />
+          {key === "alert" ? { "30 days": "0–30 days", "60 days": "31–60 days", "90 days": "61–90 days" }[value] ?? value : value}
+        </Badge>
+      );
       if (["cash", "prices", "orders", "dues"].includes(section) &&
           ["opening", "expected", "counted", "difference", "price", "total", "amount"].includes(key)) return money(value);
       return value;
@@ -141,45 +165,77 @@ export default function Operations() {
   if (["count", "orders"].includes(section)) columns.push({ Header: "Actions", accessor: "actions", sortable: false,
     Cell: row => <RowMenu row={row} busy={busy} save={save} onCount={batch => { setSelected(batch); setCount(""); }} /> });
 
-  return <Stack spacing={4} minW={0}>
+  return <>
     <PageNavigation fallback="/dashboard" />
-    <PageHeader title="Daily Operations" subtitle="Inventory, supplier bills and cash by branch." />
-    <Flex gap={2} wrap="wrap">
-      {Object.entries(sections).map(([key, [name]]) =>
-        <Button key={key} size="sm" colorScheme="teal" variant={section === key ? "solid" : "outline"}
-          onClick={() => update({ section: key, search: "" })}>{name}</Button>)}
-    </Flex>
-    <Text fontSize="sm">{help}</Text>
-    <Flex gap={3} align="center" wrap="wrap">
-      <Box minW="200px"><SelectInput label="Branch" value={query.branch || result?.branch || ""}
-        onChange={event => update({ branch: event.target.value })}>
-        {result?.branches?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-      </SelectInput></Box>
-      <Box><TextInput label="Search" value={query.search} onChange={event => update({ search: event.target.value })} /></Box>
-      <Button variant="outline" onClick={() => update({})}>Refresh</Button>
-      {section === "orders" && <Button colorScheme="teal" isLoading={busy} isDisabled={result?.query !== query || !!result?.error}
-        onClick={() => save({ action: "generate" })}>Generate orders</Button>}
-    </Flex>
-    {section === "orders" && result?.query === query && !result.error &&
-      <Box><Button isDisabled={busy} variant="outline"
-        onClick={() => save({ action: result.automatic ? "disable" : "enable" })}>
-        {result.automatic ? "Disable daily drafts" : "Enable daily drafts"}
-      </Button></Box>}
-    {result?.query !== query ? <TableLoader rows={4} /> : result.error ? <Alert status="error">{result.error}</Alert> : <>
-      {result.cash && <CashForm cash={result.cash} save={save} busy={busy} />}
-      <DataTable paged columns={columns} data={result.data} emptyMessage="No matching records." />
-      <Pagination page={result.page} pageSize={result.page_size} count={result.count}
-        onChange={(page, page_size) => update({ page, page_size })} />
-    </>}
-    {selected && <AppModal isOpen onClose={() => setSelected(null)} title="Physical stock verification">
-      <Stack spacing={4}>
-        <Text>{selected.product} · {selected.batch} · Expected {selected.expected}</Text>
-        <TextInput label="Physical count" type="number" min="0" step="1" value={count} onChange={e => setCount(e.target.value)} />
-        <Text>Difference {count === "" ? "—" : Number(count) - selected.expected}</Text>
-        <Button isLoading={busy} isDisabled={count === "" || !Number.isInteger(Number(count)) || Number(count) < 0}
-          onClick={() => save({ action: "count", id: selected.id, expected: selected.expected,
-            available: selected.available, counted: count })}>Confirm count and adjust stock</Button>
+    <Stack spacing={4} minW={0} sx={{ containerType: "inline-size" }}>
+      <PageHeader mb={0} title="Daily Operations" subtitle="Inventory, supplier bills and cash by branch.">
+        <RefreshButton onClick={() => update({})} />
+      </PageHeader>
+      <Grid role="group" aria-label="Operation" gap={1} sx={{
+        ...panel, p: 1.5, gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+        "@container (min-width: 520px)": { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
+        "@container (min-width: 1040px)": { gridTemplateColumns: "repeat(8, minmax(0, 1fr))" },
+      }}>
+        {Object.entries(sections).map(([key, [name]]) => {
+          const active = section === key;
+          return <Button key={key} aria-pressed={active} colorScheme="teal"
+            variant={active ? "solid" : "ghost"} rounded="xl" minW={0} h="auto"
+            py={2.5} px={1} gap={1.5} flexDirection="column" fontSize="xs" whiteSpace="normal"
+            lineHeight="short" onClick={() => update({ section: key, search: "" })}>
+            <Icon as={sectionIcons[key]} boxSize={4} aria-hidden />
+            {name}
+          </Button>;
+        })}
+      </Grid>
+      <Stack sx={panel} spacing={4}>
+        <Flex gap={3} align="start">
+          <Flex bg={theme.primaryBg} color={theme.textAccent} boxSize={9} rounded="xl"
+            align="center" justify="center" flexShrink={0}>
+            <Icon as={sectionIcons[section]} boxSize={5} aria-hidden />
+          </Flex>
+          <Box>
+            <Text as="h2" fontWeight="bold" fontSize="md">{sections[section][0]}</Text>
+            <Text fontSize="sm" color={theme.textSecondary}>{help}</Text>
+          </Box>
+        </Flex>
+        <Flex gap={3} align="center" wrap="wrap">
+          <Box flex="1 1 180px" minW={0}><SelectInput size="sm" label="Branch" value={query.branch || result?.branch || ""}
+            onChange={event => update({ branch: event.target.value })}>
+            {result?.branches?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </SelectInput></Box>
+          <Box flex="2 1 220px" minW={0}><TextInput size="sm" label="Search" type="search"
+            value={query.search} onChange={event => update({ search: event.target.value })} /></Box>
+          {section === "orders" && <Button colorScheme="teal" isLoading={busy} isDisabled={result?.query !== query || !!result?.error}
+            onClick={() => save({ action: "generate" })}>Generate orders</Button>}
+        </Flex>
+        {section === "orders" && result?.query === query && !result.error &&
+          <Box><Button isDisabled={busy} variant="outline"
+            onClick={() => save({ action: result.automatic ? "disable" : "enable" })}>
+            {result.automatic ? "Disable daily drafts" : "Enable daily drafts"}
+          </Button></Box>}
       </Stack>
-    </AppModal>}
-  </Stack>;
+      <Box sx={panel}>
+        {result?.query !== query ? <TableLoader rows={4} /> : result.error ? <Alert status="error">{result.error}</Alert> : <>
+          {result.cash && <CashForm cash={result.cash} save={save} busy={busy} />}
+          <DataTable paged columns={columns} data={result.data} emptyMessage="No matching records."
+            tools={<Flex mr="auto" align="center" gap={2}>
+              <Text fontSize="sm" fontWeight="semibold">{section === "expiry" ? "Expiring batches" : "Records"}</Text>
+              <Badge colorScheme="teal" rounded="full" px={2}>{result.count}</Badge>
+            </Flex>} />
+          <Pagination page={result.page} pageSize={result.page_size} count={result.count}
+            onChange={(page, page_size) => update({ page, page_size })} />
+        </>}
+      </Box>
+      {selected && <AppModal isOpen onClose={() => setSelected(null)} title="Physical stock verification">
+        <Stack spacing={4}>
+          <Text>{selected.product} · {selected.batch} · Expected {selected.expected}</Text>
+          <TextInput label="Physical count" type="number" min="0" step="1" value={count} onChange={e => setCount(e.target.value)} />
+          <Text>Difference {count === "" ? "—" : Number(count) - selected.expected}</Text>
+          <Button isLoading={busy} isDisabled={count === "" || !Number.isInteger(Number(count)) || Number(count) < 0}
+            onClick={() => save({ action: "count", id: selected.id, expected: selected.expected,
+              available: selected.available, counted: count })}>Confirm count and adjust stock</Button>
+        </Stack>
+      </AppModal>}
+    </Stack>
+  </>;
 }

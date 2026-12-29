@@ -72,3 +72,14 @@ page, pages, count and page_size. Pass page and page_size (1 to 100) explicitly
 for list screens. Legacy web consumers assemble all pages for complete lists.
 DRF generic lists keep their results and next fields. Report totals may still
 require processing the full filtered data set.
+
+## Service availability
+
+Deploy the Django health endpoint before the frontend. Check that the configured API responds to
+`GET /health/` with HTTP 200 and `{"status":"ok"}`. Keep the frontend available separately.
+
+For scheduled maintenance, set `MAINTENANCE_MODE=True` in the Django environment and restart
+all API workers. Django returns HTTP 503 with `{"code":"maintenance"}`, including for health
+checks and admin requests. Keep the proxy forwarding these responses during maintenance.
+This does not pause background jobs. To reopen, set the flag to `False`, restart the workers,
+and verify the health endpoint. The flag defaults to off.

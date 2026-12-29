@@ -1,9 +1,9 @@
+import { ResetButton } from "../../../../../components/common/buttons/UtilityButtons";
 import { Badge, Box, Flex } from "@chakra-ui/react";
-import { FaFilter, FaPlus, FaRedo } from "react-icons/fa";
+import { FaFilter, FaPlus } from "react-icons/fa";
 import {
   AccentButton,
   FormCard,
-  OutlineButton,
   SearchFilter,
   StatusFilter,
   Text,
@@ -82,14 +82,7 @@ const SubscriptionPlanFilters = ({ filters, onFilterChange, onReset, onCreate })
             )}
           </Flex>
         </Flex>
-        <OutlineButton
-          size="sm"
-          sx={{ width: "auto", h: "38px", px: spacing.md, fontSize: "sm" }}
-          leftIcon={<FaRedo />}
-          onClick={onReset}
-        >
-          Reset Filters
-        </OutlineButton>
+        <ResetButton onClick={onReset} />
       </Flex>
 
       <Box

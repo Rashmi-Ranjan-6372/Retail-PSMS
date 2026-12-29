@@ -1,12 +1,13 @@
 import { WorkspaceSettings } from "../workspace/Workspace";
 import { Suspense, useState } from "react";
 import {
-  Flex, Box, Center, Spinner, Drawer, DrawerCloseButton, DrawerContent, DrawerOverlay, useMediaQuery,
+  Flex, Box, Drawer, DrawerCloseButton, DrawerContent, DrawerOverlay, useMediaQuery,
 } from "@chakra-ui/react";
 import { breakpoints } from "../../../styles/common/spacing";
 import { Outlet } from "react-router-dom";
 
 import Navbar from "./Navbar";
+import PageLoader from "../loaders/PageLoader";
 import Sidebar from "./Sidebar";
 import { SidebarContext, useSidebarMenu } from "../../../config/navigation/useSidebar";
 import useBranding from "../../../pages/shared/branding/useBranding";
@@ -60,11 +61,7 @@ const Layout = () => {
 
         <Box sx={pageWrapper}>
           <Box sx={pageContent}>
-            <Suspense fallback={
-              <Center minH="60vh" role="status" aria-label="Loading page">
-                <Spinner color="teal.500" />
-              </Center>
-            }>
+            <Suspense fallback={<PageLoader />}>
               <Outlet context={{ notifications, activity, branding }} />
             </Suspense>
           </Box>

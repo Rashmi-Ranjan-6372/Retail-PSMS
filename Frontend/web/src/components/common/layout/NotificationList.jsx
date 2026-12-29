@@ -42,7 +42,7 @@ export default function NotificationList({ notifications, limit, onNavigate }) {
   }
 
   return (
-    <Stack spacing={4} w="100%">
+    <Stack spacing={limit ? 3 : 4} w="100%">
       <NotificationHeader summary={summary} compact={limit} busy={busy}
         canMarkAll={!Object.keys(filters).length} onRead={() => act("read")} />
       <NotificationFilters filters={filters} types={types} compact={limit}

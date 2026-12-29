@@ -1,0 +1,73 @@
+.calculator-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+}
+
+.calculator-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 8%);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  touch-action: none;
+}
+
+.retail-calculator {
+  --view-height: 100dvh;
+  --view-width: 100vw;
+  --view-top: 0px;
+  --view-left: 0px;
+  --calc-scale: var(--layout-scale, 1);
+  --calc-top: clamp(8px, calc(var(--view-height) - 440px * var(--calc-scale)), 73px * var(--calc-scale));
+  --calc-width: clamp(288px, 25vw, 316px);
+  --calc-gap: clamp(6px, min(1.1vw, 1.5dvh), 12px);
+  --calc-key-gap: clamp(4px, 1dvh, 8px);
+  --calc-key: clamp(34px, 6.5dvh, 38px);
+  --calc-tab: 28px;
+  --calc-output: 20px;
+  --calc-digit: 15px;
+  --calc-inset: clamp(8px, calc(var(--view-width) - 368px), 20px);
+  top: calc(var(--view-top) + var(--calc-top));
+  right: calc(100vw - var(--view-left) - var(--view-width) + var(--calc-inset));
+  width: min(calc(var(--calc-width) * var(--calc-scale)), calc(var(--view-width) - 16px));
+}
+
+.retail-calculator .calculator-surface {
+  zoom: var(--calc-scale);
+  max-height: calc((var(--view-height) - var(--calc-top) - 8px) / var(--calc-scale));
+  padding: clamp(8px, 1.8dvh, 12px);
+  font-size: 14px;
+}
+
+.retail-calculator .calculator-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 600px) {
+  .retail-calculator {
+    --calc-width: 344px;
+    --calc-key: clamp(34px, 8dvh, 46px);
+    --calc-output: clamp(20px, 6vw, 24px);
+    --calc-digit: 18px;
+  }
+}
+
+/* Keep all five keypad rows accessible in short landscape windows. */
+@media (min-width: 510px) and (max-height: 480px) {
+  .retail-calculator[data-mode="Basic"] {
+    --calc-width: 536px;
+    --calc-inset: 8px;
+    --calc-key: clamp(32px, 14dvh, 44px);
+  }
+
+  .retail-calculator[data-mode="Basic"] .calculator-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .retail-calculator .calculator-keys {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}

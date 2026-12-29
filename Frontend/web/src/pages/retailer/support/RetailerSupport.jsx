@@ -162,48 +162,50 @@ export default function RetailerSupport() {
       <Portal><MenuList><MenuItem onClick={() => open(row)}>View ticket</MenuItem></MenuList></Portal>
     </Menu> },
   ];
-  return <Stack spacing={4} minW={0}>
+  return <>
     <PageNavigation fallback="/dashboard" />
-    <PageHeader title="Support Desk" subtitle="Track requests and reply to the support team.">
-      <Button variant="outline" onClick={() => setParams({ ...view, panel: "contact" })}>Contact Support</Button>
-      <Button onClick={onCreate} colorScheme="teal" leftIcon={<FaPlus />}>Create Ticket</Button>
-    </PageHeader>
-    <Flex gap={2} wrap="wrap">
-      {Object.entries({ mine: "My Tickets", active: "Open Tickets", resolved: "Resolved Tickets" }).map(([key, label]) =>
-        <Button key={key} size="sm" colorScheme="teal" aria-pressed={section === key}
-          variant={section === key ? "solid" : "outline"}
-          onClick={() => { setStatus(""); setParams(key === "mine" ? {} : { view: key }); }}>
-          {label}
-        </Button>)}
-    </Flex>
-    <Flex gap={3} align="center" wrap="wrap">
-      <Box flex="2 1 240px"><TextInput label="Search tickets" value={search} onChange={e => setSearch(e.target.value)} /></Box>
-      <Box flex="1 1 150px"><SelectInput label="Status" value={status} onChange={e => setStatus(e.target.value)}>
-        <option value="">All statuses</option>
-        {allowed.map(key => <option key={key} value={key}>{statuses[key]}</option>)}
-      </SelectInput></Box>
-      <Box flex="1 1 150px"><SelectInput label="Priority" value={priority} onChange={e => setPriority(e.target.value)}>
-        <option value="">All priorities</option>
-        {Object.entries(priorities).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </SelectInput></Box>
-      <RefreshButton loading={!failed && !tickets} onClick={refresh}>{failed ? "Retry" : "Refresh"}</RefreshButton>
-    </Flex>
-    {failed ? <Alert status="error">Could not load tickets. Please retry.</Alert> : !tickets ? <TableLoader rows={4} /> :
-      <DataTable key={[section, status, priority, search].join("/")} columns={columns} data={rows} emptyMessage="No matching tickets." />}
-    {panel === "create" ? (
-      <CreateTicket onClose={closePanel} onCreated={id => {
-        setStatus("");
-        setSearch("");
-        setPriority("");
-        refresh();
-        setParams({ ticket: id }, { replace: true });
-      }} />
-    ) : panel === "contact" ? (
-      <AppModal isOpen title="Contact Support" size="2xl" onClose={closePanel}>
-        <ContactSupport onCreate={onCreate} onTickets={() => { setStatus(""); setParams({}); }} />
-      </AppModal>
-    ) : /^[1-9]\d*$/.test(selected) && (
-      <TicketDetails retailerView id={selected} refresh={refresh} onClose={closePanel} />
-    )}
-  </Stack>;
+    <Stack spacing={4} minW={0}>
+      <PageHeader title="Support Desk" subtitle="Track requests and reply to the support team.">
+        <Button variant="outline" onClick={() => setParams({ ...view, panel: "contact" })}>Contact Support</Button>
+        <Button onClick={onCreate} colorScheme="teal" leftIcon={<FaPlus />}>Create Ticket</Button>
+      </PageHeader>
+      <Flex gap={2} wrap="wrap">
+        {Object.entries({ mine: "My Tickets", active: "Open Tickets", resolved: "Resolved Tickets" }).map(([key, label]) =>
+          <Button key={key} size="sm" colorScheme="teal" aria-pressed={section === key}
+            variant={section === key ? "solid" : "outline"}
+            onClick={() => { setStatus(""); setParams(key === "mine" ? {} : { view: key }); }}>
+            {label}
+          </Button>)}
+      </Flex>
+      <Flex gap={3} align="center" wrap="wrap">
+        <Box flex="2 1 240px"><TextInput label="Search tickets" value={search} onChange={e => setSearch(e.target.value)} /></Box>
+        <Box flex="1 1 150px"><SelectInput label="Status" value={status} onChange={e => setStatus(e.target.value)}>
+          <option value="">All statuses</option>
+          {allowed.map(key => <option key={key} value={key}>{statuses[key]}</option>)}
+        </SelectInput></Box>
+        <Box flex="1 1 150px"><SelectInput label="Priority" value={priority} onChange={e => setPriority(e.target.value)}>
+          <option value="">All priorities</option>
+          {Object.entries(priorities).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </SelectInput></Box>
+        <RefreshButton loading={!failed && !tickets} onClick={refresh}>{failed ? "Retry" : "Refresh"}</RefreshButton>
+      </Flex>
+      {failed ? <Alert status="error">Could not load tickets. Please retry.</Alert> : !tickets ? <TableLoader rows={4} /> :
+        <DataTable key={[section, status, priority, search].join("/")} columns={columns} data={rows} emptyMessage="No matching tickets." />}
+      {panel === "create" ? (
+        <CreateTicket onClose={closePanel} onCreated={id => {
+          setStatus("");
+          setSearch("");
+          setPriority("");
+          refresh();
+          setParams({ ticket: id }, { replace: true });
+        }} />
+      ) : panel === "contact" ? (
+        <AppModal isOpen title="Contact Support" size="2xl" onClose={closePanel}>
+          <ContactSupport onCreate={onCreate} onTickets={() => { setStatus(""); setParams({}); }} />
+        </AppModal>
+      ) : /^[1-9]\d*$/.test(selected) && (
+        <TicketDetails retailerView id={selected} refresh={refresh} onClose={closePanel} />
+      )}
+    </Stack>
+  </>;
 }

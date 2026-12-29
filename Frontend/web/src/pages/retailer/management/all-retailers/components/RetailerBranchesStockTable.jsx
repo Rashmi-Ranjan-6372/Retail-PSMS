@@ -1,3 +1,4 @@
+import { RefreshButton } from "../../../../../components/common/buttons/UtilityButtons";
 import { useMemo, useState } from "react";
 import { compareText } from "../../../../../utils/sorting";
 import { Box, Button, Flex, HStack, Icon, Text as ChakraText, VStack } from "@chakra-ui/react";
@@ -109,7 +110,7 @@ const RetailerBranchesStockTable = ({ branches = [], usersAvailable, onRefresh, 
           <ChakraText fontSize="lg" fontWeight="800" color={colors.textPrimary}>Branches & stock</ChakraText>
           <Text variant="small" color={colors.textSecondary}>Inventory totals are calculated from available stock batches.</Text>
         </Box>
-        <Button size="sm" variant="outline" colorScheme="teal" onClick={onRefresh} isLoading={loading}>Refresh</Button>
+        <RefreshButton onClick={onRefresh} loading={loading} />
       </Flex>
       <DataTable columns={columns} data={sortedBranches} emptyMessage="No branches are registered for this retailer." />
       {!usersAvailable && (

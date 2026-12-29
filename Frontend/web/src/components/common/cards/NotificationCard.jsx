@@ -80,9 +80,10 @@ export default function NotificationCard({
   });
 
   return (
-    <BaseCard as={LinkBox} styles={path ? clickableCard : cardBase} sx={notificationCard}
+    <BaseCard as={LinkBox} styles={path ? clickableCard : cardBase}
+      sx={compact ? { ...notificationCard, p: 3, fontSize: "13px" } : notificationCard}
       data-selected={selected || undefined} data-unread={!item.is_read || undefined}>
-      <Flex gap={3} align="center" wrap="wrap">
+      <Flex gap={compact ? 2 : 3} align="center" wrap="wrap">
         {onSelect && (
           <Checkbox
             position="relative" zIndex={1} colorScheme="teal"
@@ -96,7 +97,7 @@ export default function NotificationCard({
           </Box>
         )}
         <Box flex={compact ? "1 1 100%" : { base: "1 1 70%", md: "1 1 18rem" }} minW={0}>
-          <Flex align="center" gap={2} wrap="wrap">
+          <Flex align="center" gap={compact ? 1 : 2} wrap="wrap">
             <Text fontWeight={item.is_read ? "semibold" : "bold"} fontSize={compact ? "sm" : "md"}>
               {path ? (
                 <LinkOverlay as={Link} to={path} onClick={openNotification}>{item.title}</LinkOverlay>
@@ -113,7 +114,7 @@ export default function NotificationCard({
             {item.snoozed_until && " · Reminder " + new Date(item.snoozed_until).toLocaleString()}
           </Text>
         </Box>
-        <Flex position="relative" zIndex={1} align="center" wrap="wrap" gap={2} maxW="100%">
+        <Flex position="relative" zIndex={1} align="center" wrap="wrap" gap={compact ? 1 : 2} maxW="100%">
           {!item.deleted_at && !item.is_read && (
             <IconButton sx={notificationActionButton} icon={<BsEnvelopeOpen />} title="Mark as read"
               isDisabled={disabled} onClick={() => onAction("read", item)}

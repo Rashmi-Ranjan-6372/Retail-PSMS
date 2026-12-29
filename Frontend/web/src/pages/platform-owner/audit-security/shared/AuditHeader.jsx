@@ -1,6 +1,7 @@
-import { Button, Flex } from "@chakra-ui/react";
-import { FaFileExport, FaPrint, FaRedo } from "react-icons/fa";
-import { PageHeader } from "../../../../components/common";
+import { RefreshButton } from "../../../../components/common/buttons/UtilityButtons";
+import ReportHeader from "../../../../components/common/layout/ReportHeader";
+import { Button } from "@chakra-ui/react";
+import { FaFileExport, FaPrint } from "react-icons/fa";
 import { downloadActivity } from "./activity";
 
 const subtitles = {
@@ -13,9 +14,9 @@ const subtitles = {
 
 export default function AuditHeader({ title, section, refresh, loading, failed, matches }) {
   return (
-    <PageHeader title={title} subtitle={subtitles[section]}>
+    <ReportHeader title={title} subtitle={subtitles[section]}>
       {refresh && (
-        <Flex gap={3} wrap="wrap" justify={{ base: "flex-start", lg: "flex-end" }}>
+        <>
           {section === "security-reports" && (
             <Button leftIcon={<FaPrint />} variant="outline" colorScheme="teal"
               isDisabled={!matches?.length} onClick={() => window.print()}>Print Report</Button>
@@ -24,10 +25,9 @@ export default function AuditHeader({ title, section, refresh, loading, failed, 
             <Button leftIcon={<FaFileExport />} variant="outline" colorScheme="teal"
               isDisabled={!matches.length} onClick={() => downloadActivity(matches)}>Export CSV</Button>
           )}
-          <Button leftIcon={<FaRedo />} variant="outline" colorScheme="teal"
-            isLoading={Boolean(loading)} onClick={refresh}>{failed ? "Retry" : "Refresh"}</Button>
-        </Flex>
+          <RefreshButton loading={Boolean(loading)} onClick={refresh}>{failed ? "Retry" : "Refresh"}</RefreshButton>
+        </>
       )}
-    </PageHeader>
+    </ReportHeader>
   );
 }

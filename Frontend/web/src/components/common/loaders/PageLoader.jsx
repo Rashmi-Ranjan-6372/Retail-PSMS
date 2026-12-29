@@ -1,14 +1,10 @@
-import { Box } from "@chakra-ui/react";
-import Spinner from "./Spinner";
-import { pageLoader, loaderText } from "../../../styles/components/loaders";
-
-const PageLoader = ({ text = "Loading..." }) => {
+const PageLoader = ({ text = "Loading page…", fullScreen = false }) => {
   return (
-    <Box sx={pageLoader}>
-      <Spinner />
-
-      <Box sx={loaderText}>{text}</Box>
-    </Box>
+    <div className={fullScreen ? "psms-loader psms-loader--full" : "psms-loader"} role="status">
+      <span className="psms-loader__mark" aria-hidden="true" />
+      {fullScreen && <strong>Retail PSMS</strong>}
+      <span>{text}</span>
+    </div>
   );
 };
 

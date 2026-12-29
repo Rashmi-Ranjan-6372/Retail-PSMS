@@ -1,3 +1,4 @@
+import { RefreshButton } from "../../../../components/common/buttons/UtilityButtons";
 import ManualRenewal from "../../../shared/subscriptions/ManualRenewal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -5,7 +6,6 @@ import {
   AlertIcon,
   Badge,
   Box,
-  Button,
   Spinner,
   Td,
   Th,
@@ -92,7 +92,7 @@ const AllSubscriptions = () => {
     <Box>
       <PageNavigation fallback="/dashboard" />
       <PageHeader title="All Subscriptions" subtitle="Review subscription plans, billing periods, and account status for each retailer." mb={5}>
-        <Button variant="outline" onClick={load} isLoading={loading}>Refresh</Button>
+        <RefreshButton onClick={load} loading={loading} />
       </PageHeader>
       {!loading && <SubscriptionDashboard subscriptions={rows} />}
       {error && <Alert status="error" mb={4}><AlertIcon />{error}</Alert>}

@@ -1,9 +1,7 @@
 import { colors, gradients } from "../../common/colors";
 import { breakpoints } from "../../common/spacing";
 
-export const layoutWrapper = {
-  display: "flex",
-  width: "100%",
+export const layoutScale = {
   // Keep the desktop grid usable while scaling both pixel and rem dimensions.
   [`@media screen and (min-width: ${breakpoints.xl}) and (width < ${breakpoints["2xl"]})`]: {
     "--layout-scale": "0.8",
@@ -11,8 +9,14 @@ export const layoutWrapper = {
     "@supports (zoom: calc(100vw / 1px))": {
       "--layout-scale": "clamp(0.8, 100vw / 1536px, 1)",
     },
-    zoom: "var(--layout-scale)",
   },
+};
+
+export const layoutWrapper = {
+  display: "flex",
+  width: "100%",
+  ...layoutScale,
+  zoom: "var(--layout-scale, 1)",
   minW: 0,
   h: "calc(100vh / var(--layout-scale, 1))",
   "@supports (height: 100dvh)": { height: "calc(100dvh / var(--layout-scale, 1))" },

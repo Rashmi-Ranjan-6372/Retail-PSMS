@@ -1,10 +1,12 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { Box, Button, Checkbox, Flex, Grid, IconButton, Input, Stack, Text, useToast } from "@chakra-ui/react";
+import { Box, Button, Checkbox, Fade, Flex, Grid, IconButton, Input, Stack, Text, usePrefersReducedMotion, useToast } from "@chakra-ui/react";
 import { FaCalculator, FaHistory, FaTimes, FaCopy, FaGripVertical } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import { notificationButton } from "../../../styles/components/buttons";
+import { layoutScale } from "../../../styles/components/layout/layout";
 import { businessResult, initial, press } from "./calculatorUtils";
+import "./calculator.css";
 
 const keys = ["AC", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "⌫", "="];
 const shortcuts = { Enter: "=", Backspace: "⌫", Delete: "AC", "*": "×", "/": "÷", "-": "−" };
@@ -14,7 +16,7 @@ function BusinessForm({ mode, onResult, onEdit }) {
   const [second, setSecond] = useState("");
   const [included, setIncluded] = useState(false);
   const margin = mode === "Margin";
-  return <Stack as="form" spacing={3} onChange={onEdit} onSubmit={event => {
+  return <Stack as="form" spacing="var(--calc-gap)" onChange={onEdit} onSubmit={event => {
     event.preventDefault();
     onResult(() => businessResult(mode, first, second, included));
   }}>
@@ -40,22 +42,23 @@ export default function Calculator() {
   const [error, setError] = useState("");
   const panel = useRef(null);
   const drag = useRef(null);
-  const previousFocus = useRef(null);
+  const reducedMotion = usePrefersReducedMotion();
   const toast = useToast();
 
   function close() {
+    drag.current = null;
     setOpen(false);
-    previousFocus.current?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
     function shortcut(event) {
-      if (event.key === "Escape" && open && !document.querySelector('[aria-modal="true"]')) {
+      if (document.querySelector('[aria-modal="true"]:not(.retail-calculator)')) return;
+      if (event.key === "Escape" && open) {
         close();
         return;
       }
       if (event.code !== "KeyC" || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey ||
-          event.repeat || document.querySelector('[aria-modal="true"]')) return;
+          event.repeat) return;
       event.preventDefault();
       if (open) close();
       else setOpen(true);
@@ -66,25 +69,43 @@ export default function Calculator() {
 
   useEffect(() => {
     if (!open) return;
-    previousFocus.current = document.activeElement;
+    const previousFocus = document.activeElement;
+    const root = document.getElementById("root");
+    const wasInert = root?.inert;
     const node = panel.current;
     node.focus({ preventScroll: true });
+    if (root) root.inert = true;
+    const viewport = window.visualViewport;
     function keepVisible() {
+      node.style.setProperty("--view-height", (viewport?.height ?? window.innerHeight) + "px");
+      node.style.setProperty("--view-width", (viewport?.width ?? window.innerWidth) + "px");
+      node.style.setProperty("--view-top", (viewport?.offsetTop ?? 0) + "px");
+      node.style.setProperty("--view-left", (viewport?.offsetLeft ?? 0) + "px");
       if (node.style.left) move(node, node.offsetLeft, node.offsetTop);
     }
+    keepVisible();
     const observer = new ResizeObserver(keepVisible);
     observer.observe(node);
     window.addEventListener("resize", keepVisible);
+    viewport?.addEventListener("resize", keepVisible);
+    viewport?.addEventListener("scroll", keepVisible);
     return () => {
+      if (root) root.inert = wasInert;
+      previousFocus?.focus({ preventScroll: true });
       observer.disconnect();
       window.removeEventListener("resize", keepVisible);
+      viewport?.removeEventListener("resize", keepVisible);
+      viewport?.removeEventListener("scroll", keepVisible);
     };
   }, [open]);
 
   function move(node, x, y) {
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft ?? 0;
+    const top = viewport?.offsetTop ?? 0;
     node.style.right = "auto";
-    node.style.left = Math.max(8, Math.min(x, window.innerWidth - node.offsetWidth - 8)) + "px";
-    node.style.top = Math.max(8, Math.min(y, window.innerHeight - node.offsetHeight - 8)) + "px";
+    node.style.left = Math.max(left + 8, Math.min(x, left + (viewport?.width ?? window.innerWidth) - node.offsetWidth - 8)) + "px";
+    node.style.top = Math.max(top + 8, Math.min(y, top + (viewport?.height ?? window.innerHeight) - node.offsetHeight - 8)) + "px";
   }
 
   function run(calculate) {
@@ -146,15 +167,19 @@ export default function Calculator() {
   const empty = error || (mode !== "Basic" && !result);
 
   return <>
-    <IconButton aria-label="Calculator" aria-expanded={open} title="Calculator (Alt + Shift + C)"
+    <IconButton aria-label="Calculator" aria-expanded={open} title={open ? undefined : "Calculator (Alt + Shift + C)"}
       icon={<FaCalculator />} variant="ghost" sx={notificationButton} onClick={() => setOpen(!open)} />
-    {open && createPortal(
-      <Box ref={panel} role="dialog" aria-label="Calculator" tabIndex={-1} onKeyDown={keyDown}
-        position="fixed" top="min(76px, 10dvh)" right={{ base: 2, md: 5 }} zIndex={1250}
-        w="min(344px, calc(100vw - 16px))" maxH="calc(90dvh - 10px)" overflowY="auto"
+    {createPortal(
+      <Fade in={open} unmountOnExit className="calculator-overlay"
+        transition={{ enter: { duration: reducedMotion ? 0 : 0.16 }, exit: { duration: reducedMotion ? 0 : 0.12 } }}>
+      <Box className="calculator-backdrop" aria-hidden="true" onClick={close} />
+      <Box ref={panel} role="dialog" aria-modal={open} aria-label="Calculator" tabIndex={-1} onKeyDown={keyDown}
+        className="retail-calculator" data-mode={mode} position="fixed" zIndex={1250}
+        sx={layoutScale} outline="none">
+        <Box className="calculator-surface" display="flex" flexDirection="column"
         bg={colors.surface} color={colors.textPrimary} borderWidth="1px" borderColor={colors.glassBorderStrong}
-        shadow="2xl" rounded="2xl" p={4} outline="none">
-        <Flex align="center" gap={1} mb={3}>
+        shadow="2xl" rounded="2xl">
+        <Flex align="center" gap={1} mb="var(--calc-gap)" flexShrink={0}>
           <Flex flex={1} align="center" gap={2} cursor="move" touchAction="none" userSelect="none"
             onPointerDown={e => {
               const node = panel.current;
@@ -166,16 +191,17 @@ export default function Calculator() {
               if (drag.current) move(panel.current, e.clientX - drag.current[0], e.clientY - drag.current[1]);
             }}
             onLostPointerCapture={() => { drag.current = null; }}>
-            <FaGripVertical /><Text fontWeight="bold">Calculator</Text>
+            <FaGripVertical /><Text fontSize="15px" fontWeight="bold">Calculator</Text>
           </Flex>
           <IconButton size="sm" variant="ghost" aria-label="Calculation history" icon={<FaHistory />}
             onClick={() => changeMode(mode === "History" ? "Basic" : "History")} />
           <IconButton size="sm" variant="ghost" aria-label="Close calculator" icon={<FaTimes />} onClick={close} />
         </Flex>
-        {mode === "History" ? <Stack>
+        <Box overflowY="auto" overscrollBehavior="contain" minH={0} p="2px">
+        {mode === "History" ? <Stack spacing="var(--calc-gap)">
           <Text fontWeight="semibold">Recent calculations</Text>
           {!history.length && <Text fontSize="sm">No calculations yet.</Text>}
-          {history.map((row, index) => <Button key={index} h="auto" p={3} whiteSpace="normal" onClick={() => {
+          {history.map((row, index) => <Button key={index} h="auto" p="var(--calc-gap)" fontSize="inherit" whiteSpace="normal" overflowWrap="anywhere" onClick={() => {
             setCalc({ ...initial, display: row.value });
             changeMode("Basic");
             panel.current.focus();
@@ -184,30 +210,33 @@ export default function Calculator() {
             <Button size="sm" onClick={() => changeMode("Basic")}>Back</Button>
             <Button size="sm" variant="ghost" onClick={() => setHistory([])}>Clear history</Button>
           </Flex>
-        </Stack> : <Stack spacing={3}>
-          <Flex gap={1}>
-            {["Basic", "GST", "Discount", "Margin"].map(name => <Button key={name} flex={1} size="xs" px={1}
+        </Stack> : <Grid className="calculator-body" gap="var(--calc-gap)">
+          <Flex gap={1} wrap="wrap">
+            {["Basic", "GST", "Discount", "Margin"].map(name => <Button key={name} flex="1 0 auto" size="xs" h="var(--calc-tab)" px={1}
               aria-pressed={mode === name} colorScheme={mode === name ? "teal" : "gray"}
               onClick={() => changeMode(name)}>{name}</Button>)}
           </Flex>
-          <Box bg={colors.backgroundSecondary} p={3} rounded="xl" aria-live="polite" overflowWrap="anywhere">
+          <Box bg={colors.backgroundSecondary} p="var(--calc-gap)" rounded="xl" aria-live="polite" overflowWrap="anywhere">
             <Text fontSize="sm" color={colors.textSecondary}>{error || result?.detail || result?.expression ||
               (mode === "Basic" && calc.operator ? calc.left + " " + calc.operator : mode)}</Text>
             <Flex align="center" justify="space-between" gap={2}>
               <IconButton size="sm" variant="ghost" aria-label="Copy result" icon={<FaCopy />}
                 isDisabled={!!error || (mode !== "Basic" && !result)} onClick={copy} />
-              <Text as="output" fontSize="2xl" fontWeight="bold" textAlign="right" userSelect="text">
+              <Text as="output" minW={0} fontSize="var(--calc-output)" fontWeight="bold" textAlign="right" userSelect="text">
                 {empty ? "—" : display}
               </Text>
             </Flex>
           </Box>
-          {mode === "Basic" ? <Grid templateColumns="repeat(4, 1fr)" gap={2}>
-            {keys.map(key => <Button key={key} h="42px" fontSize="lg" onClick={() => input(key)}
+          {mode === "Basic" ? <Grid className="calculator-keys" templateColumns="repeat(4, minmax(0, 1fr))" gap="var(--calc-key-gap)">
+            {keys.map(key => <Button key={key} minW={0} px={1} h="var(--calc-key)" fontSize="var(--calc-digit)" onClick={() => input(key)}
               colorScheme={key === "AC" ? "red" : /[0-9.]/.test(key) ? "gray" : "teal"}
               variant={key === "=" || /[0-9.]/.test(key) ? "solid" : "outline"}>{key}</Button>)}
           </Grid> : <BusinessForm key={mode} mode={mode} onResult={run} onEdit={() => changeMode(mode)} />}
-        </Stack>}
-      </Box>, document.body
+        </Grid>}
+        </Box>
+        </Box>
+      </Box>
+      </Fade>, document.body
     )}
   </>;
 }

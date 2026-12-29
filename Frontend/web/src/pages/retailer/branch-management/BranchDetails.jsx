@@ -1,6 +1,7 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { useEffect, useState } from "react";
 import { Alert, Badge, Box, Button, Flex, SimpleGrid, Spinner, Text } from "@chakra-ui/react";
-import { FaBoxOpen, FaChartLine, FaRedo, FaUsers, FaWarehouse } from "react-icons/fa";
+import { FaBoxOpen, FaChartLine, FaUsers, FaWarehouse } from "react-icons/fa";
 import { useParams } from "react-router-dom";
 import { DataTable, PageHeader, PageNavigation, Pagination } from "../../../components/common";
 import api from "../../../api/api";
@@ -135,7 +136,7 @@ export default function BranchDetails() {
   return <Box minW={0}>
     <PageNavigation fallback={retailerPages.branches.path} />
     <PageHeader title={current?.data?.branch.name || "Branch Details"} subtitle={current?.data?.branch.code}>
-      <Button leftIcon={<FaRedo />} variant="outline" colorScheme="teal" onClick={() => setVersion(v => v + 1)} isDisabled={!current}>Refresh</Button>
+      <RefreshButton onClick={() => setVersion(v => v + 1)} isDisabled={!current} />
     </PageHeader>
     {!current ? <Spinner /> : current.error ? <Alert status="error">{current.error}</Alert> :
       <Overview data={current.data} url={url} />}

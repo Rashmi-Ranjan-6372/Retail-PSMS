@@ -6,6 +6,7 @@ import { FaBell } from "react-icons/fa";
 import { Link } from "react-router-dom";
 
 import navbar from "../../../styles/components/layout/navbar";
+import { layoutScale } from "../../../styles/components/layout/layout";
 import { notificationBadge } from "../../../styles/components/badges";
 import { notificationButton } from "../../../styles/components/buttons";
 import NotificationList from "./NotificationList";
@@ -31,10 +32,16 @@ export default function NotificationBell({ notifications }) {
             )}
           </Box>
           <Portal>
-            <PopoverContent w="min(24rem, calc(100vw - 2rem))" zIndex="popover" aria-label="Recent notifications">
-              <PopoverBody p={3} maxH="min(70dvh, 32rem)" overflowY="auto">
-                <NotificationList notifications={notifications} limit={preferences.limit} onNavigate={onClose} />
-                <Button rightIcon={<BsArrowRight />} as={Link} to="/notifications" variant="link" size="sm" mt={3} onClick={onClose}>
+            <PopoverContent sx={layoutScale} zIndex="popover" aria-label="Recent notifications"
+              w="min(calc(360px * var(--layout-scale, 1)), calc(100vw - 24px))">
+              <PopoverBody sx={{ zoom: "var(--layout-scale, 1)" }} p={0} minH={0}
+                display="flex" flexDirection="column" fontSize="sm"
+                maxH="min(32rem, calc((100dvh - 92px) / var(--layout-scale, 1)))">
+                <Box overflowY="auto" overscrollBehavior="contain" minH={0} p={3}>
+                  <NotificationList notifications={notifications} limit={preferences.limit} onNavigate={onClose} />
+                </Box>
+                <Button rightIcon={<BsArrowRight />} as={Link} to="/notifications" variant="link"
+                  size="sm" alignSelf="start" flexShrink={0} mx={3} my={2} onClick={onClose}>
                   View all notifications
                 </Button>
               </PopoverBody>

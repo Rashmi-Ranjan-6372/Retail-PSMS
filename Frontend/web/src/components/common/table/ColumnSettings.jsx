@@ -1,3 +1,4 @@
+import { ResetButton } from "../buttons/UtilityButtons";
 import { useState } from "react";
 import { Button, Checkbox, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
 import { FiArrowDown, FiArrowUp, FiColumns } from "react-icons/fi";
@@ -15,8 +16,8 @@ export default function ColumnSettings({ columns, settings, save, failed }) {
   return <>
     <Button size="sm" variant="ghost" leftIcon={<FiColumns />} onClick={() => show(true)}>Columns</Button>
     {open && <AppModal isOpen title="Customise columns" onClose={() => show(false)}
-      footer={<Flex gap={3}>
-        <Button onClick={() => save({})}>Reset columns</Button>
+      footer={<Flex gap={3} wrap="wrap" justify="end">
+        <ResetButton onClick={() => save({})}>Reset columns</ResetButton>
         <Button colorScheme="teal" onClick={() => show(false)}>Done</Button>
       </Flex>}>
       <Stack spacing={4}>

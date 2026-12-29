@@ -42,6 +42,7 @@ export const inventory = {
     columns: { product_name: "Product", batch_no: "Batch number", branch_name: "Branch", stock_unit: "Unit", batches: "Batches",
       available_qty: "Available", reserved_qty: "Reserved", expired: "Expired units", status: "Availability" },
     extraFields: ["branch", "product"],
+    numericColumns: ["batches", "available_qty", "reserved_qty", "expired"],
     rows: overview,
     stats: rows => [["Product and branch pairs", rows.length], ["Batches", sum(rows, "batches")],
       ["Available", sum(rows, "available_qty")], ["Expired units", sum(rows, "expired")]],

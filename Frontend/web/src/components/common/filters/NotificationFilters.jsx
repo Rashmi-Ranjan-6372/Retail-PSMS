@@ -17,6 +17,7 @@ export default function NotificationFilters({ filters, types, onChange, compact 
   function select(key, label, choices) {
     return (
       <StatusFilter
+        size={compact ? "sm" : undefined}
         label={label}
         value={filters[key] || ""}
         options={Object.entries(choices).map(([value, text]) => ({ value, label: text }))}

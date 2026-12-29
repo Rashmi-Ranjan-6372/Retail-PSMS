@@ -1,6 +1,6 @@
+import { ResetButton } from "../buttons/UtilityButtons";
 import { Flex, Box, Badge } from "@chakra-ui/react";
-import { FaFilter, FaRedo } from "react-icons/fa";
-import OutlineButton from "../buttons/OutlineButton";
+import { FaFilter } from "react-icons/fa";
 import FormCard from "../cards/FormCard";
 import Text from "../typography/Text";
 import { colors, shadows } from "../../../styles/common/colors";
@@ -69,8 +69,8 @@ export default function FilterSection({ activeFilterCount, onReset, action, chil
           maxW="100%"
           w={{ base: "100%", sm: "auto" }}
           sx={{
-            "& > button": {
-              width: { base: "100%", sm: "auto" },
+            "& > button": { width: { base: "100%", sm: "auto" } },
+            "& > button:not(:first-of-type)": {
               h: "40px",
               px: spacing.lg,
               fontSize: "13px",
@@ -79,12 +79,7 @@ export default function FilterSection({ activeFilterCount, onReset, action, chil
             },
           }}
         >
-          <OutlineButton
-            leftIcon={<FaRedo />}
-            onClick={onReset}
-          >
-            Reset Filters
-          </OutlineButton>
+          <ResetButton onClick={onReset} />
           {action}
         </Flex>
       </Flex>

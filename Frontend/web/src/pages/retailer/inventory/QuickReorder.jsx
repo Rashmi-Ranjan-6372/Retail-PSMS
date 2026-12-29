@@ -1,6 +1,7 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Alert, Box, Button, Checkbox, Flex, Icon, Select, Stack, Text, useToast } from "@chakra-ui/react";
-import { FiAlertCircle, FiAlertTriangle, FiBell, FiChevronDown, FiChevronUp, FiClock, FiRefreshCw, FiShoppingCart } from "react-icons/fi";
+import { FiAlertCircle, FiAlertTriangle, FiBell, FiChevronDown, FiChevronUp, FiClock, FiShoppingCart } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import api from "../../../api/api";
 import { AppModal, PrimaryButton, StatusBadge, TextInput } from "../../../components/common";
@@ -17,7 +18,7 @@ export function Availability({ row, disabled }) {
   const context = useContext(StockContext);
   const item = context?.items.get(row.product + "/" + row.stock_unit);
   if (!item || String(context.branch) !== String(row.branch)) {
-    return row.status === "Available" ? <StatusBadge status="success" textTransform="none">{row.status}</StatusBadge> : row.status;
+    return <StatusBadge status={row.available_qty ? "success" : "danger"} textTransform="none">{row.status}</StatusBadge>;
   }
 
   return (
@@ -216,8 +217,8 @@ export default function QuickReorder({ branch, children, refresh, collapseWhenEm
       <Flex gap={2} ml="auto" wrap="wrap" w={{ base: "full", md: "auto" }}>
         <Button display={collapsed ? "none" : "inline-flex"} size="sm" h={10} rounded="lg" flexGrow={1} colorScheme="teal" leftIcon={<FiShoppingCart />}
           isDisabled={!ready.length} onClick={() => open(ready)}>Reorder all</Button>
-        <Button size="sm" h={10} rounded="lg" flexGrow={1} variant="outline" leftIcon={<FiRefreshCw />}
-          onClick={reload}>Refresh alerts</Button>
+        <RefreshButton flexGrow={1}
+          onClick={reload}>Refresh alerts</RefreshButton>
       </Flex>
     </Flex>}
     {children}

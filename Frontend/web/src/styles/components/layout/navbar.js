@@ -2,6 +2,7 @@ import { colors, shadows, borders, gradients } from "../../common/colors";
 import transitions from "../../common/transitions";
 import { radius, zIndex } from "../../common/spacing";
 import { slideUp } from "../../common/animations";
+import { layoutScale } from "./layout";
 
 export const navbarWrapper = {
   position: "sticky",
@@ -165,6 +166,20 @@ export const menuList = {
   animation: `${slideUp} 180ms ease-out both`,
 };
 
+// Keep Popper coordinates in viewport pixels and scale only the menu contents.
+export const navbarDropdown = {
+  ...menuList,
+  ...layoutScale,
+  minW: 0,
+  w: "min(calc(264px * var(--layout-scale, 1)), calc(100vw - 24px))",
+  maxH: "calc(100dvh - 92px)",
+  overscrollBehavior: "contain",
+  overflowWrap: "anywhere",
+  fontSize: "sm",
+  py: 1,
+  "& > *": { zoom: "var(--layout-scale, 1)" },
+};
+
 export const menuItem = {
   fontSize: "14px",
 
@@ -210,7 +225,7 @@ export const divider = {
 export const profileCard = {
   overflowWrap: "anywhere",
   px: 4,
-  py: 4,
+  py: 2,
   textAlign: "center",
   bg: colors.glassHeader,
 };
@@ -244,6 +259,7 @@ export default {
   userName,
   userRole,
   menuList,
+  navbarDropdown,
   menuItem,
   logoutItem,
   divider,

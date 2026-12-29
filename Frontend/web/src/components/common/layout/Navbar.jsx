@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -12,6 +12,7 @@ import {
   MenuButton,
   MenuList,
   MenuItem,
+  Portal,
   Text,
   Divider,
   useColorMode,
@@ -198,11 +199,12 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
           </HStack>
         )}
 
-        {isSuperAdmin && (
-          <BranchDropdown key={searchAccount} assignedId={user.branch} assignedName={branding.branchName} />
-        )}
-
-        <Calculator key={searchAccount} />
+        <Fragment key={`account-tools:${searchAccount}`}>
+          {isSuperAdmin && (
+            <BranchDropdown assignedId={user.branch} assignedName={branding.branchName} />
+          )}
+          <Calculator />
+        </Fragment>
 
         <IconButton
           aria-label={`Switch to ${colorMode === "light" ? "dark" : "light"} mode`}
@@ -216,7 +218,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
         <NotificationBell notifications={notifications} />
 
         {/* User Menu */}
-        <Menu>
+        <Menu placement="bottom-end">
           <MenuButton aria-label="Account menu" cursor="pointer">
             <HStack sx={{ ...navbar.userButton, px: { base: 0, sm: 3 } }} spacing={2}>
               <Avatar size="sm" name={userName} src={profileImage} />
@@ -229,14 +231,15 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
             </HStack>
           </MenuButton>
 
-          <MenuList sx={navbar.menuList}>
+          <Portal>
+          <MenuList sx={navbar.navbarDropdown}>
             <Box sx={navbar.profileCard}>
               <Avatar
-                size="md"
+                size="sm"
                 name={userName}
                 src={profileImage}
                 mx="auto"
-                mb={3}
+                mb={2}
               />
 
               <Text sx={navbar.userName} textAlign="center">
@@ -275,6 +278,7 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
               Logout
             </MenuItem>
           </MenuList>
+          </Portal>
         </Menu>
       </HStack>
       {confirmLogout && (

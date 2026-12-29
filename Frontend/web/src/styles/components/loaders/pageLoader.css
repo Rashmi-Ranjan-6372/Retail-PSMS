@@ -1,0 +1,61 @@
+/* Also loaded by index.html so the initial indicator works before React mounts. */
+.psms-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 55dvh;
+  gap: 6px;
+  color: var(--app-text-secondary, #475569);
+  font: 500 14px/1.5 Poppins, system-ui, sans-serif;
+}
+
+.psms-loader--full {
+  position: fixed;
+  inset: 0;
+  background: var(--app-background, #f8fafc);
+}
+
+.psms-loader strong {
+  font-size: clamp(18px, 3vw, 22px);
+  color: var(--app-text-primary, #1e293b);
+}
+
+.psms-loader__mark {
+  position: relative;
+  width: clamp(42px, 8vmin, 58px);
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  color: var(--app-text-accent, #0f766e);
+  background:
+    linear-gradient(currentColor 0 0) center / 14% 44% no-repeat,
+    linear-gradient(currentColor 0 0) center / 44% 14% no-repeat;
+}
+
+.psms-loader__mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgb(20 184 166 / 20%);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: psms-spin 900ms linear infinite;
+}
+
+@keyframes psms-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psms-loader__mark::before { animation: none; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .psms-loader--full {
+    background: var(--app-background, #142322);
+    color: var(--app-text-secondary, #cbd5e1);
+  }
+  .psms-loader--full strong { color: var(--app-text-primary, #f8fafc); }
+  .psms-loader--full .psms-loader__mark { color: var(--app-text-accent, #5eead4); }
+}

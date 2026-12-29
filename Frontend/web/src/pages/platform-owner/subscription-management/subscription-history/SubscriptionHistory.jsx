@@ -1,10 +1,10 @@
+import { RefreshButton } from "../../../../components/common/buttons/UtilityButtons";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   AlertIcon,
   Badge,
   Box,
-  Button,
   Spinner,
   Td,
   Thead,
@@ -54,7 +54,7 @@ const SubscriptionHistory = () => {
     <Box>
       <PageNavigation fallback="/subscriptions/retailers" />
       <PageHeader title="Subscription History" subtitle="Review recorded subscription payments by retailer, plan, and transaction status." mb={5}>
-        <Button variant="outline" onClick={load} isLoading={loading}>Refresh</Button>
+        <RefreshButton onClick={load} loading={loading} />
       </PageHeader>
       {error && <Alert status="error" mb={4}><AlertIcon />{error}</Alert>}
       {loading ? <Box py={12} textAlign="center"><Spinner color="teal.500" /></Box> : (

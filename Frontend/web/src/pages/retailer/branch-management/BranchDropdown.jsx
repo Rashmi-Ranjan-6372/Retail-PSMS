@@ -63,9 +63,9 @@ export default function BranchDropdown({ assignedId, assignedName }) {
         </Button>
       </PopoverTrigger>
       <Portal>
-        <PopoverContent sx={{ ...navbar.menuList, w: "min(21rem, 92vw)", py: 0 }} aria-label="Branch directory">
-          <PopoverHeader fontWeight="bold" py={3}>Branches{rows && ` (${rows.length})`}</PopoverHeader>
-          <PopoverBody maxH="min(48dvh, 24rem)" overflowY="auto" p={2}>
+        <PopoverContent sx={{ ...navbar.navbarDropdown, w: "min(calc(320px * var(--layout-scale, 1)), calc(100vw - 24px))", py: 0 }} aria-label="Branch directory">
+          <PopoverHeader fontWeight="bold" py={2} flexShrink={0}>Branches{rows && ` (${rows.length})`}</PopoverHeader>
+          <PopoverBody minH={0} maxH="min(48dvh, 24rem)" overflowY="auto" overscrollBehavior="contain" p={2}>
             <Button w="100%" size="sm" colorScheme="teal" variant={selected ? "ghost" : "outline"}
               aria-pressed={!selected} onClick={() => choose(null)}>All branches</Button>
             {failed ? <Text role="alert" p={2}>Could not load branches. Reopen to retry.</Text>
@@ -77,7 +77,7 @@ export default function BranchDropdown({ assignedId, assignedName }) {
               return (
                 <Box key={row.id}>
                   <Flex align="center">
-                  <Flex as="button" type="button" sx={navbar.menuItem} w="100%" align="center"
+                  <Flex as="button" type="button" sx={{ ...navbar.menuItem, px: 2, py: 2 }} flex="1" minW={0} align="center"
                     gap={2} textAlign="left" disabled={!active} aria-pressed={selected === String(row.id)}
                     onClick={() => choose(row)}>
                     <Icon as={FaMapMarkerAlt} color={colors.textAccent} />
@@ -94,7 +94,7 @@ export default function BranchDropdown({ assignedId, assignedName }) {
                   </Button>}
                   </Flex>
                   {show && (
-                    <Box pl={10} pr={3} pb={2} fontSize="sm" overflowWrap="anywhere">
+                    <Box pl={{ base: 2, sm: 8 }} pr={2} pb={2} fontSize="sm" overflowWrap="anywhere">
                       <Text>{row.address}</Text>
                       <ContactLink type="phone" value={row.phone} />
                       <ContactLink type="email" value={row.email} />
@@ -106,7 +106,7 @@ export default function BranchDropdown({ assignedId, assignedName }) {
               );
             })}
           </PopoverBody>
-          <PopoverFooter>
+          <PopoverFooter flexShrink={0} py={1}>
             <Button as={Link} to={retailerPages.branches.path} onClick={onClose}
               w="100%" size="sm" variant="ghost" colorScheme="teal">Manage branches</Button>
           </PopoverFooter>

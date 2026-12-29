@@ -1,7 +1,7 @@
+import ResponsiveModalContent from "./ResponsiveModalContent";
 import {
   Modal,
   ModalOverlay,
-  ModalContent,
   ModalHeader,
   ModalBody,
   ModalFooter,
@@ -10,7 +10,6 @@ import {
 
 import {
   modalOverlay,
-  modalContent,
   modalHeader,
   modalBody,
   modalFooter,
@@ -24,7 +23,7 @@ const AppModal = ({
   children,
   footer,
   size = "lg",
-  gutter = modalContent["--modal-gutter"],
+  gutter,
   closeOnOverlayClick = false,
   blurOverlay = true,
 }) => {
@@ -39,7 +38,7 @@ const AppModal = ({
     >
       <ModalOverlay sx={blurOverlay ? modalOverlay : { bg: modalOverlay.bg }} />
 
-      <ModalContent sx={{ ...modalContent, "--modal-gutter": gutter }}>
+      <ResponsiveModalContent gutter={gutter}>
         <ModalHeader sx={modalHeader}>{title}</ModalHeader>
 
         <ModalCloseButton sx={modalCloseButton} />
@@ -47,7 +46,7 @@ const AppModal = ({
         <ModalBody sx={modalBody}>{children}</ModalBody>
 
         {footer && <ModalFooter sx={modalFooter}>{footer}</ModalFooter>}
-      </ModalContent>
+      </ResponsiveModalContent>
     </Modal>
   );
 };

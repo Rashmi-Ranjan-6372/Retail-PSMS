@@ -1,6 +1,6 @@
+import { RefreshButton } from "../../../../components/common/buttons/UtilityButtons";
 import {
   Box,
-  Button,
   Flex,
   Grid,
   Icon,
@@ -11,7 +11,6 @@ import {
   FaBuilding,
   FaChartLine,
   FaCheckCircle,
-  FaRedo,
   FaStore,
   FaUsers,
 } from "react-icons/fa";
@@ -72,15 +71,8 @@ const RetailerAnalytics = () => {
         title="Retailer Analytics"
         subtitle="Monitor retailer growth, account health, subscriptions, users, and branch coverage."
       >
-        <Button
-          leftIcon={<FaRedo />}
-          variant="outline"
-          colorScheme="teal"
-          onClick={analytics.loadAnalytics}
-          isLoading={analytics.loading}
-        >
-          Refresh
-        </Button>
+        <RefreshButton onClick={analytics.loadAnalytics}
+          loading={analytics.loading} />
       </PageHeader>
 
       <AnalyticsFilters

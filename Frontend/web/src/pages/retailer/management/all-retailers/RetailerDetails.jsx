@@ -5,7 +5,6 @@ import {
   Box,
   Flex,
   Spinner,
-  Stack,
   useToast,
 } from "@chakra-ui/react";
 import { PageHeader, PageNavigation } from "../../../../components/common";
@@ -67,13 +66,13 @@ const RetailerDetails = () => {
 
   if (error || !retailer) {
     return (
-      <Stack spacing={4}>
+      <Box>
         <PageNavigation fallback="/retailers" />
         <Alert status="error" borderRadius="xl">
           <AlertIcon />
           {error || "Retailer details could not be found."}
         </Alert>
-      </Stack>
+      </Box>
     );
   }
 

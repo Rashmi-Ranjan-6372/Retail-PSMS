@@ -1,3 +1,5 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
+import ReportHeader from "../../../components/common/layout/ReportHeader";
 import SavedFilters from "../../../components/common/workspace/SavedFilters";
 import { useEffect, useState } from "react";
 import {
@@ -11,12 +13,11 @@ import {
   Text,
   useToast,
 } from "@chakra-ui/react";
-import { FaCalendarPlus, FaFileExport, FaRedo } from "react-icons/fa";
+import { FaCalendarPlus, FaFileExport } from "react-icons/fa";
 import {
   AppModal,
   ConfirmModal,
   DataTable,
-  PageHeader,
   PageNavigation,
   Pagination,
   StatusBadge,
@@ -255,29 +256,20 @@ export default function RecordList({
   return (
     <Box minW={0}>
       <PageNavigation />
-      <PageHeader title={title} subtitle={subtitle}>
-        <Flex gap={3} wrap="wrap">
-          <Button
-            leftIcon={<FaFileExport />}
-            variant="outline"
-            colorScheme="teal"
-            isDisabled={loading || !filtered.length}
-            onClick={() => exportRows(section, filtered, columns)}
-          >
-            Export CSV
-          </Button>
-          <Button
-            leftIcon={<FaRedo />}
-            variant="outline"
-            colorScheme="teal"
-            onClick={refresh}
-            isDisabled={loading}
-            isLoading={loading && version > 0}
-          >
-            Refresh
-          </Button>
-        </Flex>
-      </PageHeader>
+      <ReportHeader title={title} subtitle={subtitle}>
+        <Button
+          leftIcon={<FaFileExport />}
+          variant="outline"
+          colorScheme="teal"
+          isDisabled={loading || !filtered.length}
+          onClick={() => exportRows(section, filtered, columns)}
+        >
+          Export CSV
+        </Button>
+        <RefreshButton onClick={refresh}
+          isDisabled={loading}
+          loading={loading && version > 0} />
+      </ReportHeader>
       {error && (
         <Alert status="error" borderRadius="md" mb={5}>
           <AlertIcon />

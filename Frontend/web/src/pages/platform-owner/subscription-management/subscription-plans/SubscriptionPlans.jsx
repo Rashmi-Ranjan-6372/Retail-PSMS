@@ -1,3 +1,4 @@
+import ResponsiveModalContent from "../../../../components/common/modal/ResponsiveModalContent";
 import PausePolicy from "../../../shared/subscriptions/PausePolicy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -11,7 +12,6 @@ import {
   Modal,
   ModalBody,
   ModalCloseButton,
-  ModalContent,
   ModalFooter,
   ModalHeader,
   ModalOverlay,
@@ -34,7 +34,6 @@ import { SelectInput, TextInput } from "../../../../components/common/inputs";
 import {
   modalBody,
   modalCloseButton,
-  modalContent,
   modalFooter,
   modalHeader,
   modalOverlay,
@@ -264,7 +263,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
       )}
       <Modal isOpen={isOpen} onClose={onClose} size="xl" isCentered scrollBehavior="inside">
         <ModalOverlay sx={modalOverlay} />
-        <ModalContent as="form" onSubmit={savePlan} sx={modalContent}>
+        <ResponsiveModalContent as="form" onSubmit={savePlan}>
           <ModalHeader sx={modalHeader}>{editingPlan ? "Edit subscription plan" : "Create subscription plan"}</ModalHeader>
           <ModalCloseButton sx={modalCloseButton} />
           <ModalBody sx={modalBody}><VStack spacing={4} align="stretch">
@@ -298,7 +297,7 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
             <FormControl display="flex" alignItems="center"><FormLabel mb="0">Active plan</FormLabel><Switch isChecked={form.is_active} onChange={(event) => setField("is_active", event.target.checked)} /></FormControl>
           </VStack></ModalBody>
           <ModalFooter sx={modalFooter}><Button mr={3} variant="ghost" onClick={onClose}>Cancel</Button><Button colorScheme="teal" type="submit" isLoading={saving}>Save plan</Button></ModalFooter>
-        </ModalContent>
+        </ResponsiveModalContent>
       </Modal>
       <ConfirmModal
         isOpen={Boolean(pendingStatusChange)}

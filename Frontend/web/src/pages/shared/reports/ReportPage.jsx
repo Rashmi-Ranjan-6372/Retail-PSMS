@@ -1,6 +1,7 @@
+import ReportHeader from "../../../components/common/layout/ReportHeader";
 import { restoreReportFilters } from "../../../utils/reporting";
 import SavedFilters from "../../../components/common/workspace/SavedFilters";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Box, Button, Flex } from "@chakra-ui/react";
 import { FaFileExport, FaPrint } from "react-icons/fa";
 import {
@@ -8,7 +9,6 @@ import {
   DataTable,
   RefreshButton,
   SummaryCards,
-  PageHeader,
   PageNavigation,
   Pagination,
   StatusBadge,
@@ -88,6 +88,10 @@ function ReportContent({
   children,
   selection,
   Action,
+  ContentWrapper = Fragment,
+  Summary = SummaryCards,
+  Results = Fragment,
+  Chart = ReportChart,
 }) {
   const [filters, setFilters] = useState({
     ...emptyFilters,
@@ -130,55 +134,38 @@ function ReportContent({
     setFilters((previous) => ({ ...previous, ...changes }));
   };
 
-  const toolbar = (
-    <Flex
-      gap={2}
-      sx={{ "& > button": { flexGrow: { base: 1, md: 0 } } }}
-      wrap="wrap"
-      justify={{ base: "flex-start", lg: "flex-end" }}
-    >
-      <Button
-        leftIcon={<FaPrint />}
-        variant="outline"
-        colorScheme="teal"
-        onClick={() => window.print()}
-        isDisabled={!matches.length}
-      >
-        Print Report
-      </Button>
-      <Button
-        leftIcon={<FaFileExport />}
-        variant="outline"
-        colorScheme="teal"
-        onClick={() => exportRows(report, matches)}
-        isDisabled={!matches.length}
-      >
-        Export CSV
-      </Button>
-      {ready && (
-        <RefreshButton
-          loading={loading}
-          onClick={() => setVersion((v) => v + 1)}
-        >
-          {failed ? "Retry" : "Refresh"}
-        </RefreshButton>
-      )}
-    </Flex>
-  );
-
   return (
     <Box minW={0}>
       {!embedded && <PageNavigation fallback={fallback} />}
-      {embedded ? (
-        <Flex mb={4} align="center" justify="space-between" wrap="wrap" gap={3}>
-          <Text>{report.subtitle}</Text>
-          {toolbar}
-        </Flex>
-      ) : (
-        <PageHeader title={title} subtitle={report.subtitle}>
-          {toolbar}
-        </PageHeader>
-      )}
+      <ReportHeader title={embedded ? undefined : title} subtitle={report.subtitle}>
+        <Button
+          leftIcon={<FaPrint />}
+          variant="outline"
+          colorScheme="teal"
+          onClick={() => window.print()}
+          isDisabled={!matches.length}
+        >
+          Print Report
+        </Button>
+        <Button
+          leftIcon={<FaFileExport />}
+          variant="outline"
+          colorScheme="teal"
+          onClick={() => exportRows(report, matches)}
+          isDisabled={!matches.length}
+        >
+          Export CSV
+        </Button>
+        {ready && (
+          <RefreshButton
+            loading={loading}
+            onClick={() => setVersion((v) => v + 1)}
+          >
+            {failed ? "Retry" : "Refresh"}
+          </RefreshButton>
+        )}
+      </ReportHeader>
+      <ContentWrapper>
       {typeof children === "function"
         ? children({ ...result, matches })
         : children}
@@ -198,7 +185,7 @@ function ReportContent({
               {settings.timezone}
             </Text>
           )}
-          <SummaryCards
+          <Summary
             stats={stats}
             columns={embedded ? { base: 1, md: 3 } : undefined}
           />
@@ -217,12 +204,13 @@ function ReportContent({
             !report.fixedStatus &&
             (!embedded || statuses.length > 1) &&
             matches.length > 0 && (
-              <ReportChart
+              <Chart
                 rows={matches}
                 label={report.columns.status}
                 statusColors={report.statusColors}
               />
             )}
+          <Results>
           <Flex justify="space-between" gap={2} wrap="wrap" mb={3}>
             <Text variant="muted" role="status">
               {matches.length} of {rows.length} records found
@@ -253,6 +241,7 @@ function ReportContent({
               setPageSize(size);
             }}
           />
+          </Results>
           <PrintReport
             title={title}
             report={report}
@@ -264,6 +253,7 @@ function ReportContent({
           />
         </>
       )}
+      </ContentWrapper>
     </Box>
   );
 }

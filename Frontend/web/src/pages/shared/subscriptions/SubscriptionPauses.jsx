@@ -1,3 +1,4 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import ManualRenewal from "./ManualRenewal";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -409,96 +410,96 @@ export default function SubscriptionPauses() {
   ].map((column) => ({ ...column, sortable: false }));
 
   return (
-    <Stack spacing={5}>
+    <>
       <PageNavigation
         fallback={platform ? "/subscriptions/retailers" : "/dashboard"}
       />
-      <PageHeader
-        title={platform ? "Subscription Requests" : "My Subscription"}
-        subtitle={
-          platform
-            ? "Review pause requests or select a retailer to manage its plan."
-            : owner
-              ? "Manage pauses for every branch on this plan."
-              : "Your retailer owner must approve a pause before it can take effect."
-        }
-      >
-        <Button variant="outline" onClick={reload} isLoading={loading}>
-          Refresh
-        </Button>
-      </PageHeader>
-      {platform && (
-        <Box maxW="420px">
-          <SelectInput
-            label="Retailer"
-            value={query.subscription || ""}
-            onChange={(e) =>
-              setQuery({
-                ...query,
-                subscription: e.target.value || undefined,
-                page: 1,
-              })
-            }
-          >
-            <option value="">All retailers</option>
-            {result?.options?.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.retailer__name}
-              </option>
-            ))}
-          </SelectInput>
-        </Box>
-      )}
-      {loading ? (
-        <TableLoader rows={4} />
-      ) : result.error ? (
-        <Alert status="error">{result.error}</Alert>
-      ) : (
-        <>
-          {result.summary && (
-            <PauseSummary
-              reload={reload}
-              summary={result.summary}
-              platform={platform}
-              open={setDialog}
-            />
-          )}
-          <Flex gap={3} justify="space-between" wrap="wrap">
-            <Text fontWeight="bold">Pause history</Text>
-            <Checkbox
-              isChecked={query.current}
+      <Stack spacing={5}>
+        <PageHeader
+          title={platform ? "Subscription Requests" : "My Subscription"}
+          subtitle={
+            platform
+              ? "Review pause requests or select a retailer to manage its plan."
+              : owner
+                ? "Manage pauses for every branch on this plan."
+                : "Your retailer owner must approve a pause before it can take effect."
+          }
+        >
+          <RefreshButton onClick={reload} loading={loading} />
+        </PageHeader>
+        {platform && (
+          <Box maxW="420px">
+            <SelectInput
+              label="Retailer"
+              value={query.subscription || ""}
               onChange={(e) =>
-                setQuery({ ...query, current: e.target.checked, page: 1 })
+                setQuery({
+                  ...query,
+                  subscription: e.target.value || undefined,
+                  page: 1,
+                })
               }
             >
-              Pending and active only
-            </Checkbox>
-          </Flex>
-          <DataTable
-            paged
-            data={result.data}
-            columns={columns}
-            emptyMessage="No pause requests found."
+              <option value="">All retailers</option>
+              {result?.options?.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.retailer__name}
+                </option>
+              ))}
+            </SelectInput>
+          </Box>
+        )}
+        {loading ? (
+          <TableLoader rows={4} />
+        ) : result.error ? (
+          <Alert status="error">{result.error}</Alert>
+        ) : (
+          <>
+            {result.summary && (
+              <PauseSummary
+                reload={reload}
+                summary={result.summary}
+                platform={platform}
+                open={setDialog}
+              />
+            )}
+            <Flex gap={3} justify="space-between" wrap="wrap">
+              <Text fontWeight="bold">Pause history</Text>
+              <Checkbox
+                isChecked={query.current}
+                onChange={(e) =>
+                  setQuery({ ...query, current: e.target.checked, page: 1 })
+                }
+              >
+                Pending and active only
+              </Checkbox>
+            </Flex>
+            <DataTable
+              paged
+              data={result.data}
+              columns={columns}
+              emptyMessage="No pause requests found."
+            />
+            <Pagination
+              page={result.page}
+              pageSize={result.page_size}
+              count={result.count}
+              onChange={(page, page_size) =>
+                setQuery({ ...query, page, page_size })
+              }
+            />
+          </>
+        )}
+        {dialog && (
+          <PauseDialog
+            {...dialog}
+            summary={result.summary}
+            platform={platform}
+            close={() => setDialog(null)}
+            reload={reload}
           />
-          <Pagination
-            page={result.page}
-            pageSize={result.page_size}
-            count={result.count}
-            onChange={(page, page_size) =>
-              setQuery({ ...query, page, page_size })
-            }
-          />
-        </>
-      )}
-      {dialog && (
-        <PauseDialog
-          {...dialog}
-          summary={result.summary}
-          platform={platform}
-          close={() => setDialog(null)}
-          reload={reload}
-        />
-      )}
-    </Stack>
+        )}
+      </Stack>
+    </>
   );
 }

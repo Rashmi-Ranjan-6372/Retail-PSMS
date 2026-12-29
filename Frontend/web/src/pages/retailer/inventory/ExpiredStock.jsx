@@ -1,8 +1,9 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Checkbox, Flex, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal, Stack, Text, useToast } from "@chakra-ui/react";
 import { AppModal, DataTable, Pagination, SelectInput,
   StatusBadge, TableLoader, TextInput } from "../../../components/common";
-import { FaEllipsisV, FaRedo, FaTrashAlt, FaUndo } from "react-icons/fa";
+import { FaEllipsisV, FaTrashAlt, FaUndo } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import navbarStyles from "../../../styles/components/layout/navbar";
 import { tableActionButton } from "../../../styles/components/buttons/iconButton";
@@ -162,8 +163,7 @@ export default function ExpiredStock({ section }) {
               onChange={event => setQuery({ ...query, search: event.target.value, page: 1 })} />
           </Box>
         </Flex>
-        <Button colorScheme="teal" variant="outline" leftIcon={<FaRedo />} h={{ base: "44px", md: "55px" }}
-          borderRadius="16px" onClick={() => setQuery({ ...query })} isLoading={loading}>Refresh</Button>
+        <RefreshButton onClick={() => setQuery({ ...query })} loading={loading} />
       </Box>
       {expired && <Text mb={4} fontSize="sm" color={colors.textLight}>Only unreserved units are shown. Returns require a linked supplier.</Text>}
       {loading ? <TableLoader rows={5} /> : result.error ? <Alert status="error">{result.error}</Alert> : <>

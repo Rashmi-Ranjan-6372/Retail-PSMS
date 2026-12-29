@@ -1,9 +1,11 @@
+import { RefreshButton } from "../../../../components/common/buttons/UtilityButtons";
+import ReportHeader from "../../../../components/common/layout/ReportHeader";
 import { useCallback } from "react";
 import { Box, Button, Alert, AlertIcon, Flex, Spinner } from "@chakra-ui/react";
 import useRetailerModal from "./hooks/useRetailerModal";
-import { FaFileExport, FaFileImport, FaRedo } from "react-icons/fa";
+import { FaFileExport, FaFileImport } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
-import { ConfirmModal, PageHeader, PageNavigation } from "../../../../components/common";
+import { ConfirmModal, PageNavigation } from "../../../../components/common";
 import { colors } from "../../../../styles/common/colors";
 import RetailerFilters from "./components/RetailerFilters";
 import RetailerImportModal from "./components/RetailerImportModal";
@@ -43,40 +45,31 @@ const RetailerList = ({ showCreate = false }) => {
   return (
     <Box>
       <PageNavigation />
-      <PageHeader
+      <ReportHeader
         title="All Retailers"
         subtitle="Manage retailers, subscriptions, users and branches."
       >
-        <Flex gap={3} wrap="wrap" justify={{ base: "flex-start", lg: "flex-end" }}>
-          <Button
-            leftIcon={<FaFileImport />}
-            variant="outline"
-            colorScheme="teal"
-            onClick={() => modal.open("import")}
-          >
-            Import CSV
-          </Button>
-          <Button
-            leftIcon={<FaFileExport />}
-            variant="outline"
-            colorScheme="teal"
-            onClick={actions.handleExport}
-            isDisabled={!retailers.length}
-          >
-            Export CSV
-          </Button>
-          <Button
-            leftIcon={<FaRedo />}
-            variant="outline"
-            colorScheme="teal"
-            onClick={refreshRetailers}
-            isDisabled={loading}
-            isLoading={refreshing}
-          >
-            Refresh
-          </Button>
-        </Flex>
-      </PageHeader>
+        <Button
+          leftIcon={<FaFileImport />}
+          variant="outline"
+          colorScheme="teal"
+          onClick={() => modal.open("import")}
+        >
+          Import CSV
+        </Button>
+        <Button
+          leftIcon={<FaFileExport />}
+          variant="outline"
+          colorScheme="teal"
+          onClick={actions.handleExport}
+          isDisabled={!retailers.length}
+        >
+          Export CSV
+        </Button>
+        <RefreshButton onClick={refreshRetailers}
+          isDisabled={loading}
+          loading={refreshing} />
+      </ReportHeader>
 
       {error && (
         <Alert status="error" borderRadius="md" mb={5}>

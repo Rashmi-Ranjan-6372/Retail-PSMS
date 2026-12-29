@@ -1,8 +1,9 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import useAuth from "../../../hooks/useAuth";
 import { ROLES } from "../../../config/roles";
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Text, useToast } from "@chakra-ui/react";
-import { FaRedo, FaUsers } from "react-icons/fa";
+import { FaUsers } from "react-icons/fa";
 import { ConfirmModal, DataTable, PageHeader, PageNavigation, Pagination, StatusBadge, TableLoader } from "../../../components/common";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
@@ -118,7 +119,7 @@ export default function UserActivity({ section }) {
     <Box minW={0}>
       <PageNavigation />
       <PageHeader title={label} subtitle={locked ? "Current login locks across your branches, expiring soonest first." : role === ROLES.ADMIN ? "Activity in your branch, newest first." : "Activity across your branches, newest first."}>
-        <Button variant="outline" colorScheme="teal" leftIcon={<FaRedo />} onClick={refresh} isLoading={loading}>Refresh</Button>
+        <RefreshButton onClick={refresh} loading={loading} />
       </PageHeader>
       {error && <Alert status="error" mb={4}>{error}</Alert>}
       {locked ? (

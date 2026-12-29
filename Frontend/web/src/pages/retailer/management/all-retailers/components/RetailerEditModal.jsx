@@ -1,3 +1,4 @@
+import ResponsiveModalContent from "../../../../../components/common/modal/ResponsiveModalContent";
 import { useState } from "react";
 import {
   Button,
@@ -5,7 +6,6 @@ import {
   Modal,
   ModalBody,
   ModalCloseButton,
-  ModalContent,
   ModalFooter,
   ModalHeader,
   ModalOverlay,
@@ -18,7 +18,6 @@ import { colors } from "../../../../../styles/common/colors";
 import {
   modalBody,
   modalCloseButton,
-  modalContent,
   modalFooter,
   modalHeader,
   modalOverlay,
@@ -75,9 +74,9 @@ const RetailerEditModal = ({ modal, onSaved }) => {
   };
 
   return (
-    <Modal isOpen onClose={saving ? () => {} : onClose} size="xl" isCentered>
+    <Modal isOpen onClose={saving ? () => {} : onClose} size="xl" isCentered scrollBehavior="inside">
       <ModalOverlay sx={modalOverlay} />
-      <ModalContent as="form" onSubmit={handleSubmit} sx={modalContent}>
+      <ResponsiveModalContent as="form" onSubmit={handleSubmit}>
         <ModalHeader sx={modalHeader}>Edit Retailer</ModalHeader>
         <ModalCloseButton sx={modalCloseButton} isDisabled={saving} />
         <ModalBody sx={modalBody}>
@@ -125,7 +124,7 @@ const RetailerEditModal = ({ modal, onSaved }) => {
             Save Changes
           </Button>
         </ModalFooter>
-      </ModalContent>
+      </ResponsiveModalContent>
     </Modal>
   );
 };

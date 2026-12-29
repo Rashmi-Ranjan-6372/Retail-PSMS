@@ -1,3 +1,4 @@
+import { ResetButton } from "../../../components/common/buttons/UtilityButtons";
 import SettingsPanel from "../../shared/settings/SettingsPanel";
 import { Box, Flex, Grid, Spinner, Switch } from "@chakra-ui/react";
 import {
@@ -303,16 +304,11 @@ export default function GeneralSettings({ section }) {
                     </>
                   )}
                   <Flex justify="end" gap={3} wrap="wrap">
-                    <Button
-                      variant="ghost"
-                      isDisabled={busy}
+                    <ResetButton isDisabled={busy}
                       onClick={() => {
                         setForm(saved.data);
                         setError("");
-                      }}
-                    >
-                      Reset
-                    </Button>
+                      }}>Reset</ResetButton>
                     <Button
                       colorScheme="teal"
                       type="submit"

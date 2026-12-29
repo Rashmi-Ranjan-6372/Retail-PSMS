@@ -1,3 +1,4 @@
+import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import {
   Alert,
   AlertIcon,
@@ -41,9 +42,7 @@ export function BackupHeader({
           </Button>
         )}
         {onRefresh && (
-          <Button variant="outline" onClick={onRefresh} isLoading={loading}>
-            Refresh
-          </Button>
+          <RefreshButton onClick={onRefresh} loading={loading} />
         )}
       </PageHeader>
       {error && (
