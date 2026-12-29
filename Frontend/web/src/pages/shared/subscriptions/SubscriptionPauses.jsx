@@ -1,3 +1,4 @@
+import ActionMenu from "../../../components/common/table/ActionMenu";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import ManualRenewal from "./ManualRenewal";
 import { useEffect, useState } from "react";
@@ -9,18 +10,12 @@ import {
   Button,
   Checkbox,
   Flex,
-  IconButton,
-  Menu,
-  MenuButton,
   MenuItem,
-  MenuList,
-  Portal,
   SimpleGrid,
   Stack,
   Text,
   useToast,
 } from "@chakra-ui/react";
-import { FaEllipsisV } from "react-icons/fa";
 import {
   AppModal,
   DataTable,
@@ -329,23 +324,13 @@ export default function SubscriptionPauses() {
       choices.push("cancel");
     if (!choices.length) return "—";
     return (
-      <Menu placement="bottom-end">
-        <MenuButton
-          as={IconButton}
-          aria-label={"Actions for pause " + row.id}
-          variant="ghost"
-          icon={<FaEllipsisV />}
-        />
-        <Portal>
-          <MenuList>
-            {choices.map((action) => (
-              <MenuItem key={action} onClick={() => setDialog({ row, action })}>
-                {actions[action]}
-              </MenuItem>
-            ))}
-          </MenuList>
-        </Portal>
-      </Menu>
+      <ActionMenu label={"Actions for pause " + row.id}>
+        {choices.map((action) => (
+          <MenuItem key={action} onClick={() => setDialog({ row, action })}>
+            {actions[action]}
+          </MenuItem>
+        ))}
+      </ActionMenu>
     );
   }
 

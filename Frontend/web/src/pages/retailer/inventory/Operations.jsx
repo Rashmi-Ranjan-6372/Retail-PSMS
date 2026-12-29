@@ -1,11 +1,11 @@
+import ActionMenu from "../../../components/common/table/ActionMenu";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
-  Alert, Badge, Box, Button, Flex, Grid, Icon, IconButton, Menu, MenuButton, MenuItem, MenuList,
-  Portal, SimpleGrid, Stack, Text, useToast,
+  Alert, Badge, Box, Button, Flex, Grid, Icon, MenuItem,
+  SimpleGrid, Stack, Text, useToast,
 } from "@chakra-ui/react";
-import { FaEllipsisV } from "react-icons/fa";
 import {
   FiBell, FiCalendar, FiCheckSquare, FiClock, FiCreditCard,
   FiShoppingCart, FiTag, FiTrendingDown,
@@ -82,17 +82,13 @@ function CashForm({ cash, save, busy }) {
 function RowMenu({ row, onCount, save, busy }) {
   if (row.status && !["Draft", "Ordered"].includes(row.status)) return "—";
   const actions = row.status === "Ordered" ? ["Received"] : ["Ordered", "Cancelled"];
-  return <Menu placement="bottom-end">
-    <MenuButton as={IconButton} icon={<FaEllipsisV />} aria-label={"Actions for " + (row.number || row.batch)}
-      variant="ghost" isDisabled={busy} />
-    <Portal><MenuList>
-      {row.number ? actions.map(action =>
-        <MenuItem key={action} onClick={() => {
-          if (window.confirm("Mark " + row.number + " as " + action.toLowerCase() + "?")) save({ action, id: row.id });
-        }}>Mark as {action.toLowerCase()}</MenuItem>) :
-        <MenuItem onClick={() => onCount(row)}>Record physical count</MenuItem>}
-    </MenuList></Portal>
-  </Menu>;
+  return <ActionMenu label={"Actions for " + (row.number || row.batch)} isDisabled={busy}>
+    {row.number ? actions.map(action =>
+      <MenuItem key={action} onClick={() => {
+        if (window.confirm("Mark " + row.number + " as " + action.toLowerCase() + "?")) save({ action, id: row.id });
+      }}>Mark as {action.toLowerCase()}</MenuItem>) :
+      <MenuItem onClick={() => onCount(row)}>Record physical count</MenuItem>}
+  </ActionMenu>;
 }
 
 function message(error) {

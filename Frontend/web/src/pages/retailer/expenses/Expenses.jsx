@@ -1,11 +1,11 @@
+import ActionMenu from "../../../components/common/table/ActionMenu";
 import { useCreateAction } from "../../../components/common/workspace/actions";
 import DownloadButton from "../../../components/common/buttons/DownloadButton";
 import { useState } from "react";
-import { Alert, Flex, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal, Stack, Text } from "@chakra-ui/react";
-import { FaBan, FaCheck, FaCreditCard, FaEllipsisV, FaPlus, FaStopCircle } from "react-icons/fa";
+import { Alert, Flex, MenuItem, Stack, Text } from "@chakra-ui/react";
+import { FaBan, FaCheck, FaCreditCard, FaPlus, FaStopCircle } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import navbarStyles from "../../../styles/components/layout/navbar";
-import { tableActionButton } from "../../../styles/components/buttons/iconButton";
 import useAuth from "../../../hooks/useAuth";
 import { ROLES } from "../../../config/roles";
 import api from "../../../api/api";
@@ -46,22 +46,15 @@ function RowActions({ row, disabled, onSaved }) {
   if (!items.length) return "—";
 
   return <>
-    <Menu placement="bottom-end">
-      <MenuButton as={IconButton} icon={<FaEllipsisV />}
-        aria-label={`Actions for ${row.title || row.expense_number || "expense"}`}
-        sx={{ ...tableActionButton, color: colors.textSecondary }} />
-      <Portal>
-        <MenuList sx={{ ...navbarStyles.menuList, minW: "190px", p: 2 }} zIndex="dropdown">
-          {items.map(({ action, mode, icon: Icon, danger }) => (
-            <MenuItem key={mode} icon={<Icon />} sx={navbarStyles.menuItem}
-              color={danger ? colors.textDanger : colors.textPrimary}
-              isDisabled={disabled} onClick={() => open({ action, mode })}>
-              {action}
-            </MenuItem>
-          ))}
-        </MenuList>
-      </Portal>
-    </Menu>
+    <ActionMenu label={`Actions for ${row.title || row.expense_number || "expense"}`}>
+      {items.map(({ action, mode, icon: Icon, danger }) => (
+        <MenuItem key={mode} icon={<Icon />} sx={navbarStyles.menuItem}
+          color={danger ? colors.textDanger : colors.textPrimary}
+          isDisabled={disabled} onClick={() => open({ action, mode })}>
+          {action}
+        </MenuItem>
+      ))}
+    </ActionMenu>
     {dialog && <ExpenseForm report={dialog} row={row} onSaved={onSaved} close={() => open(null)} />}
   </>;
 }

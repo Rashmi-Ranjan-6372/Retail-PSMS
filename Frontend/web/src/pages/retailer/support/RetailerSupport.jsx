@@ -1,10 +1,11 @@
+import ActionMenu from "../../../components/common/table/ActionMenu";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Alert, Box, Button, Flex, FormControl, FormLabel, Heading, IconButton, Menu, MenuButton,
-  MenuItem, MenuList, Portal, SimpleGrid, Stack, Text, useToast,
+  Alert, Box, Button, Flex, FormControl, FormLabel, Heading,
+  MenuItem, SimpleGrid, Stack, Text, useToast,
 } from "@chakra-ui/react";
-import { FaEllipsisV, FaPaperPlane, FaPlus } from "react-icons/fa";
+import { FaPaperPlane, FaPlus } from "react-icons/fa";
 import {
   AppModal, DataTable, FormCard, PageHeader, PageNavigation, RefreshButton, SelectInput, StatusBadge,
   TableLoader, TextArea, TextInput,
@@ -157,10 +158,9 @@ export default function RetailerSupport() {
     { Header: "Priority", accessor: "priority", Cell: row => <StatusBadge status={tones[row.priority]}>{priorities[row.priority]}</StatusBadge> },
     { Header: "Status", accessor: "status", Cell: row => <StatusBadge status={tones[row.status]}>{statuses[row.status]}</StatusBadge> },
     { Header: "Created", accessor: "created_at", Cell: row => dateTime(row.created_at) },
-    { Header: "Actions", accessor: "actions", sortable: false, Cell: row => <Menu placement="bottom-end">
-      <MenuButton as={IconButton} icon={<FaEllipsisV />} variant="ghost" aria-label={"Actions for " + row.ticket_number} />
-      <Portal><MenuList><MenuItem onClick={() => open(row)}>View ticket</MenuItem></MenuList></Portal>
-    </Menu> },
+    { Header: "Actions", accessor: "actions", sortable: false, Cell: row => <ActionMenu label={"Actions for " + row.ticket_number}>
+      <MenuItem onClick={() => open(row)}>View ticket</MenuItem>
+    </ActionMenu> },
   ];
   return <>
     <PageNavigation fallback="/dashboard" />

@@ -1,12 +1,12 @@
+import ActionMenu from "../../../components/common/table/ActionMenu";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, Checkbox, Flex, IconButton, Menu, MenuButton, MenuItem, MenuList, Portal, Stack, Text, useToast } from "@chakra-ui/react";
+import { Alert, Box, Button, Checkbox, Flex, MenuItem, Stack, Text, useToast } from "@chakra-ui/react";
 import { AppModal, DataTable, Pagination, SelectInput,
   StatusBadge, TableLoader, TextInput } from "../../../components/common";
-import { FaEllipsisV, FaTrashAlt, FaUndo } from "react-icons/fa";
+import { FaTrashAlt, FaUndo } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import navbarStyles from "../../../styles/components/layout/navbar";
-import { tableActionButton } from "../../../styles/components/buttons/iconButton";
 import { expiryFilters, expirySummary } from "../../../styles/components/layout/expiryManagement";
 import { detail, formatDate } from "./expiryColumns";
 import { removalPreview } from "./expiry";
@@ -133,19 +133,12 @@ export default function ExpiredStock({ section }) {
     </StatusBadge>, "center"),
   ];
   if (expired) columns.push(column("actions", "Actions", batch => (
-    <Menu placement="bottom-end">
-      <MenuButton as={IconButton} icon={<FaEllipsisV />}
-        aria-label={`Actions for ${batch.product}, batch ${batch.batch}`}
-        sx={{ ...tableActionButton, color: colors.textSecondary }} />
-      <Portal>
-        <MenuList sx={{ ...navbarStyles.menuList, minW: "200px", p: 2 }} zIndex="dropdown">
-          <MenuItem icon={<FaUndo />} sx={navbarStyles.menuItem} isDisabled={!batch.supplier}
-            onClick={() => setSelection({ batch, action: "return" })}>Return to supplier</MenuItem>
-          <MenuItem icon={<FaTrashAlt />} sx={navbarStyles.menuItem} color={colors.textDanger}
-            onClick={() => setSelection({ batch, action: "dispose" })}>Dispose stock</MenuItem>
-        </MenuList>
-      </Portal>
-    </Menu>
+    <ActionMenu label={`Actions for ${batch.product}, batch ${batch.batch}`}>
+      <MenuItem icon={<FaUndo />} sx={navbarStyles.menuItem} isDisabled={!batch.supplier}
+        onClick={() => setSelection({ batch, action: "return" })}>Return to supplier</MenuItem>
+      <MenuItem icon={<FaTrashAlt />} sx={navbarStyles.menuItem} color={colors.textDanger}
+        onClick={() => setSelection({ batch, action: "dispose" })}>Dispose stock</MenuItem>
+    </ActionMenu>
   ), "center"));
 
   return (

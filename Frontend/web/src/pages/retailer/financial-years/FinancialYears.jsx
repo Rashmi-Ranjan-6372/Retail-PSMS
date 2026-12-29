@@ -1,16 +1,16 @@
+import ActionMenu from "../../../components/common/table/ActionMenu";
 import { localDay } from "../../../utils/reporting";
 import PageNavigation from "../../../components/common/layout/PageNavigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert, AlertIcon, Badge, Box, Button, Checkbox, FormControl, FormHelperText,
-  IconButton, Menu, MenuButton, MenuItem, MenuList, Portal,
+  MenuItem,
   HStack, SimpleGrid, Spinner, Stack, Text, useToast,
 } from "@chakra-ui/react";
 
-import { FaEdit, FaEllipsisV, FaGlobe, FaLock, FaTrashAlt } from "react-icons/fa";
+import { FaEdit, FaGlobe, FaLock, FaTrashAlt } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import navbarStyles from "../../../styles/components/layout/navbar";
-import { tableActionButton } from "../../../styles/components/buttons/iconButton";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
 import { TextArea, TextInput } from "../../../components/common/inputs";
@@ -175,33 +175,27 @@ export default function FinancialYears() {
     {
       Header: "Actions", accessor: "actions", sortable: false,
       Cell: (year) => !year.closed_at && year.branch === scope?.branch_id ? (
-        <Menu placement="bottom-end">
-          <MenuButton as={IconButton} icon={<FaEllipsisV />} aria-label={`Actions for ${year.name}`}
-            sx={{ ...tableActionButton, color: colors.textSecondary }} />
-          <Portal>
-            <MenuList sx={{ ...navbarStyles.menuList, minW: "200px", p: 2 }} zIndex="dropdown">
-              <MenuItem icon={<FaEdit />} sx={navbarStyles.menuItem} onClick={() => openEditor(year)}>
-                Edit
-              </MenuItem>
-              {scope.can_apply_all && (
-                <MenuItem icon={<FaGlobe />} sx={navbarStyles.menuItem}
-                  onClick={() => setPendingAction({ ...year, applyAll: true })}>
-                  Apply to all branches
-                </MenuItem>
-              )}
-              {year.end_date < localDay(new Date()) && (
-                <MenuItem icon={<FaLock />} sx={navbarStyles.menuItem}
-                  onClick={() => setPendingAction({ ...year, close: true })}>
-                  Close year
-                </MenuItem>
-              )}
-              <MenuItem icon={<FaTrashAlt />} sx={navbarStyles.menuItem} color={colors.textDanger}
-                onClick={() => setPendingAction(year)}>
-                Delete
-              </MenuItem>
-            </MenuList>
-          </Portal>
-        </Menu>
+        <ActionMenu label={`Actions for ${year.name}`}>
+          <MenuItem icon={<FaEdit />} sx={navbarStyles.menuItem} onClick={() => openEditor(year)}>
+            Edit
+          </MenuItem>
+          {scope.can_apply_all && (
+            <MenuItem icon={<FaGlobe />} sx={navbarStyles.menuItem}
+              onClick={() => setPendingAction({ ...year, applyAll: true })}>
+              Apply to all branches
+            </MenuItem>
+          )}
+          {year.end_date < localDay(new Date()) && (
+            <MenuItem icon={<FaLock />} sx={navbarStyles.menuItem}
+              onClick={() => setPendingAction({ ...year, close: true })}>
+              Close year
+            </MenuItem>
+          )}
+          <MenuItem icon={<FaTrashAlt />} sx={navbarStyles.menuItem} color={colors.textDanger}
+            onClick={() => setPendingAction(year)}>
+            Delete
+          </MenuItem>
+        </ActionMenu>
       ) : <Text fontSize="xs">View only</Text>,
     },
   ];

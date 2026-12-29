@@ -1,26 +1,20 @@
+import ActionMenu from "../../../components/common/table/ActionMenu";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import {
   Alert,
   AlertIcon,
   Box,
   Button,
-  IconButton,
-  Menu,
-  MenuButton,
   MenuItem,
-  MenuList,
-  Portal,
   SimpleGrid,
   Spinner,
   Stack,
   Text,
 } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
-import { FaEllipsisV } from "react-icons/fa";
 import { PageHeader, PageNavigation } from "../../../components/common";
 import FormCard from "../../../components/common/cards/FormCard";
 import navbarStyles from "../../../styles/components/layout/navbar";
-import { tableActionButton } from "../../../styles/components/buttons/iconButton";
 import { colors } from "../../../styles/common/colors";
 
 export function BackupHeader({
@@ -154,31 +148,18 @@ export function RestorePanel({
 
 export function BackupActions({ name, actions }) {
   return (
-    <Menu placement="bottom-end">
-      <MenuButton
-        as={IconButton}
-        icon={<FaEllipsisV />}
-        aria-label={`Actions for ${name}`}
-        sx={{ ...tableActionButton, color: colors.textSecondary }}
-      />
-      <Portal>
-        <MenuList
-          sx={{ ...navbarStyles.menuList, minW: "170px", p: 2 }}
-          zIndex="dropdown"
+    <ActionMenu label={`Actions for ${name}`}>
+      {actions.map(({ label, icon, disabled, onClick }) => (
+        <MenuItem
+          key={label}
+          icon={icon}
+          sx={navbarStyles.menuItem}
+          isDisabled={disabled}
+          onClick={onClick}
         >
-          {actions.map(({ label, icon, disabled, onClick }) => (
-            <MenuItem
-              key={label}
-              icon={icon}
-              sx={navbarStyles.menuItem}
-              isDisabled={disabled}
-              onClick={onClick}
-            >
-              {label}
-            </MenuItem>
-          ))}
-        </MenuList>
-      </Portal>
-    </Menu>
+          {label}
+        </MenuItem>
+      ))}
+    </ActionMenu>
   );
 }
