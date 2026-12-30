@@ -3,10 +3,11 @@ import { RefreshButton } from "../../../components/common/buttons/UtilityButtons
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Checkbox, Flex, MenuItem, Stack, Text, useToast } from "@chakra-ui/react";
 import { AppModal, DataTable, Pagination, SelectInput,
-  StatusBadge, TableLoader, TextInput } from "../../../components/common";
+  TableLoader, TextInput } from "../../../components/common";
 import { FaTrashAlt, FaUndo } from "react-icons/fa";
 import { colors } from "../../../styles/common/colors";
 import navbarStyles from "../../../styles/components/layout/navbar";
+import ExpiryBadge from "../../../components/common/badges/ExpiryBadge";
 import { expiryFilters, expirySummary } from "../../../styles/components/layout/expiryManagement";
 import { detail, formatDate } from "./expiryColumns";
 import { removalPreview } from "./expiry";
@@ -128,9 +129,7 @@ export default function ExpiredStock({ section }) {
 
   const columns = [
     product, location, column("expiry", "Expiry date", row => formatDate(row.expiry)), units, cost,
-    column("days", "Status", row => <StatusBadge status={expired ? "danger" : "warning"}>
-      {expired ? "Expired" : row.days === 0 ? "Expires today" : row.days + " days left"}
-    </StatusBadge>, "center"),
+    column("days", "Status", row => <ExpiryBadge days={expired ? -1 : row.days} limit={90} />, "center"),
   ];
   if (expired) columns.push(column("actions", "Actions", batch => (
     <ActionMenu label={`Actions for ${batch.product}, batch ${batch.batch}`}>

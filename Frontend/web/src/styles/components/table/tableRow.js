@@ -1,10 +1,11 @@
 import { colors } from "../../common/colors";
 
 const tableRow = {
-  transition: "0.2s",
+  transition: "background-color 150ms",
+  "&:nth-of-type(even)": { bg: "var(--app-background-light)" },
 
-  _hover: {
-    bg: colors.glassHover,
+  "&:is(:hover, :focus-within)": {
+    bg: colors.primaryBg,
   },
 };
 

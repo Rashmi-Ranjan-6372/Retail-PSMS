@@ -1,0 +1,46 @@
+/* Individual scale/translate properties preserve positioning transforms. */
+@media (prefers-reduced-motion: no-preference) {
+  .chakra-button:not(:disabled, [aria-disabled="true"]):active {
+    scale: .97;
+  }
+  .chakra-button .chakra-button__icon {
+    transition: scale 150ms ease;
+  }
+  .chakra-button:enabled:hover .chakra-button__icon { scale: 1.1; }
+  .psms-search input {
+    transition: border-color 160ms, box-shadow 160ms;
+  }
+
+  .psms-toast::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: currentColor;
+    opacity: .65;
+    transform-origin: left;
+    animation: toast-countdown var(--duration) linear forwards;
+  }
+  /* Chakra restarts the full timeout when the pointer leaves. */
+  .chakra-toast:hover .psms-toast::after { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+}
+@keyframes toast-countdown { to { transform: scaleX(0); } }
+@keyframes menu-indicator {
+  from { translate: -6px 0; opacity: 0; }
+}
+
+.psms-search input:focus {
+  border-color: var(--app-text-accent, #0f766e);
+  box-shadow: 0 0 0 3px var(--app-primary-bg);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .chart-bar {
+    transform-origin: bottom;
+    animation: chart-grow 480ms ease-out;
+  }
+  .chart-line { animation: chart-reveal 600ms ease-out; }
+}
+@keyframes chart-grow { from { transform: scaleY(0); } }
+@keyframes chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }

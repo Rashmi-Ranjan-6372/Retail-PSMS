@@ -65,6 +65,10 @@ const theme = extendTheme({
       },
     },
     Button: {
+      baseStyle: {
+        transitionProperty: "background-color, border-color, color, box-shadow, scale, transform",
+        transitionDuration: "150ms",
+      },
       defaultProps: {
         colorScheme: "brand",
       },

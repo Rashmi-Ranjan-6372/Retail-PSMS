@@ -116,7 +116,7 @@ export default function GlobalSearch({ role, account }) {
     <Box position="relative" ref={root} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) close();
     }}>
-      <SearchInput label="" placeholder={role === "platform_owner" ? "Search pages, retailers, tickets…" : "Search pages…"}
+      <SearchInput clearable={false} label="" placeholder={role === "platform_owner" ? "Search pages, retailers, tickets…" : "Search pages…"}
         role="combobox" aria-label="Global search" aria-autocomplete="list" aria-expanded={open}
         aria-controls={open ? id : undefined} aria-activedescendant={active >= 0 ? optionId(active) : undefined}
         autoComplete="off" maxLength={100} value={value} onChange={event => change(event.target.value)}

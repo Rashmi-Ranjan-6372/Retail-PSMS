@@ -1,4 +1,4 @@
-import { Box, FormControl, FormHelperText, FormLabel } from "@chakra-ui/react";
+import { Box, FormControl, FormErrorMessage, FormHelperText, FormLabel } from "@chakra-ui/react";
 import {
   floatingLabel,
   floatingLabelActive,
@@ -13,12 +13,13 @@ const FloatingField = ({
   labelOffset,
   labelTop,
   helperText,
+  errorMessage,
+  isInvalid,
   children,
 }) => {
-  if (!label && !helperText) return children;
 
   return (
-    <FormControl id={id} minW={0} width="100%" isRequired={isRequired}>
+    <FormControl isInvalid={Boolean(isInvalid || errorMessage)} id={id} minW={0} width="100%" isRequired={isRequired}>
       <Box position="relative" sx={{
         "&:has(input:autofill) > label": floatingLabelActive,
         "&:has(input:-webkit-autofill) > label": floatingLabelActive,
@@ -39,7 +40,8 @@ const FloatingField = ({
         )}
         {children}
       </Box>
-      {helperText && <FormHelperText sx={helperTextStyle}>{helperText}</FormHelperText>}
+      {errorMessage && <FormErrorMessage>{errorMessage}</FormErrorMessage>}
+      {helperText && !errorMessage && <FormHelperText sx={helperTextStyle}>{helperText}</FormHelperText>}
     </FormControl>
   );
 };

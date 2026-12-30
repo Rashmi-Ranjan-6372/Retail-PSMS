@@ -151,3 +151,29 @@ export default {
   shake,
   logoFloat,
 };
+
+export function ringBell(button) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const bell = button?.querySelector("svg");
+  bell?.getAnimations?.().find(animation => animation.id === "ring-bell")?.cancel();
+  bell?.animate?.(
+    [0, -24, 24, -18, 14, -9, 5, 0].map(angle => ({
+      transform: `rotate(${angle}deg)`,
+      transformOrigin: "50% 12%",
+      easing: "ease-in-out",
+    })),
+    { id: "ring-bell", duration: 840 },
+  );
+}
+
+export function pulseBadge(badge) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  badge?.animate?.({ scale: [1, 1.3, 1] }, { duration: 360 });
+}
+
+export function highlightRow(row) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const highlight = { backgroundColor: "var(--app-primary-bg)", boxShadow: "inset 4px 0 #0d9488" };
+  return row.animate?.([highlight, highlight, reduced ? highlight : {}], { duration: 1400 });
+}

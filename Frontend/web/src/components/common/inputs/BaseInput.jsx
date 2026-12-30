@@ -8,6 +8,8 @@ const BaseInput = ({
   styles = {},
   sx = {},
   label,
+  errorMessage,
+  isInvalid,
   labelOffset,
   helperText,
   id,
@@ -23,7 +25,7 @@ const BaseInput = ({
 }) => {
   const generatedId = useId();
   const inputId = id || generatedId;
-  const { isActive, fieldProps } = useFloatingField({
+  const { isActive, fieldProps, validationMessage } = useFloatingField({
     value,
     defaultValue,
     onChange,
@@ -55,6 +57,8 @@ const BaseInput = ({
     <FloatingField
       id={inputId}
       label={label}
+      errorMessage={errorMessage || validationMessage}
+      isInvalid={isInvalid}
       isRequired={isRequired}
       isActive={isActive}
       labelOffset={labelOffset}

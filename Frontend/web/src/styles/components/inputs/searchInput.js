@@ -10,3 +10,7 @@ const searchInput = {
 };
 
 export default searchInput;
+
+export const searchMatch = {
+  bg: "yellow.200", color: "gray.900", rounded: "sm", fontWeight: "bold",
+};

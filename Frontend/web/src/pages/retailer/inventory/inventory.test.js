@@ -80,3 +80,28 @@ test("Damaged Stock excludes expiry losses from its rows and totals", () => {
   assert.equal(rows[0].total_loss, 10);
   assert.equal(report.stats(rows)[1][1], 2);
 });
+
+test("stock thresholds combine eligible batches by product, branch and unit", () => {
+  const today = "2026-12-16";
+  const rows = [
+    { ...batch, minimum_stock: 9 }, { ...batch, minimum_stock: 9 },
+    { ...batch, loose_sale_allowed: true }, { ...batch, branch: 2, minimum_stock: 0 },
+    { ...batch, expiry_date: "2026-12-15", loose_sale_allowed: true, available_qty: 100 },
+    { ...batch, branch: 3, available_qty: 0 },
+  ];
+  const batches = inventoryRows(inventory["stock-batches"], rows, today);
+  assert.deepEqual(batches.map(row => row.status),
+    ["Available", "Available", "Low stock", "Available", "Expired", "Out of stock"]);
+  const overview = inventoryRows(inventory["stock-overview"], rows, today);
+  assert.deepEqual(overview.map(row => row.status), ["Available", "Low stock", "Available", "Out of stock"]);
+  assert.equal(overview[1].available_qty, 5);
+  assert.equal(overview[1].quantity, 107);
+});
+
+test("expiry dates include today, cross the year boundary and count leap days", () => {
+  const rows = inventoryRows(inventory["stock-batches"],
+    ["2026-12-31", "2027-01-01", "2027-01-30", "2027-01-31"].map(expiry_date =>
+      ({ ...batch, expiry_date })), "2026-12-31");
+  assert.deepEqual(rows.map(row => row.days), [0, 1, 30, 31]);
+  assert.equal(inventoryRows(inventory["stock-batches"], [{ ...batch, expiry_date: "2028-03-01" }], "2028-02-28")[0].days, 2);
+});

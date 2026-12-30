@@ -1,3 +1,4 @@
+import MatchText from "../../../components/common/search/MatchText";
 import ReportHeader from "../../../components/common/layout/ReportHeader";
 import { restoreReportFilters } from "../../../utils/reporting";
 import SavedFilters from "../../../components/common/workspace/SavedFilters";
@@ -39,12 +40,13 @@ const badgeColors = {
   Success: "success",
   Failed: "danger",
   Deleted: "danger",
-  Expired: "warning",
+  Expired: "danger",
+  "Low stock": "warning",
   Suspended: "warning",
   Pending: "warning",
 };
 
-function columnsFor(report, actions) {
+function columnsFor(report, actions, query) {
   return Object.entries(report.columns).map(([accessor, Header]) => ({
     accessor,
     Header,
@@ -53,7 +55,7 @@ function columnsFor(report, actions) {
       const value = row[accessor];
       const Cell = report.cells?.[accessor];
       if (Cell) return <Cell row={row} {...actions} />;
-      if (accessor === "product_name" && value) return <strong>{value}</strong>;
+      if (accessor === "product_name" && value) return <strong><MatchText query={query}>{value}</MatchText></strong>;
       if (accessor === "status")
         return (
           <StatusBadge
@@ -221,7 +223,7 @@ function ReportContent({
           </Flex>
           <DataTable
             tools={!report.overall && <SavedFilters filters={filters} scope={report.filename} apply={saved => update(restoreReportFilters(saved))} />}
-            columns={report.tableColumns ?? columnsFor(report, actions)}
+            columns={report.tableColumns ?? columnsFor(report, actions, filters.query)}
             data={matches}
             emptyMessage={
               rows.length

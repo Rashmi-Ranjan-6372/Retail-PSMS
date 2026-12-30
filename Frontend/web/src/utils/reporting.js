@@ -41,3 +41,10 @@ export function csvCell(value) {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+export const money = amount => currency.format(amount);
+
+// ISO date-only strings use UTC midnight, so daylight saving cannot change the count.
+export function daysToExpiry(expiry, today) {
+  return (Date.parse(expiry) - Date.parse(today)) / 86400000;
+}

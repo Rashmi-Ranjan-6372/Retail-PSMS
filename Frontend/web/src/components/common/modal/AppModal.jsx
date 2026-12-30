@@ -1,6 +1,7 @@
 import ResponsiveModalContent from "./ResponsiveModalContent";
 import {
   Modal,
+  usePrefersReducedMotion,
   ModalOverlay,
   ModalHeader,
   ModalBody,
@@ -27,8 +28,10 @@ const AppModal = ({
   closeOnOverlayClick = false,
   blurOverlay = true,
 }) => {
+  const reduced = usePrefersReducedMotion();
   return (
     <Modal
+      motionPreset={reduced ? "none" : "scale"}
       isOpen={isOpen}
       onClose={onClose}
       size={size}

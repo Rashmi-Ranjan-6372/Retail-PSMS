@@ -1,7 +1,6 @@
 import { localDay, csvCell } from "../../../utils/reporting.js";
 
-const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
-export const money = amount => currency.format(amount);
+export { money } from "../../../utils/reporting.js";
 export const statusOf = row => row.is_active ? "Active" : "Inactive";
 export const label = value => value ? value.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : "Unknown";
 export const names = rows => new Map(rows.map(row => [row.id, row.name]));

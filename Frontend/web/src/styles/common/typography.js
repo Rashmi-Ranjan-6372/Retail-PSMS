@@ -244,3 +244,9 @@ export default {
   pageTitle,
   pageSubtitle,
 };
+
+export const dueAmount = settled => ({
+  fontWeight: "bold",
+  color: settled ? colors.textSuccess : colors.textDanger,
+  "@media print": { color: "inherit" },
+});

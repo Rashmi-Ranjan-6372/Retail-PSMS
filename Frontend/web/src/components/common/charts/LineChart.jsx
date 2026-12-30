@@ -20,7 +20,7 @@ const LineChart = ({ data = [], label = "Retailer registrations over time", colo
   return (
     <Box overflowX="auto" overflowY="hidden">
       <Box minW={`${width}px`}>
-        <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="220" role="img" aria-label={label}>
+        <svg className="chart-line" viewBox={`0 0 ${width} ${height}`} width="100%" height="220" role="img" aria-label={label}>
           {[0.25, 0.5, 0.75, 1].map((fraction) => {
             const y = height - paddingY - fraction * (height - paddingY * 2);
             return <line key={fraction} x1={paddingX} x2={width - paddingX} y1={y} y2={y} stroke={colors.borderLight} strokeDasharray="4 6" />;

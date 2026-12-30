@@ -190,7 +190,10 @@ export default function RetailerSupport() {
         <RefreshButton loading={!failed && !tickets} onClick={refresh}>{failed ? "Retry" : "Refresh"}</RefreshButton>
       </Flex>
       {failed ? <Alert status="error">Could not load tickets. Please retry.</Alert> : !tickets ? <TableLoader rows={4} /> :
-        <DataTable key={[section, status, priority, search].join("/")} columns={columns} data={rows} emptyMessage="No matching tickets." />}
+        <DataTable key={[section, status, priority, search].join("/")} columns={columns} data={rows} emptyMessage="No matching tickets."
+          emptyAction={(search || status || priority) && (
+            <Button size="sm" onClick={() => { setSearch(""); setStatus(""); setPriority(""); }}>Clear filters</Button>
+          )} />}
       {panel === "create" ? (
         <CreateTicket onClose={closePanel} onCreated={id => {
           setStatus("");

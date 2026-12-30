@@ -17,3 +17,4 @@ export {
   tablePaginationButton,
   tablePaginationText,
 } from "./tablePagination";
+export * from "./stockLevel";

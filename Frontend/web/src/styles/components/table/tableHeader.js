@@ -1,7 +1,11 @@
 import { colors } from "../../common/colors";
 
 const tableHeader = {
-  bg: `linear-gradient(180deg, ${colors.glassStrong} 0%, ${colors.violetTint}65 100%)`,
+  position: "sticky",
+  top: 0,
+  zIndex: 2,
+  bg: "var(--app-background-secondary)",
+  boxShadow: "inset 0 -1px var(--app-border)",
   color: colors.textPrimary,
   fontWeight: "700",
   px: { base: 2, md: 3, "2xl": 4 },
@@ -10,7 +14,7 @@ const tableHeader = {
   letterSpacing: "0.4px",
   whiteSpace: "nowrap",
   _dark: {
-    bg: "rgba(45,46,39,.94)",
+    bg: "var(--app-background-light)",
     color: colors.textPrimary,
   },
 };

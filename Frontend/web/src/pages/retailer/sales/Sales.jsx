@@ -1,3 +1,4 @@
+import DueAmount from "../../../components/common/typography/DueAmount";
 import InsightLinks from "../../shared/insights/InsightLinks";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import InvoiceButton, { SaleBill } from "./InvoiceButton";
@@ -7,7 +8,7 @@ import PlanSummary from "../inventory/PlanSummary";
 import { salesPages } from "./catalog";
 import SalesAction, { Entry } from "./SalesAction";
 
-const invoices = { ...salesPages["sales-list"], cells: { issuedAt: DateTimeCell, invoice_no: InvoiceButton } };
+const invoices = { ...salesPages["sales-list"], cells: { outstanding: ({ row }) => <DueAmount amount={row.outstanding} />, issuedAt: DateTimeCell, invoice_no: InvoiceButton } };
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 const timeFormatter = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
@@ -30,7 +31,7 @@ const reports = {
   ...salesPages,
   "sales-list": invoices,
   "sales-returns": { ...salesPages["sales-returns"], cells: { replacement_invoice: ReplacementInvoice } },
-  receipts: { ...salesPages.receipts, cells: { receivedAt: DateTimeCell, reference_no: InvoiceButton } },
+  receipts: { ...salesPages.receipts, cells: { due_amount: ({ row }) => <DueAmount amount={row.due_amount} />, receivedAt: DateTimeCell, reference_no: InvoiceButton } },
 };
 
 export default function Sales({ section, title }) {

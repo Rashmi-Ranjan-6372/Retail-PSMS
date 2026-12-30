@@ -20,6 +20,7 @@ const BarChart = ({ data = [], useItemColors = false, color = colors.primary, fo
               {formatValue(value)}
             </Text>
             <Box
+              className="chart-bar"
               role="img"
               aria-label={`${item.label}: ${formatValue(value)}`}
               title={`${item.label}: ${formatValue(value)}`}

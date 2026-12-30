@@ -1,3 +1,4 @@
+import { daysToExpiry } from "../../../utils/reporting";
 import { useEffect, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { Box, Flex, Grid, Stack } from "@chakra-ui/react";
@@ -22,6 +23,8 @@ import {
   BarChart,
   DataTable,
   DashboardPanel,
+  DailyComparison,
+  ExpiryBadge,
   DonutChart,
   LineChart,
   OutlineButton,
@@ -100,6 +103,7 @@ function Trend({ data }) {
       <Text variant="muted">
         Last 7 days · Completed invoices before returns · IST
       </Text>
+      <DailyComparison chart={chart} format={invoices ? undefined : money} />
       {!chart ? (
         <Text>Data unavailable</Text>
       ) : invoices ? (
@@ -303,11 +307,9 @@ function Details({ data, access }) {
                 key={batch.id}
                 label={`${batch.product__name} · ${batch.branch__name} · ${batch.batch_no} · ${batch.available_qty} available`}
                 value={
-                  <StatusBadge status="warning">
-                    {batch.expiry_date === data.billing.at(-1).day
-                      ? "Today"
-                      : dateLabel(batch.expiry_date)}
-                  </StatusBadge>
+                  <Box title={dateLabel(batch.expiry_date)}>
+                    <ExpiryBadge days={daysToExpiry(batch.expiry_date, data.billing.at(-1).day)} limit={90} />
+                  </Box>
                 }
               />
             ))}

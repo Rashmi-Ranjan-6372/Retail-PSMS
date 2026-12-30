@@ -13,7 +13,7 @@ import {
   Image,
 } from "@chakra-ui/react";
 
-import { FaChevronDown, FaChevronUp } from "react-icons/fa";
+import { FaChevronDown } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 
 import useAuth from "../../../hooks/useAuth";
@@ -144,6 +144,14 @@ const MenuItem = ({
       <Flex
         sx={{
           ...sidebar.sidebarItem,
+          position: "relative",
+          ...(isActive && !hasChildren && {
+            _before: {
+              content: '""', position: "absolute", left: 0, top: "20%", h: "60%",
+              w: "3px", borderRadius: "full", bg: colors.textAccent,
+              animation: "menu-indicator 200ms ease-out",
+            },
+          }),
           ...(isActive ? sidebar.sidebarActive : sidebar.sidebarInactive),
           pl: {
             base: "8px",
@@ -190,9 +198,11 @@ const MenuItem = ({
 
         {hasChildren && (
           <Icon
-            as={isOpen ? FaChevronUp : FaChevronDown}
+            as={FaChevronDown}
             sx={{
               ...sidebar.sidebarChevron,
+              transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+              transition: "transform 180ms ease",
               color: isActive ? colors.textAccentStrong : colors.textSecondary,
             }}
           />

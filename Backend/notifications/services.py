@@ -317,6 +317,7 @@ def notification_summary(user):
     pending = Q(expense__isnull=False) | Q(pause__isnull=False)
     summary = get_user_notifications(user).aggregate(
         unread_count=Count("pk", filter=Q(is_read=False)),
+        latest_unread_at=Max(Coalesce("snoozed_until", "created_at"), filter=Q(is_read=False)),
         resolved_count=Count("pk", filter=Q(resolved=True)),
         pending=Count("pk", filter=pending & Q(resolved=False)),
         total=Count("pk"),

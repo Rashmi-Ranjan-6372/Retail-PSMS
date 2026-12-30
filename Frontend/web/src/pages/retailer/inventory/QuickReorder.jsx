@@ -18,7 +18,7 @@ export function Availability({ row, disabled }) {
   const context = useContext(StockContext);
   const item = context?.items.get(row.product + "/" + row.stock_unit);
   if (!item || String(context.branch) !== String(row.branch)) {
-    return <StatusBadge status={row.available_qty ? "success" : "danger"} textTransform="none">{row.status}</StatusBadge>;
+    return <StatusBadge status={!row.available_qty ? "danger" : row.status === "Low stock" ? "warning" : "success"} textTransform="none">{row.status}</StatusBadge>;
   }
 
   return (

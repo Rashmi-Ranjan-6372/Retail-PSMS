@@ -1,3 +1,4 @@
+import ExpiryBadge from "../../../components/common/badges/ExpiryBadge";
 import ActionMenu from "../../../components/common/table/ActionMenu";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { useSearchParams } from "react-router-dom";
@@ -145,7 +146,7 @@ export default function Operations() {
       if (value == null) return "—";
       if (key === "product") return <Text fontWeight="bold">{value}</Text>;
       if (key === "batch") return <Text fontFamily="mono" fontWeight="semibold">{value}</Text>;
-      if (key === "days") return <Text fontWeight="semibold">{value === 0 ? "Today" : value}</Text>;
+      if (key === "days") return <ExpiryBadge days={value} limit={90} />;
       if (["alert", "status"].includes(key)) return (
         <Badge display="inline-flex" alignItems="center" gap={1.5} rounded="full" px={2.5} py={1}
           textTransform="none" colorScheme={colors[value] || "gray"}>

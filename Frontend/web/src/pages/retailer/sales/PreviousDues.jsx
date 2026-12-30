@@ -1,3 +1,4 @@
+import DueAmount from "../../../components/common/typography/DueAmount";
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, Checkbox, Text } from "@chakra-ui/react";
 import api from "../../../api/api";
@@ -8,9 +9,9 @@ import { invoiceDateTime, previousTotal } from "./catalog";
 export function DatedDues({ rows, printed = false }) {
   if (!rows?.length) return null;
   return <section>
-    <strong>Previous outstanding at this branch{printed && " when billed"} · {money(previousTotal(rows))}</strong>
+    <strong>Previous outstanding at this branch{printed && " when billed"} · <DueAmount amount={previousTotal(rows)} /></strong>
     {rows.map(row => <p key={row.invoice_no}>
-      {invoiceDateTime(row)} · {row.invoice_no} · {money(row.outstanding)}
+      {invoiceDateTime(row)} · {row.invoice_no} · <DueAmount amount={row.outstanding} />
       {row.collected != null && " · Collected " + money(row.collected)}
     </p>)}
   </section>;
@@ -41,7 +42,7 @@ export default function PreviousDues({ customer, branch, currentDue, included, o
     <Checkbox mt={2} isChecked={included} onChange={event => onInclude(event.target.checked ? rows : null)}>
       Include previous dues in this bill
     </Checkbox>
-    {!included && currentDue > 0 && <Text mt={2} fontWeight="bold">Total due after sale {money(previousTotal(rows) + currentDue)}</Text>}
+    {!included && currentDue > 0 && <Text mt={2} fontWeight="bold">Total due after sale <DueAmount amount={previousTotal(rows) + currentDue} /></Text>}
     <Text mt={1} fontSize="xs">{included ? "Payment clears oldest dues first, then this invoice." : "Previous dues can also be paid separately in Receipts."}</Text>
   </Box>;
 }

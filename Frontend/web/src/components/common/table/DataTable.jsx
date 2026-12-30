@@ -1,3 +1,4 @@
+import EmptyState from "../emptyState/EmptyState";
 import ColumnSettings from "./ColumnSettings";
 import { usePreference } from "../workspace/preferences";
 import Pagination from "./Pagination";
@@ -27,6 +28,7 @@ const DataTable = ({
   onSortChange,
   serverSort,
   data = [],
+  emptyAction,
   emptyMessage = "No records found",
 }) => {
   const [sort, setSort] = useState({ accessor: null, direction: "asc" });
@@ -142,7 +144,7 @@ const DataTable = ({
           ) : (
             <Tr>
               <Td colSpan={visible.length} sx={tableEmpty}>
-                {emptyMessage}
+                <EmptyState compact title={emptyMessage} action={emptyAction} />
               </Td>
             </Tr>
           )}

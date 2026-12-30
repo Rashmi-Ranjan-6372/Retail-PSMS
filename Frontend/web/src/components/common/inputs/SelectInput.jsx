@@ -9,6 +9,8 @@ const SelectInput = ({
   children,
   sx = {},
   label,
+  errorMessage,
+  isInvalid,
   id,
   isRequired = false,
   value,
@@ -21,7 +23,7 @@ const SelectInput = ({
 }) => {
   const generatedId = useId();
   const inputId = id || generatedId;
-  const { isActive, fieldProps } = useFloatingField({
+  const { isActive, fieldProps, validationMessage } = useFloatingField({
     value,
     defaultValue,
     onChange,
@@ -34,6 +36,8 @@ const SelectInput = ({
     <FloatingField
       id={inputId}
       label={label}
+      errorMessage={errorMessage || validationMessage}
+      isInvalid={isInvalid}
       isRequired={isRequired}
       isActive={isActive}
     >

@@ -9,10 +9,12 @@ import useAuth from "../../../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { formButton } from "../../../styles/components/buttons";
 import { fieldGrid, responsiveForm } from "../../../styles/components/forms";
+import { highlightRow } from "../../../styles/common/animations";
+import DueAmount from "../../../components/common/typography/DueAmount";
 import PreviousDues from "./PreviousDues";
 import EntryChoices from "../inventory/EntryChoices";
 import PrescriptionScanner from "./PrescriptionScanner";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AlertIcon, Box, Button, Checkbox, Flex, Grid, Input, Stack, Text, useToast } from "@chakra-ui/react";
 import { FaExchangeAlt, FaPlus } from "react-icons/fa";
 import api from "../../../api/api";
@@ -56,13 +58,24 @@ function PaymentMethod({ field }) {
   </SelectInput>;
 }
 
-function Checkout({ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect, children }) {
+function Checkout({ added, setAdded, options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect, children }) {
   const { role } = useAuth();
+  const bill = useRef(null);
+  useEffect(() => {
+    if (!added.length || !bill.current) return;
+    const ids = new Set(added.map(String));
+    const animations = [];
+    for (const row of bill.current.querySelectorAll("[data-bill-product]")) {
+      if (!ids.has(row.dataset.billProduct)) continue;
+      animations.push(highlightRow(row));
+    }
+    return () => animations.forEach(animation => animation?.cancel());
+  }, [added]);
   const profit = role === "superadmin" ? estimatedProfit(allocations, total) : null;
   const choices = useMemo(() => [...products.values()].sort((a, b) => a.name.localeCompare(b.name)), [products]);
   const update = (index, change) => setLines(rows => rows.map((row, i) => i === index ? { ...row, ...change } : row));
   return (
-    <Grid gap={5} alignItems="start" templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 21rem" }}>
+    <Grid ref={bill} gap={5} alignItems="start" templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 21rem" }}>
       <Stack spacing={4} minW={0}>
         <Grid {...fieldGrid}>
           <SelectInput label="Branch" {...field("branch")}>
@@ -92,6 +105,7 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
               setQuery(id ? "" : text);
               if (id) {
                 if (!lines.length) setCash("");
+                setAdded([id]);
                 setLines(rows => addProduct(rows, products.get(id)));
               }
             }} />
@@ -110,7 +124,7 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
           const strip = line.sellAs === "strip";
           const unit = strip ? "strip" : product.stripSize ? "tablet" : product.batches[0].loose_sale_allowed ? "piece" : "pack";
           const change = value => update(index, { qty: String(value) });
-          return <Stack key={line.product} spacing={3} borderWidth="1px" borderRadius="lg" p={{ base: 3, md: 4 }}>
+          return <Stack key={line.product} data-bill-product={line.product} spacing={3} borderWidth="1px" borderRadius="lg" p={{ base: 3, md: 4 }}>
             <Flex align="baseline" justify="space-between" gap={2} wrap="wrap">
               <Text fontSize="md" fontWeight="bold" overflowWrap="anywhere">{product.name}</Text>
               <Text fontSize="lg" fontWeight="bold">{parts.length ? money(paise / 100) : "—"}</Text>
@@ -187,7 +201,7 @@ function Checkout({ options, form, field, lines, setLines, query, setQuery, tota
           <Text>Invoice total {money(total)}</Text>
           {profit !== null && <Text fontSize="sm">Estimated gross profit {money(profit)}</Text>}
           {form.dues && <Text>Combined total {money(payable)}</Text>}
-          <Text>{form.dues ? "Remaining balance" : "Due on this invoice"} {money(form.partial ? payable - Number(form.paid_amount) : 0)}</Text>
+          <Text>{form.dues ? "Remaining balance" : "Due on this invoice"} <DueAmount amount={form.partial ? payable - Number(form.paid_amount) : 0} /></Text>
         </Flex>
         {form.payment_method === "CASH" && lines.length > 0 && collect > 0 &&
           <CashCalculator amount={collect} cash={cash} setCash={setCash} />}
@@ -260,6 +274,7 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
   const [options, setOptions] = useState(null);
   const [mode, setMode] = useState(null);
   const [query, setQuery] = useState("");
+  const [added, setAdded] = useState([]);
   const [lines, setLines] = useState([]);
   const [form, setForm] = useState({ payment_method: "CASH", discount: "0", paid_amount: "0", qty: "1" });
   const [error, setError] = useState("");
@@ -437,6 +452,7 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
   if (checkout && mode === "automatic" && options) {
     return <PrescriptionScanner key={form.branch} branch={form.branch} products={products} lines={lines}
       close={close} back={() => setMode(null)} onAdd={items => {
+        setAdded(items.map(item => item.product));
         setLines(current => [...current, ...items]);
         setMode("review");
       }}>
@@ -469,7 +485,7 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
         restore={restoreBill} reset={resetBill} busy={saving} />}
       {options && <Box as="form" sx={responsiveForm} onSubmit={submit}>
         <Box as="fieldset" disabled={saving} minW={0} border={0}>
-          <Checkout {...{ options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect }}>
+          <Checkout {...{ added, setAdded, options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect }}>
             {error && <Alert status="error">{error}</Alert>}
             <AccentButton type="submit" sx={{ ...formButton, width: "100%" }} isDisabled={blocked} isLoading={saving}>
               Complete sale · {money(payable)}

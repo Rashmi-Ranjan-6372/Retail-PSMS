@@ -45,3 +45,7 @@ export default {
   activeBadge,
   inactiveBadge,
 };
+
+export const expiryBadge = {
+  rounded: "full", px: 2, py: 1, textTransform: "none",
+};

@@ -1,5 +1,5 @@
 import { ENDPOINTS } from "../../../api/endpoints.js";
-import { localDay } from "../../../utils/reporting.js";
+import { daysToExpiry, localDay } from "../../../utils/reporting.js";
 import { day, label, money } from "../../shared/reports/metrics.js";
 
 const batchFields = { product_name: "Product", batch_no: "Batch", branch_name: "Branch" };
@@ -9,29 +9,50 @@ const display = value => label(value?.toLowerCase());
 const sum = (rows, key) => rows.reduce((n, row) => n + row[key], 0);
 const value = (rows, key) => money(rows.reduce((n, row) => n + Math.round(row[key] * 100), 0) / 100);
 
-function batchStatus(row, today) {
-  if (row.expiry_date < today) return "Expired";
-  if (!row.available_qty) return "Out of stock";
-  return "Available";
+const stockKey = row => [row.branch, row.product, Boolean(row.loose_sale_allowed)].join("/");
+const expired = (row, today) => row.is_expired || row.expiry_date < today;
+
+// Match Quick Reorder's product minimum across unexpired batches of the same unit.
+function availability(units, minimum) {
+  if (!units) return "Out of stock";
+  return units <= (minimum ?? 10) ? "Low stock" : "Available";
+}
+
+function batches(rows, today) {
+  const balances = new Map();
+  for (const row of rows) {
+    if (expired(row, today)) continue;
+    const key = stockKey(row);
+    balances.set(key, (balances.get(key) || 0) + row.available_qty);
+  }
+  return rows.map(row => ({
+    ...row,
+    stock_unit: row.loose_sale_allowed ? "Piece (" + row.units_per_pack + " per pack)" : "Pack",
+    date: row.expiry_date,
+    days: daysToExpiry(row.expiry_date, today),
+    status: expired(row, today) ? "Expired" : !row.available_qty ? "Out of stock"
+      : availability(balances.get(stockKey(row)), row.minimum_stock),
+  }));
 }
 
 function overview(rows, today) {
   const groups = new Map();
   for (const row of rows) {
-    const key = row.branch + "/" + row.product + "/" + Boolean(row.loose_sale_allowed);
+    const key = stockKey(row);
     if (!groups.has(key)) groups.set(key, {
       branch: row.branch, product: row.product, product_name: row.product_name, branch_name: row.branch_name, stock_unit: row.loose_sale_allowed ? "Piece" : "Pack",
-      batchNumbers: [], available_qty: 0, expired: 0, reserved_qty: 0,
+      minimum: row.minimum_stock, quantity: 0, batchNumbers: [], available_qty: 0, expired: 0, reserved_qty: 0,
     });
     const group = groups.get(key);
     group.batchNumbers.push(row.batch_no || "—");
     group.reserved_qty += row.reserved_qty;
-    if (row.expiry_date < today) group.expired += row.available_qty;
+    group.quantity += row.quantity ?? row.available_qty + row.reserved_qty;
+    if (expired(row, today)) group.expired += row.available_qty;
     else group.available_qty += row.available_qty;
   }
   return Array.from(groups.values(), row => ({
     ...row, batches: row.batchNumbers.length, batch_no: row.batchNumbers.join(", "),
-    status: row.available_qty ? "Available" : "Out of stock",
+    status: availability(row.available_qty, row.minimum),
   }));
 }
 
@@ -41,7 +62,7 @@ export const inventory = {
     subtitle: "Stock by product and branch. Available units exclude expired batches.",
     columns: { product_name: "Product", batch_no: "Batch number", branch_name: "Branch", stock_unit: "Unit", batches: "Batches",
       available_qty: "Available", reserved_qty: "Reserved", expired: "Expired units", status: "Availability" },
-    extraFields: ["branch", "product"],
+    extraFields: ["branch", "product", "quantity"],
     numericColumns: ["batches", "available_qty", "reserved_qty", "expired"],
     rows: overview,
     stats: rows => [["Product and branch pairs", rows.length], ["Batches", sum(rows, "batches")],
@@ -53,7 +74,8 @@ export const inventory = {
     columns: { ...batchFields, date: "Expiry date", status: "Availability", stock_unit: "Unit", ...totals,
       purchase_price: "Buy price", sale_price: "Sale price", mrp: "MRP", supplier_name: "Supplier" },
     currency: ["purchase_price", "sale_price", "mrp"],
-    rows: (rows, today) => rows.map(row => ({ ...row, stock_unit: row.loose_sale_allowed ? "Piece (" + row.units_per_pack + " per pack)" : "Pack", date: row.expiry_date, status: batchStatus(row, today) })),
+    extraFields: ["days"],
+    rows: batches,
     stats: rows => [["Batches", rows.length], ["Total units", sum(rows, "quantity")],
       ["Available (unexpired)", sum(rows.filter(row => row.status !== "Expired"), "available_qty")],
       ["Reserved", sum(rows, "reserved_qty")]],

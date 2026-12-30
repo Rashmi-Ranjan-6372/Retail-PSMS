@@ -21,7 +21,7 @@ const createStatCardStyle = ({
   WebkitBackdropFilter: "blur(18px)",
   p: { base: spacing.md, md: spacing.lg, "2xl": spacing.xl },
   transition: transitions.glassHover,
-  animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) both`,
+  animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards`,
   animationDelay,
   _dark: {
     bg: `linear-gradient(145deg, ${accentColor}24 0%, rgba(37,38,32,.92) 88%)`,

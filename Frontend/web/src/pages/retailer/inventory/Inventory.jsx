@@ -4,7 +4,7 @@ import ExpiryManagement from "./ExpiryManagement";
 import PurchaseAction from "../purchases/PurchaseAction";
 import { purchases } from "../purchases/catalog";
 import { Availability } from "./QuickReorder";
-import { AvailableUnits, BatchNumbers, StockAlerts, StockSummary, StockResults, AvailabilityChart } from "./StockOverview";
+import { BatchExpiry, AvailableUnits, BatchNumbers, StockAlerts, StockSummary, StockResults, AvailabilityChart } from "./StockOverview";
 import { FiActivity, FiCalendar, FiRepeat, FiSearch, FiTrendingDown } from "react-icons/fi";
 import PlanSummary from "./PlanSummary";
 import ReportPage from "../../shared/reports/ReportPage";
@@ -18,7 +18,7 @@ const pages = Object.fromEntries(Object.entries(inventory).map(([section, config
     filename: section,
     cells: section === "stock-overview" ? {
       status: Availability, batch_no: BatchNumbers, available_qty: AvailableUnits,
-    } : config.cells,
+    } : section === "stock-batches" ? { date: BatchExpiry, available_qty: AvailableUnits } : config.cells,
     tableColumns: section === "expiry-damages" ? damageColumns : undefined,
   }]
 ));

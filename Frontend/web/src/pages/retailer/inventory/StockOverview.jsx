@@ -1,3 +1,5 @@
+import StockLevel from "../../../components/common/table/StockLevel";
+import ExpiryBadge from "../../../components/common/badges/ExpiryBadge";
 import { Box, Flex, Grid, Icon, Text } from "@chakra-ui/react";
 import { FiAlertTriangle, FiBox, FiCheckCircle, FiLayers, FiPieChart } from "react-icons/fi";
 import { colors } from "../../../styles/common/colors";
@@ -77,8 +79,18 @@ export function BatchNumbers({ row }) {
     whiteSpace="normal" overflowWrap="anywhere">{row.batch_no}</Text>;
 }
 
+export function BatchExpiry({ row }) {
+  return <Flex direction="column" gap={1} align="start">
+    <time dateTime={row.date}>{row.date}</time>
+    {row.status !== "Expired" && <ExpiryBadge days={row.days} />}
+  </Flex>;
+}
+
 export function AvailableUnits({ row }) {
-  return <Text fontWeight="bold" color={row.available_qty ? colors.textAccent : undefined}>
-    {row.available_qty.toLocaleString("en-IN")}
-  </Text>;
+  const expired = row.status === "Expired";
+  return (
+    <StockLevel available={expired ? 0 : row.available_qty} total={row.quantity} low={row.status === "Low stock"}>
+      {expired && <Text as="span" fontSize="xs" display="block">{row.available_qty} expired</Text>}
+    </StockLevel>
+  );
 }

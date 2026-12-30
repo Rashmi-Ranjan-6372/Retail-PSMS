@@ -14,3 +14,4 @@ export * from "./modal";
 export { default as Breadcrumb } from "./navigation/Breadcrumb";
 export * from "./table";
 export * from "./typography";
+export { default as MatchText } from "./search/MatchText";

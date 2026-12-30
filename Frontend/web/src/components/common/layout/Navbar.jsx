@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -212,7 +213,13 @@ const Navbar = ({ onToggleSidebar, sidebarOpen, notifications, branding }) => {
           icon={colorMode === "light" ? <FaMoon /> : <FaSun />}
           variant="ghost"
           sx={notificationButton}
-          onClick={toggleColorMode}
+          onClick={() => {
+            if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              document.startViewTransition(() => flushSync(toggleColorMode));
+            } else {
+              toggleColorMode();
+            }
+          }}
         />
 
         <NotificationBell notifications={notifications} />
