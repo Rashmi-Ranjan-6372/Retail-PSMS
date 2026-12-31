@@ -1,3 +1,4 @@
+import { tableDate } from "../../../components/common/table/presentation";
 import ExpiryBadge from "../../../components/common/badges/ExpiryBadge";
 import ActionMenu from "../../../components/common/table/ActionMenu";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
@@ -141,9 +142,12 @@ export default function Operations() {
 
   const columns = keys.split(" ").map(key => ({
     Header: labels[key] || key[0].toUpperCase() + key.slice(1), accessor: key, sortable: false,
+    secondaryOf: { batch: "product", bill: "supplier" }[key],
+    align: ["opening", "expected", "counted", "difference", "price", "available", "sold"].includes(key) ? "right" : undefined,
     Cell: row => {
       const value = row[key];
       if (value == null) return "—";
+      if (["date", "due", "expiry", "oldest"].includes(key)) return tableDate(value);
       if (key === "product") return <Text fontWeight="bold">{value}</Text>;
       if (key === "batch") return <Text fontFamily="mono" fontWeight="semibold">{value}</Text>;
       if (key === "days") return <ExpiryBadge days={value} limit={90} />;
@@ -214,7 +218,7 @@ export default function Operations() {
       <Box sx={panel}>
         {result?.query !== query ? <TableLoader rows={4} /> : result.error ? <Alert status="error">{result.error}</Alert> : <>
           {result.cash && <CashForm cash={result.cash} save={save} busy={busy} />}
-          <DataTable paged columns={columns} data={result.data} emptyMessage="No matching records."
+          <DataTable responsive paged columns={columns} data={result.data} emptyMessage="No matching records."
             tools={<Flex mr="auto" align="center" gap={2}>
               <Text fontSize="sm" fontWeight="semibold">{section === "expiry" ? "Expiring batches" : "Records"}</Text>
               <Badge colorScheme="teal" rounded="full" px={2}>{result.count}</Badge>

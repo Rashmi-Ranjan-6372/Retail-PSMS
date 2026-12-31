@@ -47,8 +47,8 @@ export default function InvoiceButton({ row }) {
     downloadBill(data.data);
   }
 
-  return <Flex gap={1} align="center">
-    <Button size="sm" variant="link" colorScheme="teal" leftIcon={<FaEye />}
+  return <Flex gap={1} align="center" wrap="wrap">
+    <Button size="sm" whiteSpace="normal" overflowWrap="anywhere" variant="link" colorScheme="teal" leftIcon={<FaEye />}
       aria-label={"View customer bill " + number}
       onClick={() => navigate(`/sales/${saleId}/bill`)}>{number}</Button>
     <DownloadButton label={"Download customer bill " + number} onDownload={download} />

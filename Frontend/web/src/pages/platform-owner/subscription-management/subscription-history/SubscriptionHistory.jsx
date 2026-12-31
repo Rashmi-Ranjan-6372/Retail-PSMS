@@ -63,13 +63,13 @@ const SubscriptionHistory = () => {
               <SortableHeader label="Date" sortKey="payment_date" sort={sort} onSort={onSort} />
               <SortableHeader label="Retailer" sortKey="retailer_name" sort={sort} onSort={onSort} />
               <SortableHeader label="Plan" sortKey="plan_name" sort={sort} onSort={onSort} />
-              <SortableHeader label="Amount" sortKey="amount" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Amount" sortKey="amount" sort={sort} onSort={onSort} />
               <SortableHeader label="Status" sortKey="payment_status" sort={sort} onSort={onSort} />
             </Tr></Thead>
         }>
             {visible => <>{visible.map((payment) => (
               <Tr key={payment.id}>
-                <Td>{formatDate(payment.payment_date)}</Td><Td fontWeight="600">{payment.retailer_name || "Retailer name unavailable"}</Td><Td>{payment.plan_name || "—"}</Td><Td>{formatCurrency(payment.amount)}</Td>
+                <Td>{formatDate(payment.payment_date)}</Td><Td fontWeight="600">{payment.retailer_name || "Retailer name unavailable"}</Td><Td>{payment.plan_name || "—"}</Td><Td isNumeric>{formatCurrency(payment.amount)}</Td>
                 <Td><Badge colorScheme={statusColors[payment.payment_status] || "gray"}>{payment.payment_status}</Badge></Td>
               </Tr>
             ))}

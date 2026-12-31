@@ -3,6 +3,8 @@ from decimal import Decimal
 
 from django.db.models import Count, Exists, OuterRef, Q, Sum
 
+from django.utils.timezone import localdate
+
 from branches.models import Branch
 from masters.models import Supplier
 from rest_framework.exceptions import ValidationError
@@ -30,8 +32,20 @@ def available_years(retailer, branch):
 
 def resolve_year(request, retailer, branch):
     key = request.query_params.get("financial_year", "active")
-    if key == "active":
-        return FinancialYearService.get_active_financial_year(retailer, branch)
+    if key in ("active", "default"):
+        active = FinancialYearService.get_active_financial_year(retailer, branch)
+        if key == "default" and active:
+            today = localdate()
+            if active.start_date > today:
+                current = available_years(retailer, branch).filter(
+                    start_date__lte=today, end_date__gte=today
+                )
+                if branch:
+                    branch_year = current.filter(branch=branch).first()
+                    if branch_year:
+                        return branch_year
+                return current.filter(branch__isnull=True).first() or active
+        return active
     if key == "all":
         return None
     if key.isdecimal() and len(key) <= 18:

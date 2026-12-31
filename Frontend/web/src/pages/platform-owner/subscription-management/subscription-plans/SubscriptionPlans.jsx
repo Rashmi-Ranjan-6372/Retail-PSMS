@@ -227,12 +227,12 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
             <Thead><Tr>
               <SortableHeader label="Plan" sortKey="name" sort={sort} onSort={onSort} />
               <SortableHeader label="Type" sortKey="plan_type" sort={sort} onSort={onSort} />
-              <SortableHeader label="Monthly" sortKey="monthly_price" sort={sort} onSort={onSort} />
-              <SortableHeader label="Quarterly" sortKey="quarterly_price" sort={sort} onSort={onSort} />
-              <SortableHeader label="Yearly" sortKey="yearly_price" sort={sort} onSort={onSort} />
-              <SortableHeader label="Max users" sortKey="max_users" sort={sort} onSort={onSort} />
-              <SortableHeader label="Max branches" sortKey="max_branches" sort={sort} onSort={onSort} />
-              <SortableHeader label="Max products" sortKey="max_products" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Monthly" sortKey="monthly_price" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Quarterly" sortKey="quarterly_price" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Yearly" sortKey="yearly_price" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Max users" sortKey="max_users" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Max branches" sortKey="max_branches" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Max products" sortKey="max_products" sort={sort} onSort={onSort} />
               <SortableHeader label="Status" sortKey="is_active" sort={sort} onSort={onSort} />
               <Th textAlign="right">Actions</Th>
             </Tr></Thead>
@@ -240,10 +240,10 @@ const SubscriptionPlans = ({ initialSearch = "" }) => {
             {visible => <>{visible.map((plan) => (
               <Tr key={plan.id}>
                 <Td fontWeight="600">{plan.name}</Td><Td textTransform="capitalize">{plan.plan_type}</Td>
-                <Td>{formatCurrency(plan.monthly_price)}</Td>
-                <Td>{formatCurrency(plan.quarterly_price)}</Td>
-                <Td>{formatCurrency(plan.yearly_price)}</Td>
-                <Td>{plan.max_users || "Unlimited"}</Td><Td>{plan.max_branches || "Unlimited"}</Td><Td>{plan.max_products || "Unlimited"}</Td>
+                <Td isNumeric>{formatCurrency(plan.monthly_price)}</Td>
+                <Td isNumeric>{formatCurrency(plan.quarterly_price)}</Td>
+                <Td isNumeric>{formatCurrency(plan.yearly_price)}</Td>
+                <Td isNumeric>{plan.max_users || "Unlimited"}</Td><Td isNumeric>{plan.max_branches || "Unlimited"}</Td><Td isNumeric>{plan.max_products || "Unlimited"}</Td>
                 <Td><Badge colorScheme={plan.is_active ? "green" : "gray"}>{plan.is_active ? "Active" : "Inactive"}</Badge></Td>
                 <Td textAlign="right">
                   <SubscriptionActions

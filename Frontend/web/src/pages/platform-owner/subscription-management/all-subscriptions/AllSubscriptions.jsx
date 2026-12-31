@@ -1,3 +1,4 @@
+import { tableDate } from "../../../../components/common/table/presentation";
 import { RefreshButton } from "../../../../components/common/buttons/UtilityButtons";
 import ManualRenewal from "../../../shared/subscriptions/ManualRenewal";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -111,7 +112,7 @@ const AllSubscriptions = () => {
               <SortableHeader label="Retailer" sortKey="retailer_name" sort={sort} onSort={onSort} />
               <SortableHeader label="Plan" sortKey="plan_name" sort={sort} onSort={onSort} />
               <SortableHeader label="Billing" sortKey="billing_cycle" sort={sort} onSort={onSort} />
-              <SortableHeader label="Amount" sortKey="amount" sort={sort} onSort={onSort} />
+              <SortableHeader isNumeric label="Amount" sortKey="amount" sort={sort} onSort={onSort} />
               <SortableHeader label="Start date" sortKey="start_date" sort={sort} onSort={onSort} />
               <SortableHeader label="Expiry date" sortKey="expiry_date" sort={sort} onSort={onSort} />
               <SortableHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
@@ -121,7 +122,7 @@ const AllSubscriptions = () => {
         }>
             {visible => <>{visible.map((row) => (
               <Tr key={row.id}>
-                <Td fontWeight="600">{row.retailer_name || "Retailer name unavailable"}</Td><Td>{row.plan_name || "—"}</Td><Td textTransform="capitalize">{row.billing_cycle}</Td><Td>{money(row.amount)}</Td><Td>{row.start_date || "—"}</Td><Td>{row.expiry_date || "—"}</Td>
+                <Td fontWeight="600">{row.retailer_name || "Retailer name unavailable"}</Td><Td>{row.plan_name || "—"}</Td><Td textTransform="capitalize">{row.billing_cycle}</Td><Td isNumeric>{money(row.amount)}</Td><Td>{tableDate(row.start_date) || "—"}</Td><Td>{tableDate(row.expiry_date) || "—"}</Td>
                 <Td><Badge colorScheme={statusColors[row.status] || "gray"}>{row.status}</Badge></Td>
                 <Td>
                   {["active", "expired"].includes(row.status)

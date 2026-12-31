@@ -1,3 +1,4 @@
+import { tableDate } from "../../../components/common/table/presentation";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import ReportHeader from "../../../components/common/layout/ReportHeader";
 import SavedFilters from "../../../components/common/workspace/SavedFilters";
@@ -208,6 +209,7 @@ export default function RecordList({
     ([accessor, Header], index) => ({
       accessor,
       Header,
+      secondaryOf: ["strength", "code", "phone", "mobile", "offer_type"].includes(accessor) ? "name" : undefined,
       Cell: (row) =>
         row[accessor] && item.renderers?.[accessor] ? (
           item.renderers[accessor](row)
@@ -216,10 +218,11 @@ export default function RecordList({
             maxW="24rem"
             noOfLines={2}
             title={String(display(row, accessor))}
-            fontWeight={index === 0 ? "700" : "normal"}
-            color={colors.textPrimary}
+            fontWeight={index === 0 ? "semibold" : "inherit"}
+            color={index === 0 ? colors.textPrimary : "inherit"}
+            fontSize="inherit"
           >
-            {display(row, accessor)}
+            {accessor.endsWith("_date") ? tableDate(display(row, accessor)) : display(row, accessor)}
           </Text>
         ),
     }),

@@ -1,3 +1,5 @@
+import { ledgerColumns } from "./ledgerColumns";
+import { LedgerChart, LedgerSummary } from "./Ledger";
 import { readCollection } from "../../../api/collection.js";
 import { useSearchParams } from "react-router-dom";
 import FinancialPeriod from "./FinancialPeriod";
@@ -10,6 +12,12 @@ import ReportPage from "../../shared/reports/ReportPage";
 import { label } from "../../shared/reports/metrics";
 import { list } from "../masters/masterApi";
 import { reports, reportRows } from "./catalog";
+
+const ledgerReports = Object.fromEntries(
+  Object.entries(reports).filter(([, report]) => report.entity).map(([key, report]) =>
+    [key, { ...report, tableColumns: ledgerColumns(report) }]
+  )
+);
 
 async function loadReport(report, signal, selection, year) {
   const params = report.entity && selection ? { [report.entity]: selection } : {};
@@ -77,7 +85,7 @@ function LedgerPicker({ entity, allowAll, value, onChange, options, retry }) {
   if (allowAll) choices.unshift({ value: "", label: "All " + entity + "s" });
   const hint = entity === "product" ? "strength" : "phone";
   return (
-    <Box maxW="md" mb={5}>
+    <Box flex="1" minW={0} w="full">
       <SearchableSelect label={label(entity)} value={value} options={choices} onChange={onChange}
         disabled={!options?.length && !(allowAll && value)}
         placeholder={`Search by name, ${hint} or ID`} />
@@ -92,9 +100,9 @@ export default function RetailerReports(props) {
 
 function RetailerReport({ section, title }) {
   const [params, setParams] = useSearchParams();
-  const report = reports[section];
+  const report = ledgerReports[section] ?? reports[section];
   const liveStock = ["stock", "low-stock", "expiry"].includes(section);
-  const year = liveStock ? null : params.get("financial_year") || "active";
+  const year = liveStock ? null : params.get("financial_year") || "default";
   const loadPeriod = useCallback((definition, signal, account) =>
     loadReport(definition, signal, account, year), [year]);
   function changeFilter(key, value) {
@@ -108,8 +116,14 @@ function RetailerReport({ section, title }) {
     changeFilter(report.entity, value);
   }
   const ledger = useLedgerOptions(report.entity);
+  const picker = report.entity && (
+    <LedgerPicker {...ledger} entity={report.entity} allowAll={report.allowAll}
+      value={selection} onChange={setSelection} />
+  );
   return (
     <ReportPage
+      Summary={report.entity ? LedgerSummary : undefined}
+      Chart={report.entity ? LedgerChart : undefined}
       report={report}
       title={title}
       key={year}
@@ -119,20 +133,12 @@ function RetailerReport({ section, title }) {
       {({ summary, failed }) => (
         <>
           {summary && (
-            <FinancialPeriod summary={summary} onChange={value => changeFilter("financial_year", value)} />
+            <FinancialPeriod picker={picker} summary={summary} onChange={value => changeFilter("financial_year", value)} />
           )}
-          {failed && !summary && year && year !== "active" && (
+          {failed && !summary && year && year !== "default" && (
             <Button onClick={() => changeFilter("financial_year", "")}>Use default year</Button>
           )}
-          {report.entity && (
-            <LedgerPicker
-              {...ledger}
-              entity={report.entity}
-              allowAll={report.allowAll}
-              value={selection}
-              onChange={setSelection}
-            />
-          )}
+          {!summary && picker}
         </>
       )}
     </ReportPage>

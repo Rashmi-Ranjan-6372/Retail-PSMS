@@ -1,3 +1,5 @@
+import { tableDate } from "../../../components/common/table/presentation";
+import StatusBadge from "../../../components/common/badges/StatusBadge";
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { useEffect, useState } from "react";
 import { Alert, Badge, Box, Button, Flex, SimpleGrid, Spinner, Text } from "@chakra-ui/react";
@@ -21,7 +23,12 @@ const tables = {
   expenses: { expense_number: "Reference", title: "Expense", expense_date: "Date", status: "Status", amount: "Amount" },
 };
 const amounts = new Set(["purchase_price", "sale_price", "net_amount", "paid_amount", "due_amount", "total_amount", "refund_amount", "amount"]);
-const dateTime = value => new Date(value).toLocaleString("en-IN");
+const dateTime = value => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const tones = {
+  PAID: "success", APPROVED: "success", COMPLETED: "success", UNPAID: "danger",
+  PARTIAL: "warning", PARTIALLY_PAID: "warning", PENDING_APPROVAL: "warning",
+  REJECTED: "danger", CANCELLED: "inactive",
+};
 const number = value => Number(value).toLocaleString("en-IN");
 
 function BranchRecords({ url, initial, money, today }) {
@@ -49,13 +56,21 @@ function BranchRecords({ url, initial, money, today }) {
 
   function cell(row, key) {
     const value = row[key];
+    if (value == null || value === "") return "—";
     if (key === "is_active") return <Badge colorScheme={value ? "green" : "orange"}>{value ? "Active" : "Inactive"}</Badge>;
     if (key === "available_qty" && row.expiry_date < today) return 0;
-    if (key === "expiry_date" && value < today) return <Badge colorScheme="red">{value} · Expired</Badge>;
-    if (amounts.has(key)) return money(value);
+    if (key === "expiry_date" && value < today) return <Badge colorScheme="red">{tableDate(value)} · Expired</Badge>;
+    if (key === "expiry_date" || key === "expense_date") return tableDate(value);
+    if (amounts.has(key)) return <Text as="span" fontWeight="semibold" whiteSpace="nowrap"
+      color={key === "due_amount" && Number(value) > 0 ? colors.textWarningDark : undefined}>{money(value)}</Text>;
     if (key === "created_at") return dateTime(value);
     if (key === "phone" || key === "email") return value ? <ContactLink type={key} value={value} /> : "—";
-    if (["role", "status", "payment_status"].includes(key)) {
+    if (key === "status" || key === "payment_status") {
+      return <StatusBadge status={tones[value.toUpperCase()] ?? "info"}>
+        {value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase())}
+      </StatusBadge>;
+    }
+    if (key === "role") {
       return <Text textTransform="capitalize">{value === "superadmin" ? "Retailer Admin" : value.toLowerCase().replaceAll("_", " ")}</Text>;
     }
     return value;
@@ -63,6 +78,8 @@ function BranchRecords({ url, initial, money, today }) {
 
   const columns = Object.entries(tables[records.section]).map(([accessor, Header]) => ({
     accessor, Header, sortable: false, Cell: row => cell(row, accessor),
+    align: amounts.has(accessor) ? "right" : undefined,
+    secondaryOf: { batch_no: "product_name", role: "username", phone: "email", invoice_no: "return_no", title: "expense_number" }[accessor],
   }));
   return <Box mt={6}>
     <Flex wrap="wrap" gap={2} mb={4}>
@@ -73,7 +90,7 @@ function BranchRecords({ url, initial, money, today }) {
     {error && <Alert status="error">{error}</Alert>}
     {query ? <Spinner size="sm" /> : <>
       <Text mb={2} fontSize="sm">{records.count} {records.count === 1 ? "record" : "records"}</Text>
-      <DataTable paged columns={columns} data={records.rows} emptyMessage="No records for this branch." />
+      <DataTable responsive paged columns={columns} data={records.rows} emptyMessage="No records for this branch." />
       <Pagination page={records.page} count={records.count} pageSize={records.page_size}
         onChange={(page, size) => load(records.section, page, size)} />
     </>}

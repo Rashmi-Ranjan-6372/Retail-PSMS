@@ -1,3 +1,5 @@
+import { Box, Stack, Text } from "@chakra-ui/react";
+import { colors } from "../../../styles/common/colors";
 import InsightLinks from "../../shared/insights/InsightLinks";
 import { useNavigate, useParams } from "react-router-dom";
 import ReportPage from "../../shared/reports/ReportPage";
@@ -7,9 +9,17 @@ import { itemDetails, purchases } from "./catalog";
 import PurchaseAction, { PurchaseForm } from "./PurchaseAction";
 
 function PurchaseItems({ row }) {
-  return row.items?.map((item, index) => (
-    <div key={item.id ?? index}><strong>{item.product_name}</strong> · {itemDetails(item)}</div>
-  )) ?? "—";
+  if (!row.items?.length) return "—";
+  return (
+    <Stack spacing={2} overflowWrap="anywhere">
+      {row.items.map((item, index) => (
+        <Box key={item.id ?? index}>
+          <Text fontWeight="semibold" color={colors.textPrimary}>{item.product_name}</Text>
+          <Text fontSize="xs" color={colors.textLight}>{itemDetails(item)}</Text>
+        </Box>
+      ))}
+    </Stack>
+  );
 }
 
 const reports = Object.fromEntries(Object.entries(purchases).map(([key, report]) => [

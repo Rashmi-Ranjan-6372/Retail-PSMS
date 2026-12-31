@@ -71,8 +71,11 @@ export const inventory = {
   "stock-batches": {
     endpoint: ENDPOINTS.STOCK_BATCHES, action: "Add batch",
     subtitle: "Review batch balances, expiry dates and prices. Expired units remain here until recorded as a loss.",
-    columns: { ...batchFields, date: "Expiry date", status: "Availability", stock_unit: "Unit", ...totals,
-      purchase_price: "Buy price", sale_price: "Sale price", mrp: "MRP", supplier_name: "Supplier" },
+    columns: {
+      ...batchFields, supplier_name: "Supplier", date: "Expiry date",
+      stock_unit: "Unit", ...totals, status: "Availability",
+      purchase_price: "Buy price", sale_price: "Sale price", mrp: "MRP",
+    },
     currency: ["purchase_price", "sale_price", "mrp"],
     extraFields: ["days"],
     rows: batches,

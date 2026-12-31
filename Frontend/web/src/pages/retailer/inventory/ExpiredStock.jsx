@@ -159,7 +159,7 @@ export default function ExpiredStock({ section }) {
       </Box>
       {expired && <Text mb={4} fontSize="sm" color={colors.textLight}>Only unreserved units are shown. Returns require a linked supplier.</Text>}
       {loading ? <TableLoader rows={5} /> : result.error ? <Alert status="error">{result.error}</Alert> : <>
-        <DataTable paged data={result.data} columns={history ? historyColumns : columns}
+        <DataTable responsive paged data={result.data} columns={history ? historyColumns : columns}
           emptyMessage={history ? "No recorded actions found." : "No matching batches."} />
         <Pagination page={result.page} pageSize={result.page_size} count={result.count}
           onChange={(page, page_size) => setQuery({ ...query, page, page_size })} />

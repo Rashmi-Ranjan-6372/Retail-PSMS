@@ -1,3 +1,4 @@
+import { tableDate } from "../../../components/common/table/presentation";
 import StockLevel from "../../../components/common/table/StockLevel";
 import ExpiryBadge from "../../../components/common/badges/ExpiryBadge";
 import { Box, Flex, Grid, Icon, Text } from "@chakra-ui/react";
@@ -75,13 +76,13 @@ export function StockAlerts({ children }) {
 }
 
 export function BatchNumbers({ row }) {
-  return <Text fontFamily="mono" fontWeight="semibold" maxW="18rem"
+  return <Text fontFamily="mono" fontSize="inherit" maxW="18rem"
     whiteSpace="normal" overflowWrap="anywhere">{row.batch_no}</Text>;
 }
 
 export function BatchExpiry({ row }) {
   return <Flex direction="column" gap={1} align="start">
-    <time dateTime={row.date}>{row.date}</time>
+    <time dateTime={row.date}>{tableDate(row.date)}</time>
     {row.status !== "Expired" && <ExpiryBadge days={row.days} />}
   </Flex>;
 }

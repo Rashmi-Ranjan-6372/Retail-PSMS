@@ -25,26 +25,6 @@ export default function ReportFilters({
   });
   const status = !report.fixedStatus && report.columns.status;
   const dated = report.dateLabel || report.columns.date;
-  const fieldCount =
-    1 +
-    [branches, status, dated].filter(Boolean).length +
-    (dated && range === "Custom dates" ? 2 : 0);
-  const layout = report.paymentMethods
-    ? {
-        gridAutoFlow: "column",
-        gridAutoColumns: "minmax(11rem, 1fr)",
-        overflowX: "auto",
-        py: 3,
-        px: 1,
-      }
-    : {
-        columns: {
-          base: 1,
-          sm: Math.min(fieldCount, 2),
-          lg: Math.min(fieldCount, 3),
-          xl: Math.min(fieldCount, 5),
-        },
-      };
   return (
     <FilterSection
       mb={spacing.xl}
@@ -60,7 +40,7 @@ export default function ReportFilters({
       onReset={reset}
       action={action}
     >
-      <SimpleGrid {...layout} gap={spacing.md}>
+      <SimpleGrid minChildWidth="min(100%, 13rem)" gap={spacing.md} py={2}>
         <SearchFilter
           label="Search"
           placeholder="Search records"
@@ -100,42 +80,30 @@ export default function ReportFilters({
           />
         )}
         {dated && (
-          <>
-            <StatusFilter
-              label={dated + " range"}
-              value={range}
-              options={[
-                { value: "", label: "All dates" },
-                ...datePresets.map((value) => ({ value, label: value })),
-                { value: "Custom dates", label: "Custom dates" },
-              ]}
-              onChange={(e) => {
-                const value = e.target.value;
-                const dates = datePresets.includes(value)
-                  ? dateRange(value)
-                  : { from: "", to: "" };
-                update({ range: value, ...dates });
-              }}
-            />
-            {range === "Custom dates" && (
-              <>
-                <TextInput
-                  type="date"
-                  label="From"
-                  max={to || undefined}
-                  {...field("from")}
-                />
-                <TextInput
-                  type="date"
-                  label="Through"
-                  min={from || undefined}
-                  {...field("to")}
-                />
-              </>
-            )}
-          </>
+          <StatusFilter
+            label={dated + " range"}
+            value={range}
+            options={[
+              { value: "", label: "All dates" },
+              ...datePresets.map((value) => ({ value, label: value })),
+              { value: "Custom dates", label: "Custom dates" },
+            ]}
+            onChange={(e) => {
+              const value = e.target.value;
+              const dates = datePresets.includes(value)
+                ? dateRange(value)
+                : { from: "", to: "" };
+              update({ range: value, ...dates });
+            }}
+          />
         )}
       </SimpleGrid>
+      {dated && range === "Custom dates" && (
+        <SimpleGrid minChildWidth="min(100%, 13rem)" gap={spacing.md} pt={3}>
+          <TextInput type="date" label="From" max={to || undefined} {...field("from")} />
+          <TextInput type="date" label="Through" min={from || undefined} {...field("to")} />
+        </SimpleGrid>
+      )}
       {from && to && from > to && (
         <Alert status="warning" mt={spacing.md}>
           Choose an end date on or after the start date.

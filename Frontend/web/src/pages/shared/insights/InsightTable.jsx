@@ -4,7 +4,9 @@ import { display, heading } from "./format";
 
 export default function InsightTable({ rows }) {
   const columns = Object.keys(rows[0] || {}).map(key => ({
-    Header: heading(key), accessor: key, Cell: row => display(key, row[key]),
+    Header: heading(key), accessor: key,
+    align: typeof rows[0][key] === "number" ? "right" : undefined,
+    Cell: row => display(key, row[key]),
   }));
   if (!rows.length) return <Text>No matching records.</Text>;
   return <DataTable columns={columns} data={rows} />;

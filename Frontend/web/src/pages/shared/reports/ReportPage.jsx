@@ -1,3 +1,6 @@
+import { reportColumns } from "./reportColumns";
+import { colors } from "../../../styles/common/colors";
+import { tableDate } from "../../../components/common/table/presentation";
 import MatchText from "../../../components/common/search/MatchText";
 import ReportHeader from "../../../components/common/layout/ReportHeader";
 import { restoreReportFilters } from "../../../utils/reporting";
@@ -44,13 +47,17 @@ const badgeColors = {
   "Low stock": "warning",
   Suspended: "warning",
   Pending: "warning",
+  Paid: "success", Received: "success", Posted: "success", Completed: "success",
+  Approved: "success", Unpaid: "danger", Rejected: "danger", Cancelled: "inactive",
+  Partial: "warning", "Partially Paid": "warning", "Pending Approval": "warning",
+  "Stock in": "success", "Stock out": "warning", Damaged: "danger",
 };
 
 function columnsFor(report, actions, query) {
-  return Object.entries(report.columns).map(([accessor, Header]) => ({
-    accessor,
-    Header,
-    align: report.numericColumns?.includes(accessor) ? "right" : undefined,
+  return reportColumns(report.columns).map(({ accessor, Header, secondaryOf }) => ({
+    accessor, Header, secondaryOf,
+    align: report.numericColumns?.includes(accessor) || report.currency?.includes(accessor)
+      ? "right" : undefined,
     Cell: (row) => {
       const value = row[accessor];
       const Cell = report.cells?.[accessor];
@@ -69,8 +76,17 @@ function columnsFor(report, actions, query) {
       if (
         value != null &&
         (accessor === "amount" || report.currency?.includes(accessor))
-      )
-        return money(value);
+      ) {
+        const balance = ["remaining_amount", "due_amount", "outstanding"].includes(accessor);
+        let color = colors.textPrimary;
+        if (balance) color = Number(value) > 0 ? colors.textWarningDark : colors.textLight;
+        if (accessor === "paid_amount" && Number(value) > 0) color = colors.textSuccess;
+        return <Box as="span" fontWeight="semibold" whiteSpace="nowrap" color={color}>{money(value)}</Box>;
+      }
+      if (["notes", "remarks", "lines", "history"].includes(accessor)) {
+        return <Box fontSize="sm" whiteSpace="pre-line" overflowWrap="anywhere">{value || "—"}</Box>;
+      }
+      if (accessor === "date") return tableDate(value) || "—";
       return value ?? "—";
     },
   }));
@@ -221,7 +237,7 @@ function ReportContent({
               Last refreshed {refreshed.toLocaleString()}
             </Text>
           </Flex>
-          <DataTable
+          <DataTable responsive
             tools={!report.overall && <SavedFilters filters={filters} scope={report.filename} apply={saved => update(restoreReportFilters(saved))} />}
             columns={report.tableColumns ?? columnsFor(report, actions, filters.query)}
             data={matches}

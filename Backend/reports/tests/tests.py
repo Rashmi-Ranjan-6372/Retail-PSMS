@@ -459,3 +459,37 @@ class RetailerReportEndpointTest(ReportTestBase):
         overall = client.get("/reports/profit-loss/").json()["data"]["overall"]
         self.assertIsNone(overall["profit"])
         self.assertEqual(Decimal(overall["sales"]), Decimal("100.00"))
+
+
+class ReportDefaultYearTests(ReportTestBase):
+    def test_future_active_year_only_falls_back_for_default_reports(self):
+        from datetime import date
+        from reports.periods import resolve_year
+        from settings.models import FinancialYear
+
+        def selected(key, branch=None):
+            request = SimpleNamespace(query_params={"financial_year": key})
+            return resolve_year(request, self.retailer, branch)
+
+        future = FinancialYear.objects.create(
+            retailer=self.retailer, name="Future", is_active=True,
+            start_date=date(2028, 4, 1), end_date=date(2029, 3, 31),
+        )
+        with patch("reports.periods.localdate", return_value=date(2026, 12, 31)):
+            self.assertEqual(selected("default"), future)
+            current = FinancialYear.objects.create(
+                retailer=self.retailer, name="Current",
+                start_date=date(2026, 4, 1), end_date=date(2027, 3, 31),
+            )
+            self.assertEqual(selected("default"), current)
+            self.assertEqual(selected("active"), future)
+            self.assertEqual(selected(str(future.pk)), future)
+            self.assertIsNone(selected("all"))
+            branch_year = FinancialYear.objects.create(
+                retailer=self.retailer, branch=self.branch, name="Branch current",
+                start_date=current.start_date, end_date=current.end_date,
+            )
+            self.assertEqual(selected("default", self.branch), branch_year)
+            self.assertEqual(selected("default", self.other_branch), current)
+            future.refresh_from_db()
+            self.assertTrue(future.is_active)

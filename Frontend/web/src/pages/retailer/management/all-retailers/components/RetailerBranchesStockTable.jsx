@@ -31,12 +31,12 @@ const branchColumns = [
   {
     Header: "Users",
     accessor: "userCount",
-    align: "center",
+    align: "right",
     width: "9%",
     Cell: (row) => <Text>{row.userCount ?? "—"}</Text>,
   },
-  { Header: "Products in stock", accessor: "productCount", align: "center", width: "15%" },
-  { Header: "Available units", accessor: "stockCount", align: "center", width: "15%" },
+  { Header: "Products in stock", accessor: "productCount", align: "right", width: "15%" },
+  { Header: "Available units", accessor: "stockCount", align: "right", width: "15%" },
   {
     Header: "Contact",
     accessor: "phone",
@@ -78,7 +78,7 @@ const RetailerBranchesStockTable = ({ branches = [], usersAvailable, onRefresh, 
       Header: (
         <Button
           variant="unstyled"
-          sx={{ ...sortableTableHeaderButton, width: "100%", justifyContent: align === "center" ? "center" : "flex-start" }}
+          sx={{ ...sortableTableHeaderButton, width: "100%", justifyContent: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start" }}
           aria-label={`Sort ${Header} ${nextDirection}`}
           onClick={() => setSort((current) => ({
             accessor,

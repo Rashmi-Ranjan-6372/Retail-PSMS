@@ -1,13 +1,16 @@
+import { alignment, groupColumns, tableDate } from "./presentation";
+import { colors } from "../../../styles/common/colors";
 import EmptyState from "../emptyState/EmptyState";
 import ColumnSettings from "./ColumnSettings";
 import { usePreference } from "../workspace/preferences";
 import Pagination from "./Pagination";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Button, Flex, Icon, Table, Thead, Tbody, Tr, Th, Td, Box } from "@chakra-ui/react";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 
 import {
   tableContainer,
+  responsiveTableContainer,
   table,
   tableHeader,
   tableRow,
@@ -24,6 +27,7 @@ const DataTable = ({
   tools,
   page = 1,
   paged = false,
+  responsive = false,
   pageSize,
   onSortChange,
   serverSort,
@@ -37,13 +41,14 @@ const DataTable = ({
   const ordered = settings.order
     ? [...columns].sort((a, b) => settings.order.indexOf(a.accessor) - settings.order.indexOf(b.accessor))
     : columns;
-  function columnWidth(column) {
-    const width = settings.widths?.[column.accessor];
+  function columnWidth(column, secondary) {
+    const width = settings.widths?.[column.accessor] ?? settings.widths?.[secondary?.accessor];
     if (!width) return { width: column.width };
     const size = width + "px";
     return { width: size, minW: size, maxW: size, whiteSpace: "normal", overflowWrap: "anywhere" };
   }
   const visible = ordered.filter(column => !settings.hidden?.includes(column.accessor));
+  const groups = groupColumns(visible);
   const sortableColumns = columns.filter((column) => column.sortable !== false && typeof column.Header === "string");
   const sortedData = useMemo(() => {
     if (serverSort || !sort.accessor) return data;
@@ -80,6 +85,34 @@ const DataTable = ({
     setSort({ accessor, direction });
   };
 
+  function renderHeader(column) {
+    return sortableColumns.includes(column) ? (
+      <Button
+        variant="unstyled"
+        aria-pressed={sort.accessor === column.accessor}
+        sx={sortableTableHeaderButton}
+        aria-label={`Sort ${column.Header}${sort.accessor === column.accessor ? `, currently ${sort.direction === "asc" ? "ascending" : "descending"}` : ""}`}
+        onClick={() => toggleSort(column.accessor)}
+      >
+        {column.Header}
+        <Icon
+          as={sort.accessor !== column.accessor ? FaSort : sort.direction === "asc" ? FaSortUp : FaSortDown}
+          sx={{
+            ...sortableTableHeaderIcon,
+            ...(sort.accessor === column.accessor ? sortableTableHeaderIconActive : sortableTableHeaderIconInactive),
+          }}
+          aria-hidden="true"
+        />
+      </Button>
+    ) : column.Header;
+  }
+
+  function renderCell(column, row) {
+    if (column.Cell) return column.Cell(row);
+    const value = row[column.accessor];
+    return /(^|_)date$/.test(column.accessor) ? tableDate(value) : value;
+  }
+
   return (
     <>
     {(tools || columns.length > 1) && (
@@ -88,38 +121,29 @@ const DataTable = ({
         {columns.length > 1 && <ColumnSettings columns={ordered} settings={settings} save={save} failed={failed} />}
       </Flex>
     )}
-    <Box sx={tableContainer}>
+    <Box sx={responsive ? responsiveTableContainer(groups.length) : tableContainer}>
       <Table sx={table}>
         <Thead>
           <Tr>
-            {visible.map((column) => (
-              <Th
-                key={column.accessor}
-                sx={tableHeader}
-                textAlign={column.align || "left"}
-                {...columnWidth(column)}
-                aria-sort={column.ariaSort ?? (sort.accessor === column.accessor ? (sort.direction === "asc" ? "ascending" : "descending") : "none")}
-              >
-                {sortableColumns.includes(column) ? (
-                  <Button
-                    variant="unstyled"
-                    sx={sortableTableHeaderButton}
-                    aria-label={`Sort ${column.Header}${sort.accessor === column.accessor ? `, currently ${sort.direction === "asc" ? "ascending" : "descending"}` : ""}`}
-                    onClick={() => toggleSort(column.accessor)}
-                  >
-                    {column.Header}
-                    <Icon
-                      as={sort.accessor !== column.accessor ? FaSort : sort.direction === "asc" ? FaSortUp : FaSortDown}
-                      sx={{
-                        ...sortableTableHeaderIcon,
-                        ...(sort.accessor === column.accessor ? sortableTableHeaderIconActive : sortableTableHeaderIconInactive),
-                      }}
-                      aria-hidden="true"
-                    />
-                  </Button>
-                ) : column.Header}
-              </Th>
-            ))}
+            {groups.map((group) => {
+              const [column] = group;
+              return (
+                <Th
+                  key={column.accessor}
+                  sx={tableHeader}
+                  textAlign={alignment(column)}
+                  {...columnWidth(column, group[1])}
+                  aria-sort={column.ariaSort ?? (group.some(field => sort.accessor === field.accessor) ? (sort.direction === "asc" ? "ascending" : "descending") : "none")}
+                >
+                  {group.map((field, index) => (
+                    <Fragment key={field.accessor}>
+                      {index > 0 && " / "}
+                      {renderHeader(field)}
+                    </Fragment>
+                  ))}
+                </Th>
+              );
+            })}
           </Tr>
         </Thead>
 
@@ -127,23 +151,31 @@ const DataTable = ({
           {data.length > 0 ? (
             visibleRows.map((row, index) => (
               <Tr key={index} sx={tableRow}>
-                {visible.map((column) => (
+                {groups.map(([column, secondary]) => (
                   <Td
                     key={column.accessor}
                     data-column={column.accessor}
-                    data-label={typeof column.Header === "string" ? column.Header : undefined}
+                    data-label={typeof column.Header === "string" ? [column.Header, secondary?.Header].filter(Boolean).join(" / ") : undefined}
                     sx={tableCell}
-                    textAlign={column.align || "left"}
-                    {...columnWidth(column)}
+                    textAlign={alignment(column)}
+                    {...columnWidth(column, secondary)}
                   >
-                    {column.Cell ? column.Cell(row) : row[column.accessor]}
+                    {secondary ? (
+                      <Box minW={0} overflowWrap="anywhere">
+                        <Box fontWeight="semibold" color={colors.textPrimary}>{renderCell(column, row)}</Box>
+                        <Box mt={1} fontSize="xs" color={colors.textLight}>
+                          {secondary.accessor === "batch_no" && "Batch "}
+                          {renderCell(secondary, row)}
+                        </Box>
+                      </Box>
+                    ) : renderCell(column, row)}
                   </Td>
                 ))}
               </Tr>
             ))
           ) : (
             <Tr>
-              <Td colSpan={visible.length} sx={tableEmpty}>
+              <Td colSpan={groups.length} sx={tableEmpty}>
                 <EmptyState compact title={emptyMessage} action={emptyAction} />
               </Td>
             </Tr>

@@ -1,5 +1,5 @@
 export { default as table } from "./table";
-export { default as tableContainer } from "./tableContainer";
+export { default as tableContainer, responsiveTableContainer } from "./tableContainer";
 export {
   default as tableHeader,
   sortableTableHeaderButton,

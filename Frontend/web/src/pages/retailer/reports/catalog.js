@@ -73,6 +73,11 @@ const definitions = {
     endpoint: ENDPOINTS.REPORT_PRODUCT_LEDGER, entity: "product", allowAll: true,
     subtitle: "Review stock movements for all products or select one product.",
     columns: { ...transaction, product: "Product", status: "Transaction type", qty: "Quantity", total_amount: "Transaction amount" },
+    statusColors: {
+      Purchase: "success", "Sales Return": "success", "Adjustment Plus": "success",
+      Sale: "info", "Purchase Return": "warning", "Adjustment Minus": "warning",
+      Damage: "danger", Expiry: "danger",
+    },
     statusField: "transaction_type", currency: ["total_amount"], totals: ["qty", "total_amount"],
   },
   expenses: {
