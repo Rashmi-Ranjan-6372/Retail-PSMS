@@ -393,6 +393,7 @@ class AssignSubscriptionView(APIView):
 class VerifyPasswordSetupOTPView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_scope = "auth_password_setup"
 
     def post(self, request):
         token = request.data.get("token")
@@ -466,6 +467,7 @@ class VerifyPasswordSetupOTPView(APIView):
 class SetPasswordView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_scope = "auth_password_setup"
 
     def post(self, request):
         serializer = SetPasswordSerializer(data=request.data)
@@ -568,6 +570,7 @@ class ValidatePasswordTokenView(APIView):
 class ForgotPasswordView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_scope = "auth_password_reset"
 
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
@@ -1016,6 +1019,7 @@ def deliver_login_otp(record, message):
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_scope = "auth_login"
 
     MAX_ACTIVE_DEVICES = 3
 
@@ -1197,6 +1201,7 @@ class LoginView(APIView):
 # =====================================================
 class VerifyOTPView(APIView):
     permission_classes = [AllowAny]
+    throttle_scope = "auth_otp"
     MAX_ACTIVE_DEVICES = 3
 
     def post(self, request):
@@ -1317,6 +1322,7 @@ class VerifyOTPView(APIView):
 class ResendOTPView(APIView):
 
     permission_classes = [AllowAny]
+    throttle_scope = "auth_otp"
 
     def post(self, request):
 

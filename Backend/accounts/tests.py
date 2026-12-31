@@ -1,6 +1,7 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.serializers import ValidationError
@@ -457,6 +458,7 @@ class RetailerInvitationTests(TestCase):
 
 class UserManagementTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.shop = Retailer.objects.create(name="Shop", email="shop@example.org")
         other = Retailer.objects.create(name="Other", email="other@example.org")
         self.foreign = Branch.objects.create(retailer=other, name="Other")

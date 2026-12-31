@@ -27,7 +27,7 @@ const DataTable = ({
   tools,
   page = 1,
   paged = false,
-  responsive = false,
+  responsive = true,
   pageSize,
   onSortChange,
   serverSort,

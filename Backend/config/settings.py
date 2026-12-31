@@ -228,12 +228,17 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ============================================================
 
 CACHE_URL = config("CACHE_URL", default="")
-CACHES = {"default": {
-    "BACKEND": ("django.core.cache.backends.redis.RedisCache" if CACHE_URL
-                else "django.core.cache.backends.locmem.LocMemCache"),
-    "LOCATION": CACHE_URL or "retail-local",
-    "KEY_PREFIX": "retail-psms",
-}}
+CACHES = {
+    "default": {
+        "BACKEND": (
+            "django.core.cache.backends.redis.RedisCache"
+            if CACHE_URL
+            else "django.core.cache.backends.locmem.LocMemCache"
+        ),
+        "LOCATION": CACHE_URL or "retail-local",
+        "KEY_PREFIX": "retail-psms",
+    }
+}
 DASHBOARD_CACHE_SECONDS = config("DASHBOARD_CACHE_SECONDS", default=10, cast=int)
 INVOICE_OCR_QUEUE = config("INVOICE_OCR_QUEUE", default="local" if DEBUG else "celery")
 if INVOICE_OCR_QUEUE not in ("local", "celery"):
@@ -247,10 +252,16 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": (
         "rest_framework.throttling.AnonRateThrottle",
         "config.throttles.AccountRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": config("API_ANON_RATE", default="120/min"),
         "user": config("API_USER_RATE", default="600/min"),
+        # These limits apply to views with a matching throttle_scope.
+        "auth_login": "10/min",
+        "auth_otp": "5/min",
+        "auth_password_reset": "3/hour",
+        "auth_password_setup": "5/min",
     },
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "accounts.authentication.CustomJWTAuthentication",
@@ -347,7 +358,10 @@ CELERY_ENABLE_UTC = True
 
 # Check the saved backup schedule without restarting Beat when it changes.
 CELERY_BEAT_SCHEDULE = {
-    "subscription-pauses": {"task": "subscriptions.tasks.update_subscription_pauses", "schedule": 60.0},
+    "subscription-pauses": {
+        "task": "subscriptions.tasks.update_subscription_pauses",
+        "schedule": 60.0,
+    },
     "daily-branch-checks": {
         "task": "inventory.tasks.daily_branch_checks",
         "schedule": 3600.0,
