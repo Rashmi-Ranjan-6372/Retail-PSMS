@@ -1,9 +1,9 @@
 import ScanButton from "./ScanButton";
 import MonitorFrame from "./MonitorFrame";
 import { conditions, directQuantities, holds } from "./storage";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge, Box, Button, Flex, Heading, Icon, SimpleGrid, Stack, Text } from "@chakra-ui/react";
-import { FiBox, FiGrid, FiLayers, FiPlus, FiPackage, FiArrowRight } from "react-icons/fi";
+import { FiBox, FiGrid, FiLayers, FiPlus, FiPackage, FiArrowRight, FiChevronDown, FiChevronUp } from "react-icons/fi";
 import { AppModal, SearchFilter } from "../../../components/common";
 import { tableDate } from "../../../components/common/table/presentation";
 import { colors } from "../../../styles/common/colors";
@@ -65,33 +65,47 @@ function LocationDetails({ node, close, viewBatch, onMove }) {
   </AppModal>;
 }
 
-function RackCard({ rack, select, matching, drag, located }) {
+function RackCard({ rack, select, matching, drag, located, showShelves, toggleShelves }) {
   const bins = rack.children.flatMap(shelf => shelf.children);
   const used = bins.filter(bin => bin.stock.length).length;
-  return <Box {...panel} data-located={located.has(rack.id)} minW={0} borderTopWidth="4px" borderTopColor={states[rack.state].dot}>
+  return <Box {...panel} className="rack-card" data-located={located.has(rack.id)}
+    minW={0} shadow="sm">
     <Button variant="unstyled" display="flex" h="auto" w="full" gap={2} textAlign="left" whiteSpace="normal"
       justifyContent="space-between" flexWrap="wrap" {...drag(rack)} onClick={() => select(rack)} aria-label={"Inspect " + rack.full_code}>
-      <Box as="span" fontSize="lg" fontWeight="bold" overflowWrap="anywhere">{rack.code}</Box>
+      <Flex as="span" align="center" gap={2} minW={0} fontSize="md" fontWeight="bold" overflowWrap="anywhere">
+        <Box as="span" bg={colors.primaryBg} color={colors.textAccent} rounded="md" px={2} py={1}>{rack.code}</Box>
+      </Flex>
       <Status node={rack} />
     </Button>
-    {rack.name && <Text mt={1} fontWeight="medium" overflowWrap="anywhere">{rack.name}</Text>}
+    <Text mt={3} fontSize="md" fontWeight="semibold" overflowWrap="anywhere">{rack.name || rack.full_code}</Text>
     <Text color={colors.textSecondary} fontSize="sm" mt={1}>
       {rack.children.length} {rack.children.length === 1 ? "shelf" : "shelves"} · {rack.batches.size} {rack.batches.size === 1 ? "batch" : "batches"}
     </Text>
-    <Flex className="rack-totals" mt={2} py={2} borderY="1px" borderColor={colors.borderLight}
+    <Flex className="rack-totals" mt={1} py={2}
       align="center" justify="space-between" wrap="wrap" gap={1} fontSize="sm">
-      <Text fontWeight="semibold" overflowWrap="anywhere">{rack.stock.length ? assignedQuantity(rack) + " assigned" : "No stock assigned"}</Text>
-      {!!bins.length && <Text color={colors.textSecondary}>{used}/{bins.length} bins in use</Text>}
+      <Text fontWeight="semibold" overflowWrap="anywhere">{rack.stock.length ? assignedQuantity(rack) + " assigned" : "No stock"}</Text>
+      <Text color={colors.textSecondary}>{bins.length ? used + "/" + bins.length + " bins in use" : "No bins"}</Text>
     </Flex>
-    <Stack mt={2} spacing={2}>
-      {rack.children.map(shelf => <Box className="rack-shelf" data-located={located.has(shelf.id)} key={shelf.id} rounded="lg" borderWidth="1px"
+    <Box h="5px" bg={colors.borderLight} rounded="full" overflow="hidden" aria-hidden>
+      <Box h="full" w={bins.length ? used / bins.length * 100 + "%" : "0%"} bg={states[rack.state].dot} />
+    </Box>
+    <Flex mt={3} pt={2} borderTopWidth="1px" borderColor={colors.borderLight} align="center" justify="space-between" wrap="wrap" gap={1}>
+      <Button size="sm" variant="ghost" colorScheme="teal" px={2}
+        rightIcon={<FiArrowRight />} onClick={() => select(rack)}>View contents</Button>
+      <Button isDisabled={!rack.children.length} size="sm" variant="ghost" px={2} aria-expanded={!!rack.children.length && showShelves}
+        rightIcon={rack.children.length && showShelves ? <FiChevronUp /> : <FiChevronDown />} onClick={toggleShelves}>
+        Shelves
+      </Button>
+    </Flex>
+    {showShelves && !!rack.children.length && <Stack className="rack-shelves" mt={2} spacing={1}>
+      {rack.children.map(shelf => <Box className="rack-shelf" data-single={shelf.children.length === 1} data-located={located.has(shelf.id)} key={shelf.id} rounded="lg" borderWidth="1px"
         borderColor={matching.has(shelf.id) ? colors.textAccent : colors.borderLight}
-        bg={colors.backgroundLight} px={3} py={2}>
+        bg="transparent" px={3} py={2}>
         <Button variant="unstyled" display="flex" justifyContent="space-between" alignItems="center"
           whiteSpace="normal" h="auto" minH={8} gap={2} flexWrap="wrap" w="full" textAlign="left"
           {...drag(shelf)} onClick={() => select(shelf)} aria-label={"Inspect " + shelf.full_code}>
           <Flex className="rack-shelf-title" as="span" align="center" gap={2} fontSize="sm" overflowWrap="anywhere">
-            <Dot state={shelf.state} />{shelf.code}{shelf.name && " · " + shelf.name}
+            {shelf.code}{shelf.name && " · " + shelf.name}
           </Flex>
           <Status node={shelf} />
           {shelf.stock.length > 0 && <Text as="span" flexBasis="100%" fontSize="xs" color={colors.textSecondary} fontWeight="medium" overflowWrap="anywhere">{assignedQuantity(shelf)} assigned</Text>}
@@ -112,13 +126,32 @@ function RackCard({ rack, select, matching, drag, located }) {
           </Button>)}
         </SimpleGrid>}
       </Box>)}
-    </Stack>
-    <Button mt={3} size="sm" w="full" variant="ghost" colorScheme="teal"
-      rightIcon={<FiArrowRight />} onClick={() => select(rack)}>View contents</Button>
+    </Stack>}
   </Box>;
 }
 
-export default function RackDashboard({ data, branchName, synced, syncError, addLocation, viewBatch, onMove }) {
+export default function RackDashboard({ data, branchName, printLabels, synced, syncError, addLocation, viewBatch, onMove }) {
+  const dashboard = useRef(null);
+  useLayoutEffect(() => {
+    if (!window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches) return;
+    const cards = dashboard.current.querySelectorAll(".rack-summary > button, .rack-map > .rack-card");
+    const animations = Array.from(cards, (card, index) => card.animate?.([
+      { opacity: 0, translate: "0 10px" },
+      { opacity: 1, translate: "0 0" },
+    ], {
+      duration: 300,
+      delay: Math.min(index, 8) * 35,
+      easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      fill: "backwards",
+    }));
+    return () => animations.forEach(animation => animation?.cancel());
+  }, []);
+  const [showAll, setShowAll] = useState(null);
+  const resetShelves = () => {
+    setShowAll(null);
+    setOverrides({});
+  };
+  const [overrides, setOverrides] = useState({});
   const [level, setLevel] = useState("rack");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -156,7 +189,10 @@ export default function RackDashboard({ data, branchName, synced, syncError, add
   const hits = locateStock(nodes, term, matching);
   const located = new Set(hits.map(hit => hit.node.id));
   const unassigned = data.batches.filter(b => b.remaining > 0).length;
-  return <MonitorFrame {...{ branchName, synced, syncError }}>{expanded => <Stack spacing={3}>
+  return <MonitorFrame {...{ branchName, synced, syncError }}>{expanded => {
+    const defaultOpen = showAll ?? (expanded || level !== "rack" || !!term);
+    const allOpen = visible.every(rack => overrides[rack.id] ?? defaultOpen);
+    return <Stack ref={dashboard} spacing={3}>
     {!!low.length && <Box {...panel} py={3}>
       <Text fontWeight="bold" color={colors.textWarningDark}>Refill needed · {low.length}</Text>
       <Flex gap={2} wrap="wrap" mt={2}>{low.map(loc => <Button key={loc.id} size="sm" colorScheme="orange"
@@ -168,7 +204,7 @@ export default function RackDashboard({ data, branchName, synced, syncError, add
         const empty = items.filter(item => item.state === "empty").length;
         return <Box key={kind} as="button" {...panel} textAlign="left" aria-pressed={level === kind}
           borderColor={level === kind ? colors.textAccent : colors.border}
-          bg={level === kind ? colors.primaryBg : colors.glass} onClick={() => { setLevel(kind); setStatus(""); }}>
+          bg={level === kind ? colors.primaryBg : colors.glass} onClick={() => { setLevel(kind); setStatus(""); resetShelves(); }}>
           <Flex align="center" gap={2} fontSize="sm" fontWeight="semibold" wrap="wrap">
             <Icon as={icon} color={colors.textAccent} boxSize={5} />{label}
             <Text ml="auto" fontSize="2xl" lineHeight="short" fontWeight="bold">{items.length}</Text>
@@ -193,8 +229,9 @@ export default function RackDashboard({ data, branchName, synced, syncError, add
         <Text fontSize="sm" color={colors.textSecondary}>{visible.length} of {racks.length} racks</Text>
         <Box className="rack-search" ml="auto" flex="1 1 18rem" maxW={{ md: "30rem" }}>
           <SearchFilter label="Locate product, batch or location" value={query}
-            onChange={event => setQuery(event.target.value)} />
+            onChange={event => { setQuery(event.target.value); resetShelves(); }} />
         </Box>
+        {!expanded && printLabels}
         {!expanded && <ScanButton branch={data.branch} locations={nodes} onSelect={row => {
           const found = nodes.find(node => node.id === row.id);
           if (!found) return "Refresh the dashboard and try again.";
@@ -207,17 +244,28 @@ export default function RackDashboard({ data, branchName, synced, syncError, add
           onClick={() => setStatus("")}>All {levels.find(([key]) => key === level)[1].toLowerCase()} · {group.length}</Button>
         {Object.entries(states).map(([key, item]) => {
           const count = group.filter(node => matchesStatus(node, key)).length;
-          if (!count && key === "review") return null;
-          return <Button size="sm" variant={status === key ? "solid" : "outline"} colorScheme={item.color}
+          if (!count && status !== key) return null;
+          return <Button size="sm" variant={status === key ? "solid" : "ghost"} colorScheme={status === key ? "teal" : "gray"}
             gap={2} key={key} aria-pressed={status === key} onClick={() => setStatus(status === key ? "" : key)}>
             <Dot state={key} />{key === "occupied" ? "In use" : item.label} · {count}
           </Button>;
         })}
       </Flex>
-      <Text mt={2} fontSize="xs" color={colors.textSecondary}>
-        In use includes reserved and expired stock. Near expiry means within 30 days. Select a location for batch details.
-        {!expanded && onMove && <> Choose Move stock in the details.<span className="rack-drag-tip"> You can also drag stock between locations.</span></>}
-      </Text>
+      <Flex mt={2} align="start" justify="space-between" gap={2} wrap="wrap">
+        <Box as="details" fontSize="sm" color={colors.textSecondary} flex="1 1 9rem" py={1}>
+          <Box as="summary" cursor="pointer">Rack map guide</Box>
+          <Text mt={2}>In use includes reserved and expired stock. Near expiry means within 30 days. Select a location for batch details.
+            {!expanded && onMove && <> Choose Move stock in the details.<span className="rack-drag-tip"> You can also drag stock between locations.</span></>}
+          </Text>
+        </Box>
+        {!!visible.length && <Button size="sm" variant="ghost" colorScheme="teal" leftIcon={<FiLayers />}
+          onClick={() => {
+            setShowAll(!allOpen);
+            setOverrides({});
+          }}>
+          {allOpen ? "Collapse all" : "Expand all"}
+        </Button>}
+      </Flex>
     </Box>
     {!!hits.length && <Box {...panel} py={3}>
       <Text role="status" fontWeight="semibold" mb={2}>{located.size} matching {located.size === 1 ? "location" : "locations"} · Assigned stock</Text>
@@ -232,13 +280,15 @@ export default function RackDashboard({ data, branchName, synced, syncError, add
         </Button>)}
       </Flex>
     </Box>}
-    {visible.length ? <SimpleGrid className="rack-map" alignItems="start">
-      {visible.map(rack => <RackCard located={located} drag={expanded ? () => ({}) : drag} key={rack.id} rack={rack} select={select} matching={status || term ? matching : new Set()} />)}
+    {visible.length ? <SimpleGrid className="rack-map">
+      {visible.map(rack => <RackCard showShelves={overrides[rack.id] ?? defaultOpen}
+        toggleShelves={() => setOverrides(prev => ({ ...prev, [rack.id]: !(prev[rack.id] ?? defaultOpen) }))}
+        located={located} drag={expanded ? () => ({}) : drag} key={rack.id} rack={rack} select={select} matching={status || term ? matching : new Set()} />)}
     </SimpleGrid> : <Box {...panel} py={8} textAlign="center">
       <Icon as={FiGrid} boxSize={8} color={colors.textAccent} mb={2} />
       <Text fontWeight="semibold">{!racks.length ? "No active racks in this branch" : "No matching locations"}</Text>
       {!expanded && !racks.length && addLocation ? <Button mt={3} onClick={addLocation} colorScheme="teal">Create first rack</Button>
-        : !!racks.length && <Button mt={3} onClick={() => { setLevel("rack"); setQuery(""); setStatus(""); }}>Show all racks</Button>}
+        : !!racks.length && <Button mt={3} onClick={() => { setLevel("rack"); setQuery(""); setStatus(""); resetShelves(); }}>Show all racks</Button>}
     </Box>}
     {drop && <AppModal isOpen title={"Move to " + drop.target.full_code} onClose={() => setDrop(null)}>
       <Stack>{drop.batches.length ? drop.batches.map(batch => <Button key={batch.id} onClick={() => {
@@ -247,5 +297,6 @@ export default function RackDashboard({ data, branchName, synced, syncError, add
       }}>{batch.product_name} · {batch.batch_no}</Button>) : <Text>Check excess allocations in Batch stock before moving.</Text>}</Stack>
     </AppModal>}
     {selected && <LocationDetails onMove={expanded ? null : onMove} node={selected} close={() => select(null)} viewBatch={viewBatch} />}
-  </Stack>}</MonitorFrame>;
+    </Stack>;
+  }}</MonitorFrame>;
 }

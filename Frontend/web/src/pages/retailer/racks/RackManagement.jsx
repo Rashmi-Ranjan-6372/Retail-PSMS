@@ -167,6 +167,8 @@ function RackWorkspace({ branch, branchName, writable }) {
     row.location_code, row.source_code, row.destination_code, row.remarks, row.created_by_name,
   ].some(value => value?.toLowerCase().includes(term)));
   const enabled = data.settings.enabled;
+  const printLabels = <Button size="sm" variant="outline" colorScheme="teal" leftIcon={<FiPrinter />}
+    isDisabled={!active.length} onClick={() => open("label")}>Print all QR labels</Button>;
   return <Stack spacing={3}>
     <Flex align="center" gap={3} wrap="wrap">
       <Badge px={3} py={1} borderRadius="full" colorScheme={enabled ? "green" : "orange"}>
@@ -191,7 +193,7 @@ function RackWorkspace({ branch, branchName, writable }) {
         onClick={() => { setTab(key); setQuery(""); setOnlyUnassigned(false); }}><Icon as={icon} />{label}</Button>)}
     </SimpleGrid>
     {tab === "dashboard" ? (
-      <RackDashboard data={data} branchName={branchName} synced={result.synced} syncError={result.syncError} onMove={writable && enabled ? (batch, source, destination) =>
+      <RackDashboard data={data} branchName={branchName} printLabels={printLabels} synced={result.synced} syncError={result.syncError} onMove={writable && enabled ? (batch, source, destination) =>
           open("move", { ...batch, dragSource: source, dragTarget: destination }) : null} addLocation={writable ? () => open("location") : null}
         viewBatch={number => { setTab("batches"); setQuery(number); setOnlyUnassigned(!number); }} />
     ) : <>
@@ -203,6 +205,7 @@ function RackWorkspace({ branch, branchName, writable }) {
       <Box flex="1 1 16rem"><SearchFilter label={"Search " + tabs[tab][0].toLowerCase()} value={query}
         onChange={e => setQuery(e.target.value)} /></Box>
       {writable && tab === "checks" && <Button isDisabled={!enabled || !active.length} onClick={() => open("check")}>Record count</Button>}
+      {tab === "locations" && printLabels}
       {writable && tab === "locations" && <Button variant="outline" onClick={() => open("bulk")}>Bulk create</Button>}
       {writable && tab === "locations" && <Button leftIcon={<FiPlus />} colorScheme="teal"
         onClick={() => open("location")}>Add location</Button>}
@@ -218,7 +221,7 @@ function RackWorkspace({ branch, branchName, writable }) {
         emptyMessage={term ? "No matches found." : onlyUnassigned ? "No unassigned stock." : tabs[tab][2]} />
     </Box>
     </>}
-    {dialog?.action === "label" && <RackLabel row={dialog.row} close={() => setDialog(null)} />}
+    {dialog?.action === "label" && <RackLabel row={dialog.row} locations={active} branchName={branchName} close={() => setDialog(null)} />}
     {dialog && dialog.action !== "label" && <RackDialog dialog={dialog} data={data} close={() => setDialog(null)} saved={() => {
       setDialog(null);
       setQuery("");

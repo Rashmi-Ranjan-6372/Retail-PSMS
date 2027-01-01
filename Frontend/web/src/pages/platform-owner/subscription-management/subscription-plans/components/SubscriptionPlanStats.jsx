@@ -31,7 +31,7 @@ const SubscriptionPlanStats = ({ plans }) => {
         return (
           <StatCard
             key={item.key}
-            sx={getStatCardStyle({ accentColor: item.color, accentBackground: item.tint, animationDelay: `${index * 70}ms` })}
+            sx={getStatCardStyle({ accentColor: item.color, accentBackground: item.tint, animationDelay: `${index * 35}ms` })}
           >
             <Flex sx={statContent}>
               <Box minW="0">

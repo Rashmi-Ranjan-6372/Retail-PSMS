@@ -21,6 +21,7 @@ export const sidebarContainer = {
   flexShrink: 0,
 
   bg: gradients.glass,
+  _dark: { bg: "var(--app-sidebar)" },
 
   backdropFilter: "blur(28px) saturate(155%)",
   WebkitBackdropFilter: "blur(28px) saturate(155%)",
@@ -225,6 +226,11 @@ export const sidebarHover = {
 };
 
 export const sidebarActive = {
+  _dark: {
+    borderColor: "var(--app-accent-edge)",
+    boxShadow: "inset 3px 0 var(--app-text-accent), 0 4px 16px #02071233",
+    _hover: { boxShadow: "inset 3px 0 var(--app-text-accent), var(--app-shadow-primary)" },
+  },
   bg: gradients.sidebarActive,
   color: colors.textAccentStrong,
 

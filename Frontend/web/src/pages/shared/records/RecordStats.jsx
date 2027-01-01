@@ -69,7 +69,7 @@ const RecordStats = ({
             sx={getStatCardStyle({
               accentColor: item.color,
               accentBackground: item.background,
-              animationDelay: `${index * 70}ms`,
+              animationDelay: `${index * 35}ms`,
             })}
           >
             <Flex sx={statContent}>

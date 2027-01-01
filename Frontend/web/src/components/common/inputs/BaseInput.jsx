@@ -12,6 +12,7 @@ const BaseInput = ({
   isInvalid,
   labelOffset,
   helperText,
+  endAction,
   id,
   value,
   defaultValue = "",
@@ -65,6 +66,7 @@ const BaseInput = ({
       helperText={helperText}
     >
       {inputElement}
+      {endAction}
     </FloatingField>
   );
 };

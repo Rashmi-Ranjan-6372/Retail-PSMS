@@ -7,7 +7,7 @@ from django.utils import timezone
 
 def dashboard_key(user, retailer, branch):
     generation = cache.get(f"dashboard-generation:{retailer.pk}", "initial")
-    return (f"dashboard:v1:{retailer.pk}:{branch.pk if branch else 'all'}:"
+    return (f"dashboard:v2:{retailer.pk}:{branch.pk if branch else 'all'}:"
             f"{user.pk}:{user.role}:{timezone.localdate()}:{generation}")
 
 

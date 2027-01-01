@@ -80,7 +80,7 @@ export default function SummaryCards({
             sx={getStatCardStyle({
               accentColor,
               accentBackground,
-              animationDelay: i * 70 + "ms",
+              animationDelay: i * 35 + "ms",
             })}
           >
             <Flex sx={statContent} w="100%" gap={spacing.sm}>

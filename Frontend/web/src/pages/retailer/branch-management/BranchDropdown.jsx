@@ -1,7 +1,8 @@
+import { SEARCH_THRESHOLD } from "../../../components/common/inputs/SelectInput";
 import ContactLink from "../../shared/records/ContactLink";
 import { useEffect, useState } from "react";
 import {
-  Box, Button, Flex, Icon, Popover, PopoverBody, PopoverContent, PopoverFooter,
+  Box, Button, Flex, Icon, Input, Popover, PopoverBody, PopoverContent, PopoverFooter,
   PopoverHeader, PopoverTrigger, Portal, Spinner, Text, useDisclosure,
 } from "@chakra-ui/react";
 import { FaChevronDown, FaMapMarkerAlt, FaStore } from "react-icons/fa";
@@ -27,6 +28,10 @@ export default function BranchDropdown({ assignedId, assignedName }) {
   }
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [rows, setRows] = useState(null);
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const filtered = term ? rows?.filter(row => [row.name, row.code, row.address].some(
+    field => String(field ?? "").toLowerCase().includes(term))) : rows;
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(assignedId);
 
@@ -43,6 +48,7 @@ export default function BranchDropdown({ assignedId, assignedName }) {
   }, [isOpen]);
 
   function open() {
+    setSearch("");
     setRows(null);
     setFailed(false);
     setExpanded(selected ? Number(selected) : assignedId);
@@ -65,13 +71,17 @@ export default function BranchDropdown({ assignedId, assignedName }) {
       <Portal>
         <PopoverContent sx={{ ...navbar.navbarDropdown, w: "min(calc(320px * var(--layout-scale, 1)), calc(100vw - 24px))", py: 0 }} aria-label="Branch directory">
           <PopoverHeader fontWeight="bold" py={2} flexShrink={0}>Branches{rows && ` (${rows.length})`}</PopoverHeader>
+          {rows?.length >= SEARCH_THRESHOLD && <Box px={3} pt={2}>
+            <Input size="sm" type="search" aria-label="Search branches" placeholder="Search name, code or address"
+              value={search} onChange={event => setSearch(event.target.value)} />
+          </Box>}
           <PopoverBody minH={0} maxH="min(48dvh, 24rem)" overflowY="auto" overscrollBehavior="contain" p={2}>
             <Button w="100%" size="sm" colorScheme="teal" variant={selected ? "ghost" : "outline"}
               aria-pressed={!selected} onClick={() => choose(null)}>All branches</Button>
             {failed ? <Text role="alert" p={2}>Could not load branches. Reopen to retry.</Text>
               : !rows ? <Spinner size="sm" aria-label="Loading branches" />
-              : !rows.length && <Text p={2}>No branches found.</Text>}
-            {rows?.map(row => {
+              : !filtered.length && <Text p={2}>No branches found.</Text>}
+            {filtered?.map(row => {
               const active = row.is_active && !row.deleted_at;
               const show = active && expanded === row.id;
               return (

@@ -10,8 +10,58 @@
 }
 .rack-tabs { --columns: 6; }
 .rack-summary { --columns: 4; }
-.rack-map { --columns: 4; }
-.rack-page .rack-map { gap: 1rem; }
+.rack-map { --columns: 3; }
+.rack-page .rack-map {
+  row-gap: 0;
+  column-gap: 1rem;
+  align-items: stretch;
+}
+.rack-shelves {
+  container: rack-card / inline-size;
+}
+.rack-card {
+  margin-bottom: 12px;
+}
+/* Share the six summary rows and one optional shelf row across adjacent cards. */
+@supports (grid-template-rows: subgrid) {
+  .rack-page .rack-card {
+    display: grid;
+    grid-row: span 7;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .rack-page .rack-card > .rack-totals {
+    align-self: end;
+  }
+}
+.rack-page .rack-shelf {
+  padding: 8px;
+}
+.rack-page .rack-bins {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+  gap: 6px;
+}
+.rack-page .rack-bins button { min-width: 0; }
+.rack-page .rack-bins button > span { max-width: 100%; white-space: normal; }
+@container rack-card (min-width: 15rem) {
+  .rack-page .rack-shelf[data-single="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 27%);
+    align-items: center;
+    gap: 8px;
+  }
+  .rack-page .rack-shelf[data-single="true"] .rack-bins {
+    margin-top: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container rack-page (min-width: 80rem) {
+  .rack-map { --columns: 4; }
+}
+@container rack-page (min-width: 100rem) {
+  .rack-map { --columns: 5; }
+}
 .rack-page :is(.rack-tabs, .rack-summary, .rack-map) > * {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -24,11 +74,11 @@
   padding-block: 6px;
 }
 @container rack-page (width < 84rem) {
-  .rack-page .rack-map { gap: 0.75rem; }
+  .rack-page .rack-map { column-gap: 0.75rem; }
   .rack-page :is(.rack-map, .rack-summary) > * { padding: 0.75rem; }
 }
 @container rack-page (55rem <= width < 84rem) {
-  .rack-page .rack-map { gap: 8px; }
+  .rack-page .rack-map { column-gap: 12px; }
   .rack-page .rack-map > * { padding: 8px; font-size: 13px; }
   .rack-map .rack-totals { font-size: 12px; padding-block: 5px; }
   .rack-map .rack-shelf { padding: 6px; }

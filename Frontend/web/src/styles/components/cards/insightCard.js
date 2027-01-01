@@ -1,12 +1,12 @@
 import { colors, shadows } from "../../common/colors";
 import { radius, spacing } from "../../common/spacing";
 import transitions from "../../common/transitions";
-import { slideUp } from "../../common/animations";
+import { cardEntrance } from "./cardBase";
 
 export const getInsightCardStyle = ({
   accentColor = colors.primary,
   accentTint = colors.mintTint,
-  animationDelay = "0ms",
+  animationDelay,
 } = {}) => ({
   position: "relative",
   minW: 0,
@@ -19,8 +19,7 @@ export const getInsightCardStyle = ({
   backdropFilter: "blur(18px) saturate(140%)",
   WebkitBackdropFilter: "blur(18px) saturate(140%)",
   transition: transitions.glassHover,
-  animation: `${slideUp} 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both`,
-  animationDelay,
+  ...cardEntrance(animationDelay),
   _before: {
     content: '""',
     position: "absolute",
@@ -48,11 +47,11 @@ export const getInsightCardStyle = ({
     boxShadow: `0 20px 42px ${accentColor}1C, inset 0 1px 0 rgba(255,255,255,.84)`,
   },
   _dark: {
-    background: `linear-gradient(145deg, ${accentColor}20 0%, rgba(37,38,32,.96) 82%)`,
+    background: `linear-gradient(145deg, ${accentColor}20 0%, var(--app-surface) 82%)`,
     borderColor: `${accentColor}35`,
     boxShadow: "0 16px 38px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.05)",
     _hover: {
-      background: `linear-gradient(145deg, ${accentColor}28 0%, rgba(40,41,35,.98) 82%)`,
+      background: `linear-gradient(145deg, ${accentColor}28 0%, var(--app-glass-hover) 82%)`,
       borderColor: `${accentColor}55`,
       boxShadow: "0 20px 42px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.07)",
     },

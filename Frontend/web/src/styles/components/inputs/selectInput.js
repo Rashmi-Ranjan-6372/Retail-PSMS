@@ -1,5 +1,11 @@
 import { colors, shadows, gradients } from "../../common/colors";
-import { radius } from "../../common/spacing";
+import { breakpoints, radius } from "../../common/spacing";
+
+export const laptopDropdown = {
+  [`@media screen and (min-width: ${breakpoints.xl}) and (width < ${breakpoints["2xl"]})`]: {
+    fontSize: "14px",
+  },
+};
 
 const selectInput = {
   h: "55px",
@@ -9,6 +15,7 @@ const selectInput = {
   border: `1px solid ${colors.glassBorderStrong}`,
   borderRadius: radius.glass,
   fontSize: "15px",
+  ...laptopDropdown,
   boxShadow: shadows.glassSoft,
   backdropFilter: "blur(14px) saturate(140%)",
   WebkitBackdropFilter: "blur(14px) saturate(140%)",
@@ -19,6 +26,7 @@ const selectInput = {
     backgroundColor: colors.surface,
     color: colors.textPrimary,
     fontFamily: "inherit",
+    fontSize: "inherit",
     padding: "10px 12px",
   },
 

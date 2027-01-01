@@ -6,6 +6,7 @@ import PriceHistory from "./PriceHistory";
 import { responsiveForm, fieldGrid, formActions } from "../../../styles/components/forms";
 import { AccentButton, OutlineButton } from "../../../components/common/buttons";
 import { formButton, removeButton } from "../../../styles/components/buttons";
+import { SEARCH_THRESHOLD } from "../../../components/common/inputs/SelectInput";
 import { memo, useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { Alert, Box, Checkbox, Flex, Grid, Stack, Text, useToast } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
@@ -14,6 +15,7 @@ import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
 import { AppModal, PageHeader, SelectInput, TextArea, TextInput } from "../../../components/common";
 import { localDay } from "../../../utils/reporting";
+import { tableDate } from "../../../components/common/table/presentation";
 import { money } from "../../shared/reports/metrics";
 import { errorText } from "../../shared/records/errorText";
 import { allRecords } from "../inventory/inventoryApi";
@@ -57,7 +59,7 @@ const ProductPicker = memo(function ProductPicker({ index, products, value, setL
   const selected = products.get(String(value));
   const choices = focused ? products.values() : selected ? [selected] : [];
   return (
-    <SelectInput label="Product" name={"product-" + index} isRequired value={value || ""}
+    <SelectInput searchable={products.size >= SEARCH_THRESHOLD} label="Product" name={"product-" + index} isRequired value={value || ""}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       onChange={event => {
         const product = event.target.value;
@@ -554,10 +556,11 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
           <Text fontSize="sm">Record a payment already made to the supplier. No funds will be sent.</Text>
         </> : <Alert status="info">No outstanding supplier bills.</Alert>)}
         {options?.batches && (options.batches.length ? <>
-          <SelectInput label="Supplier batch" {...field("batch")}>
-            <option value="">Choose batch</option>
+          <SelectInput searchable label="Supplier batch" {...field("batch")}>
+            <option value="">Search product, batch, supplier or branch</option>
             {options.batches.map(row => <option key={row.id} value={row.id}>
               {row.product_name} · {row.batch_no} · {row.supplier_name} · {row.branch_name}
+              {" · Added "}{row.created_at ? tableDate(localDay(row.created_at)) : "—"} · Expiry {tableDate(row.expiry_date)}
             </option>)}
           </SelectInput>
           {batch && <Text>{batch.available_qty} available · Unit cost {money(batch.purchase_price)}</Text>}

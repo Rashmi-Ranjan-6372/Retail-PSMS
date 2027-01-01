@@ -14,7 +14,7 @@ const AnalyticsStatCard = ({ item, value, index = 0 }) => (
     sx={getStatCardStyle({
       accentColor: item.color,
       accentBackground: item.tint,
-      animationDelay: `${index * 65}ms`,
+      animationDelay: `${index * 35}ms`,
     })}
   >
     <Flex sx={statContent}>

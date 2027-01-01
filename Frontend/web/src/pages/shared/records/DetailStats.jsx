@@ -26,7 +26,7 @@ export default function DetailStats({ stats }) {
           sx={getStatCardStyle({
             accentColor: stat.color,
             accentBackground: stat.tint,
-            animationDelay: `${index * 65}ms`,
+            animationDelay: `${index * 35}ms`,
           })}
         >
           <Flex sx={statContent} align="center">

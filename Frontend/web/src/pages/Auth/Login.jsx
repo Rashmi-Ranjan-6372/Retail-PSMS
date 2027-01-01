@@ -12,7 +12,7 @@ import { TextInput, PasswordInput } from "../../components/common/inputs";
 import { Heading, Text } from "../../components/common/typography";
 
 import { pageContainer } from "../../styles/common/layout";
-import { glassCard } from "../../styles/components/cards";
+import { loginCard } from "../../styles/components/cards";
 import { form } from "../../styles/components/forms";
 import { errorAlert } from "../../styles/components/alerts";
 import { link } from "../../styles/common/typography";
@@ -117,15 +117,15 @@ const Login = () => {
   }
 
   return (
-    <Box sx={pageContainer}>
+    <Box sx={{ ...pageContainer, minH: "100dvh", py: "clamp(12px, 3dvh, 20px)" }}>
       <Background />
 
-      <Box sx={glassCard}>
+      <Box sx={loginCard}>
         <Heading variant="page" sx={{ textAlign: "center", mb: "5px" }}>
           🔐 Welcome Back
         </Heading>
 
-        <Text variant="muted" sx={{ textAlign: "center", mb: "28px" }}>
+        <Text variant="muted" sx={{ textAlign: "center", mb: "var(--login-spacing, 28px)" }}>
           Login to continue
         </Text>
 
@@ -139,10 +139,10 @@ const Login = () => {
           as="form"
           sx={form}
           onSubmit={handleSubmit}
-          mt={6}
+          mt="var(--login-spacing, 24px)"
           display="flex"
           flexDirection="column"
-          gap="20px"
+          gap="var(--login-gap, 20px)"
         >
           <TextInput
             label="Username"
@@ -164,8 +164,8 @@ const Login = () => {
             isRequired
           />
 
-          <Box display="flex" justifyContent="flex-end" mt={1} mb={4}>
-            <Link sx={link} onClick={() => navigate("/forgot-password")}>
+          <Box display="flex" justifyContent="flex-end" mb="var(--login-link-gap, 16px)">
+            <Link as="button" type="button" sx={link} onClick={() => navigate("/forgot-password")}>
               Forgot Password?
             </Link>
           </Box>

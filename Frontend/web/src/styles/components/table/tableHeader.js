@@ -14,7 +14,7 @@ const tableHeader = {
   letterSpacing: "0.4px",
   whiteSpace: "nowrap",
   _dark: {
-    bg: "var(--app-background-light)",
+    bg: "var(--app-background-secondary)",
     color: colors.textPrimary,
   },
 };

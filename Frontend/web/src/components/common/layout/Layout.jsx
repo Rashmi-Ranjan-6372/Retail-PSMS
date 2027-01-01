@@ -60,7 +60,7 @@ const Layout = () => {
         )}
 
         <Box sx={pageWrapper}>
-          <Box sx={pageContent}>
+          <Box className="psms-page-content" sx={pageContent}>
             <Suspense fallback={<PageLoader />}>
               <Outlet context={{ notifications, activity, branding }} />
             </Suspense>

@@ -1,0 +1,20 @@
+<style>*{transition:none!important}</style><body><pre id="result"></pre><div id="app"></div><script type="module">
+import {createElement as h} from 'react'
+import {createRoot} from 'react-dom/client'
+import {ChakraProvider,Box,useColorMode} from '@chakra-ui/react'
+import theme from '/src/styles/theme.js'
+import {sidebarContainer} from '/src/styles/components/layout/sidebar.js'
+import {navbarWrapper} from '/src/styles/components/layout/navbar.js'
+import {layoutWrapper} from '/src/styles/components/layout/layout.js'
+import {statCard} from '/src/styles/components/cards/statCard.js'
+import '/src/index.css'
+function Switch(){window.mode=useColorMode().setColorMode;return null}
+createRoot(document.querySelector('#app')).render(h(ChakraProvider,{theme},h(Switch),...[layoutWrapper,sidebarContainer,navbarWrapper,statCard].map((sx,i)=>h(Box,{id:'test'+i,sx,key:i}))))
+await new Promise(r=>setTimeout(r,400))
+mode('dark')
+await new Promise(r=>setTimeout(r,500))
+document.querySelector('#test3').setAttribute('data-hover','')
+let out=[0,1,2,3].map(i=>getComputedStyle(document.querySelector('#test'+i)).backgroundColor)
+out.push(...['surface','border','text-primary','text-secondary','text-accent'].map(k=>getComputedStyle(document.body).getPropertyValue('--app-'+k)))
+document.querySelector('pre').textContent=JSON.stringify(out)
+</script>

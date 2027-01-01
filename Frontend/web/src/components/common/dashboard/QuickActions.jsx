@@ -38,7 +38,7 @@ export default function QuickActions({
                 _disabled={{ opacity: 0.55, cursor: "not-allowed" }}
                 accentColor={accent}
                 accentTint={tint}
-                animationDelay={index * 50 + "ms"}
+                animationDelay={index * 35 + "ms"}
                 sx={panels.shortcut}
                 _focusVisible={{
                   outline: "3px solid",

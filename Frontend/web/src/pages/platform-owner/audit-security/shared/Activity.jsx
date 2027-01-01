@@ -44,7 +44,7 @@ function ActivityCard({ label, value, index }) {
   const [Icon, accentColor, accentBackground] = cardStyles[label] ?? cardStyles.Other;
   return (
     <StatCard sx={getStatCardStyle({
-      accentColor, accentBackground, animationDelay: `${index * 70}ms`,
+      accentColor, accentBackground, animationDelay: `${index * 35}ms`,
     })}>
       <Flex sx={statContent} gap={spacing.sm}>
         <Box minW="0">

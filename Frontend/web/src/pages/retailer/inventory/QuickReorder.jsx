@@ -1,10 +1,10 @@
 import { RefreshButton } from "../../../components/common/buttons/UtilityButtons";
 import { createContext, useContext, useEffect, useState } from "react";
-import { Alert, Box, Button, Checkbox, Flex, Icon, Select, Stack, Text, useToast } from "@chakra-ui/react";
+import { Alert, Box, Button, Checkbox, Flex, Icon, Stack, Text, useToast } from "@chakra-ui/react";
 import { FiAlertCircle, FiAlertTriangle, FiBell, FiChevronDown, FiChevronUp, FiClock, FiShoppingCart } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import api from "../../../api/api";
-import { AppModal, PrimaryButton, StatusBadge, TextInput } from "../../../components/common";
+import { AppModal, SelectInput, PrimaryButton, StatusBadge, TextInput } from "../../../components/common";
 import { money } from "../../shared/reports/metrics";
 import { errorText } from "../../shared/records/errorText";
 import useAuth from "../../../hooks/useAuth";
@@ -113,7 +113,7 @@ function Review({ data, initial, close, saved }) {
               {item.last_supplier && " · Last supplier " + data.suppliers[item.last_supplier]}
               {quote && " · " + quote.size + " units per pack"}
             </Text>
-            <Select size="sm" aria-label={"Supplier for " + item.product} value={item.supplier_id ?? ""}
+            <SelectInput size="sm" aria-label={"Supplier for " + item.product} value={item.supplier_id ?? ""}
               onChange={e => {
                 const id = Number(e.target.value);
                 update(item, { supplier_id: id, price: item.prices[id]?.price ?? "" });
@@ -121,7 +121,7 @@ function Review({ data, initial, close, saved }) {
               <option value="">Select supplier</option>
               {Object.entries(data.suppliers).map(([id, name]) =>
                 <option key={id} value={id}>{name}{Number(id) === item.preferred ? " (preferred)" : ""}</option>)}
-            </Select>
+            </SelectInput>
             <Flex gap={3} align="end" wrap="wrap">
               <Box flex="1" minW="120px"><TextInput label={"Quantity (" + item.unit + ")"} type="number"
                 min={1} step={1} value={item.quantity} onChange={e => update(item, { quantity: e.target.value })} /></Box>
@@ -191,12 +191,12 @@ export default function QuickReorder({ branch, children, refresh, collapseWhenEm
           <Text fontWeight="bold">Stock alerts</Text>
         </Flex>
         <Box maxW="100%">
-          <Select aria-label="Reorder branch" size="sm" rounded="lg" value={data.branch}
+          <SelectInput aria-label="Reorder branch" size="sm" rounded="lg" value={data.branch}
             maxW="12rem" isDisabled={!!branch || data.branches.length === 1}
             _disabled={{ opacity: 0.8, cursor: "default" }}
             onChange={e => { setData(null); setChoice(e.target.value); }}>
             {data.branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </Select>
+          </SelectInput>
         </Box>
       </Flex>
       {canCollapse && (

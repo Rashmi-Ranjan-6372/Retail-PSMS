@@ -13,7 +13,8 @@ from django.core import signing
 from django.core.exceptions import ValidationError as ModelError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import F, Prefetch, Value
+from django.db.models.functions import Replace
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -169,8 +170,7 @@ def generated_invoice_number(scan):
     return scan.result.get("invoice_number") or "INV-" + scan.pk.hex[:16].upper()
 
 
-def save_invoice_masters(request, branch, data):
-    retailer = Retailer.objects.select_for_update().get(pk=request.user.retailer_id)
+def save_invoice_masters(request, branch, data, retailer):
     context = {"request": request, "retailer": retailer, "invoice_branch": branch}
     new_supplier = data.pop("new_supplier", None)
     if new_supplier:
@@ -242,27 +242,40 @@ class InvoiceCheck(serializers.Serializer):
 
 
 def invoice_conflict(purchases, data):
-    if (
-        data.get("invoice_number")
-        and purchases.filter(
-            invoice_details__invoice_number=data["invoice_number"]
-        ).exists()
-    ):
-        return {
-            "code": "duplicate_file",
-            "detail": "This invoice file was already received at this branch. Check stock history or discard this scan.",
-        }
-    if (
-        data.get("supplier")
-        and data.get("reference_no")
-        and purchases.filter(
-            supplier_id=data["supplier"], reference_no__iexact=data["reference_no"]
-        ).exists()
-    ):
-        return {
-            "code": "duplicate_reference",
-            "detail": "This supplier invoice already exists at this branch. Check the supplier and invoice number against the bill.",
-        }
+    def duplicate(matches, code, reason):
+        row = matches.order_by("-created_at", "-pk").values(
+            "transaction_no", "created_at", "total_amount"
+        ).first()
+        if row:
+            date = timezone.localdate(row["created_at"]).strftime("%d %b %Y")
+            return {
+                "code": code,
+                "detail": (
+                    f"{reason} already recorded at this branch as {row['transaction_no']} "
+                    f"on {date} (?{row['total_amount']:,.2f}). Check purchase history before continuing."
+                ),
+            }
+
+    if data.get("invoice_number"):
+        match = duplicate(
+            purchases.filter(invoice_details__invoice_number=data["invoice_number"]),
+            "duplicate_file", "Invoice file",
+        )
+        if match:
+            return match
+    if data.get("supplier") and data.get("reference_no"):
+        # Ignore spacing introduced by OCR, but preserve punctuation and leading zeros.
+        reference = data["reference_no"]
+        stored = F("reference_no")
+        for space in (" ", "\t", "\r", "\n", "\u00a0"):
+            reference = reference.replace(space, "")
+            stored = Replace(stored, Value(space), Value(""))
+        return duplicate(
+            purchases.filter(supplier_id=data["supplier"]).alias(
+                normalized_reference=stored
+            ).filter(normalized_reference__iexact=reference),
+            "duplicate_reference", "Supplier invoice",
+        )
 
 
 class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
@@ -322,13 +335,15 @@ class PurchaseListCreateView(BranchFilterMixin, ListCreateAPIView):
                 )
             data["invoice_number"] = generated_invoice_number(scan)
             data["reference_no"] = data.get("reference_no") or data["invoice_number"]
+            # Lock before checking, so two uploads of the same file cannot both pass.
+            retailer = Retailer.objects.select_for_update().get(pk=user.retailer_id)
             conflict = invoice_conflict(
-                self.queryset.filter(retailer=user.retailer, branch=scan.branch),
+                self.queryset.filter(retailer=retailer, branch=scan.branch),
                 {"invoice_number": data["invoice_number"]},
             )
             if conflict:
                 raise serializers.ValidationError(conflict)
-            save_invoice_masters(request, scan.branch, data)
+            save_invoice_masters(request, scan.branch, data, retailer)
 
         supplier = (
             Supplier.objects.select_for_update()

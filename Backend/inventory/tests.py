@@ -904,7 +904,7 @@ class InventoryTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["total_amount"], "41.00")
         self.assertEqual(response.data["items"][0]["batch_no"], "B1")
-        data["reference_no"] = " inv-01 "
+        data["reference_no"] = " inv - 01 "
         params = {
             "check_invoice": 1,
             "branch": data["branch"],
@@ -916,6 +916,11 @@ class InventoryTests(TestCase):
         )
         check = self.client.get(url, {**params, "reference_no": data["reference_no"]})
         self.assertEqual(check.data["code"], "duplicate_reference")
+        self.assertIn(response.data["transaction_no"], check.data["detail"])
+        self.assertIn("41.00", check.data["detail"])
+        for change in ({"branch": self.target.pk}, {"reference_no": "INV-1"}, {"reference_no": "INV/01"}):
+            query = {**params, "reference_no": "INV-01", **change}
+            self.assertEqual(self.client.get(url, query).data, {})
         duplicate = self.client.post(url, data, format="json")
         self.assertEqual(duplicate.status_code, 400)
         self.assertEqual(duplicate.data["code"], "duplicate_reference")

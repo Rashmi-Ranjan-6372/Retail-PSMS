@@ -36,6 +36,7 @@ export const contentWrapper = {
 };
 
 export const pageWrapper = {
+  _dark: { backgroundImage: "none" },
   backgroundImage: `radial-gradient(circle 420px at 70px 70px, ${colors.roseGlow}, transparent),
     radial-gradient(circle 380px at right 30px bottom 30px, ${colors.mintGlow}, transparent)`,
   flex: 1,

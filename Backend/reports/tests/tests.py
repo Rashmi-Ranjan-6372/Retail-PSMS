@@ -1,3 +1,4 @@
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 from rest_framework.test import APIClient
@@ -5,6 +6,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from accounts.models import Retailer
 from branches.models import Branch
@@ -135,6 +137,29 @@ class ReportScopeTest(ReportTestBase):
 
 
 class DashboardReportTest(ReportTestBase):
+
+    def test_yesterday_comparison_is_scoped_and_profit_is_restricted(self):
+        previous = timezone.now() - timedelta(days=1)
+        other = Branch.objects.create(retailer=self.retailer, name="Second", address="A", phone="9876543221")
+        for branch in (self.branch, other, self.other_branch):
+            purchase = self.create_purchase(branch.retailer, branch, Decimal("62"))
+            StockTransaction.objects.filter(pk=purchase.pk).update(created_at=previous)
+        self.create_purchase(self.retailer, self.branch, Decimal("12"))
+        data = DashboardService.get_dashboard(self.retailer, self.branch)
+        self.assertEqual(data["purchases_yesterday"], Decimal("62"))
+        self.assertEqual(data["purchases_today"], Decimal("12"))
+        self.assertIsNone(data["gross_profit_yesterday"])
+        self.assertIsNone(data["net_profit_yesterday"])
+        self.assertIsNone(data["expenses_yesterday"])
+        owner = DashboardService.get_dashboard(self.retailer, include_profit=True)
+        self.assertEqual(owner["purchases_yesterday"], Decimal("124"))
+        self.assertEqual(owner["net_profit_yesterday"], Decimal("0"))
+        sale = self.create_sale(self.retailer, self.branch, Decimal("55"))
+        Sales.objects.filter(pk=sale.pk).update(created_at=previous, status="COMPLETED")
+        owner = DashboardService.get_dashboard(self.retailer, self.branch, include_profit=True)
+        self.assertEqual(owner["billing"][-2]["amount"], Decimal("55"))
+        self.assertIsNone(owner["net_profit_yesterday"])
+        self.assertEqual(owner["net_profit_today"], Decimal("0"))
 
     def test_dashboard_billing(self):
         from reports.serializers.serializers import DashboardSerializer

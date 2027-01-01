@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Checkbox, Flex, Input, Select, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Alert, Box, Button, Checkbox, Flex, Input, Stack, Text, Textarea } from "@chakra-ui/react";
 import InvoiceScanner from "../purchases/InvoiceScanner";
 import api from "../../../api/api";
 import { ENDPOINTS } from "../../../api/endpoints";
-import { AppModal } from "../../../components/common";
+import { AppModal, SelectInput } from "../../../components/common";
 import { SaleSearch } from "./SaleSearch";
 import { catalogMatches, medicineRow, reviewGroups, reviewPrescription, stockIssue } from "./prescription";
 
@@ -188,11 +188,11 @@ export default function PrescriptionScanner({ branch, products, lines, close, ba
               <Button type="button" size="xs" alignSelf="end" onClick={() => setRows(rows.filter(item => item !== row))}>Remove</Button>}
             <Text fontWeight="semibold">{row.match.name}</Text>
             <Flex gap={2} align="center" wrap="wrap">
-              {row.choices.length > 1 && <Select maxW="12rem" aria-label={"Selling unit for " + row.match.name}
+              {row.choices.length > 1 && <Box maxW="12rem"><SelectInput aria-label={"Selling unit for " + row.match.name}
                 value={row.product} onChange={e => change(index, { product: e.target.value, qty: "" })}>
                 <option value="">Choose unit</option>
                 {row.choices.map(choice => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
-              </Select>}
+              </SelectInput></Box>}
               {product && <>
                 <Text>{product.available} {unit} available</Text>
                 <Input type="number" placeholder="Qty" aria-label={"Quantity for " + row.match.name}

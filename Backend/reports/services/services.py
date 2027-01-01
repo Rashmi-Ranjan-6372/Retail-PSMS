@@ -360,8 +360,12 @@ class DashboardService:
             .annotate(day=TruncDate("created_at")).values("day")
             .annotate(amount=Sum("net_amount"), invoices=Count("id")).order_by()
         }
-        purchases = apply_report_scope(StockTransaction.objects.all(), retailer, branch).filter(
-            transaction_type="PURCHASE", status="POSTED", created_at__date=today,
+        yesterday = today - timedelta(days=1)
+        purchases = dict(
+            apply_report_scope(StockTransaction.objects.all(), retailer, branch)
+            .filter(transaction_type="PURCHASE", status="POSTED", created_at__date__range=(yesterday, today))
+            .annotate(day=TruncDate("created_at")).values("day")
+            .annotate(amount=Sum("total_amount")).order_by().values_list("day", "amount")
         )
         available = stock_queryset.filter(
             product__is_active=True, branch__is_active=True, available_qty__gt=0,
@@ -369,9 +373,17 @@ class DashboardService:
         )
         expiring = available.filter(expiry_date__lte=today + timedelta(days=90))
 
-        gross = DashboardService.gross_profit(completed, retailer, branch, today) if include_profit else None
-        losses = DashboardService.stock_losses(retailer, branch, today) if include_profit else None
-        expenses = DashboardService.operating_expenses(retailer, branch, today) if include_profit else None
+        def financials(day):
+            if not include_profit:
+                return None, None, None, None
+            gross = DashboardService.gross_profit(completed, retailer, branch, day)
+            expenses = DashboardService.operating_expenses(retailer, branch, day)
+            losses = DashboardService.stock_losses(retailer, branch, day)
+            net = gross - expenses - losses if gross is not None else None
+            return gross, expenses, losses, net
+
+        gross, expenses, losses, net = financials(today)
+        previous_gross, previous_expenses, _, previous_net = financials(yesterday)
         return {
             "frequent_customers": DashboardService.frequent_customers(completed, today),
             "top_products": DashboardService.top_products(weekly),
@@ -379,10 +391,14 @@ class DashboardService:
                 daily.get(day, {"day": day, "amount": 0, "invoices": 0})
                 for day in (start + timedelta(days=i) for i in range(7))
             ],
-            "purchases_today": get_decimal_sum(purchases, "total_amount"),
+            "purchases_today": purchases.get(today, 0),
+            "purchases_yesterday": purchases.get(yesterday, 0),
+            "gross_profit_yesterday": previous_gross,
+            "expenses_yesterday": previous_expenses,
+            "net_profit_yesterday": previous_net,
             "gross_profit_today": gross,
             "expenses_today": expenses,
-            "net_profit_today": gross - expenses - losses if gross is not None else None,
+            "net_profit_today": net,
             "available_units": available.aggregate(units=Sum("available_qty"))["units"] or 0,
             "available_batches": available.count(),
             "recent_invoices": list(completed.order_by("-created_at", "-pk").values(

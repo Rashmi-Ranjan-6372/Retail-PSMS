@@ -14,6 +14,7 @@ const useFloatingField = ({
   const currentValue = value !== undefined ? value : internalValue;
 
   return {
+    currentValue,
     validationMessage: validation?.value === String(currentValue ?? "") ? validation.message : "",
     isActive:
       alwaysFloat || focused || String(currentValue ?? "").length > 0,

@@ -37,6 +37,7 @@ export const navbarWrapper = {
   boxSizing: "border-box",
 
   bg: gradients.glass,
+  _dark: { bg: colors.glassHeader, boxShadow: shadows.card },
   backdropFilter: "blur(28px) saturate(155%)",
   WebkitBackdropFilter: "blur(28px) saturate(155%)",
 
@@ -76,6 +77,7 @@ export const dateTimePill = {
   border: `1px solid ${colors.glassBorderStrong}`,
   borderRadius: "14px",
   bg: colors.glassStrong,
+  _dark: { boxShadow: shadows.card },
   boxShadow: "0 8px 22px rgba(124,58,237,.07), inset 0 1px 0 rgba(255,255,255,.96)",
   backdropFilter: "blur(16px) saturate(145%)",
   WebkitBackdropFilter: "blur(16px) saturate(145%)",

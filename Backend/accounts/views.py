@@ -1248,7 +1248,6 @@ class VerifyOTPView(APIView):
         otp_obj.is_verified = True
         otp_obj.save(update_fields=["is_verified"])
 
-
         ip = get_client_ip(request)
         user_agent = get_user_agent(request)
 

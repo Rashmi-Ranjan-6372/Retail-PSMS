@@ -1,12 +1,12 @@
 import { colors, shadows, borders } from "../../common/colors";
 import { radius, spacing } from "../../common/spacing";
 import transitions from "../../common/transitions";
-import { slideUp } from "../../common/animations";
+import { cardEntrance } from "./cardBase";
 
 const createStatCardStyle = ({
   accentColor = colors.primary,
   accentBackground = colors.primaryBg,
-  animationDelay = "0ms",
+  animationDelay,
 } = {}) => ({
   position: "relative",
   minW: 0,
@@ -21,11 +21,11 @@ const createStatCardStyle = ({
   WebkitBackdropFilter: "blur(18px)",
   p: { base: spacing.md, md: spacing.lg, "2xl": spacing.xl },
   transition: transitions.glassHover,
-  animation: `${slideUp} 450ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards`,
-  animationDelay,
+  ...cardEntrance(animationDelay),
   _dark: {
-    bg: `linear-gradient(145deg, ${accentColor}24 0%, rgba(37,38,32,.92) 88%)`,
-    "--stat-highlight": `color-mix(in srgb, ${accentColor} 35%, white)`,
+    bg: `linear-gradient(145deg, ${accentColor}24 0%, var(--app-surface) 88%)`,
+    _hover: { bg: colors.glassHover },
+    "--stat-highlight": `color-mix(in srgb, ${accentColor} 45%, white)`,
     // Keep the highlight near the icon so the label stays on a dark surface.
     _after: {
       top: 0,
@@ -35,8 +35,8 @@ const createStatCardStyle = ({
       borderRadius: 0,
       filter: "none",
       bg: `radial-gradient(ellipse at top right,
-        color-mix(in srgb, ${accentColor} 18%, white) 0%,
-        color-mix(in srgb, ${accentColor} 32%, rgba(255,255,255,.52)) 34%,
+        color-mix(in srgb, ${accentColor} 26%, transparent) 0%,
+        color-mix(in srgb, ${accentColor} 12%, transparent) 34%,
         transparent 92%)`,
     },
     borderColor: `${accentColor}35`,
@@ -119,7 +119,7 @@ export const getStatIconStyle = (accentColor, accentBackground) => ({
   boxShadow: `0 8px 18px ${accentColor}18, inset 0 1px 0 rgba(255,255,255,.9)`,
   _dark: {
     color: "var(--stat-highlight, white)",
-    background: "rgba(24, 27, 30, .88)",
+    background: `color-mix(in srgb, ${accentColor} 16%, var(--app-surface))`,
     borderColor: `${accentColor}35`,
     boxShadow: `0 8px 18px ${accentColor}18, inset 0 1px 0 rgba(255,255,255,.10)`,
   },
