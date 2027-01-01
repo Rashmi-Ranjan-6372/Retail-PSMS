@@ -879,6 +879,25 @@ class InventoryTests(TestCase):
             ],
         }
 
+    def test_receiving_uses_location_capacity_and_condition(self):
+        from racks.models import RackSettings, StorageLocation
+        RackSettings.objects.create(branch=self.source, enabled=True, require_location_on_receipt=True)
+        loc = StorageLocation.objects.create(branch=self.source, kind="rack", capacity=4, storage="cold")
+        data = self.purchase_input()
+        def receive():
+            return self.client.post("/inventory/purchases/", data, format="json")
+        self.assertEqual(receive().status_code, 400)
+        data["items"][0]["location"] = loc.pk
+        self.assertEqual(receive().status_code, 400)
+        data["items"][0]["storage"] = "cold"
+        self.assertEqual(receive().status_code, 400)
+        self.assertFalse(StockBatch.objects.filter(batch_no="B1").exists())
+        loc.capacity = 5
+        loc.save()
+        response = receive()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(loc.allocations.get().quantity, 5)
+
     def test_purchase_and_settlement(self):
         data = self.purchase_input()
         response = self.client.post("/inventory/purchases/", data, format="json")

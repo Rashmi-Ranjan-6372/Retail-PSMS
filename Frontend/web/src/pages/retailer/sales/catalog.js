@@ -13,10 +13,20 @@ const sum = (rows, key) => money(rows.reduce((n, row) => n + Math.round(row[key]
 const lines = row => row.items.map(item =>
   [item.product_name, item.batch_no, item.qty + " × " + money(item.unit_price)].join(" · ")).join("\n");
 
+export function returnLocations(record) {
+  return (record.rack_placements ?? []).map(({ original_code, destination_code, quantity, restocked }) => {
+    const source = original_code || "Unknown origin";
+    if (!restocked) return quantity + " · " + source + " → Not restocked";
+    if (!destination_code) return quantity + " · " + source + " → Unassigned";
+    if (source === destination_code) return quantity + " · Back to " + source;
+    return quantity + " · " + source + " → " + destination_code;
+  }).join(" | ");
+}
+
 export const salesPages = {
   "sales-list": {
     paymentMethods: Object.values(methodLabels), dateLabel: "Invoice date",
-    extraFields: ["date", "methods", "id", "created_at", "lines", "previous_dues", "combined_paid_at_checkout"],
+    extraFields: ["rack_picks", "date", "methods", "id", "created_at", "lines", "previous_dues", "combined_paid_at_checkout"],
     endpoint: ENDPOINTS.SALES, filename: "sales", action: "New sale",
     subtitle: "Select an invoice number to view or print the customer bill, or download a copy. Outstanding balances include return credits.",
     columns: { issuedAt: "Invoice date", invoice_no: "Invoice", customer_name: "Customer", branch_name: "Branch",
@@ -36,9 +46,9 @@ export const salesPages = {
     endpoint: ENDPOINTS.SALES_RETURNS, filename: "sales-returns", action: "Return items",
     subtitle: "Review customer returns, credits against invoices and recorded refunds.",
     columns: { date: "Return date", return_no: "Return", sales_no: "Invoice", branch_name: "Branch",
-      lines: "Items and batches", total_amount: "Value", replacement_invoice: "Replacement invoice", exchange_credit: "Exchange credit", refund_amount: "Refund", remarks: "Details", status: "Status" },
+      lines: "Items and batches", placement: "Return location", total_amount: "Value", replacement_invoice: "Replacement invoice", exchange_credit: "Exchange credit", refund_amount: "Refund", remarks: "Details", status: "Status" },
     currency: ["total_amount", "exchange_credit", "refund_amount"],
-    rows: records => records.map(row => ({ ...row, lines: lines(row), status: display(row.status) })),
+    rows: records => records.map(row => ({ ...row, lines: lines(row), placement: returnLocations(row) || "—", status: display(row.status) })),
     stats(records) {
       const posted = records.filter(row => row.status === "Completed");
       return [["Returns", records.length], ["Completed", posted.length], ["Return value", sum(posted, "total_amount")],
@@ -119,6 +129,18 @@ export function quantityLimit(product, line) {
   return line?.sellAs === "strip" ? product.fullStrips || 0 : product.available;
 }
 
+export function picksFor(batch, quantity) {
+  if (!batch.pick_locations) return undefined;
+  const picks = [];
+  for (const { code, qty } of batch.pick_locations) {
+    const units = Math.min(quantity, qty);
+    picks.push({ code, qty: units });
+    quantity -= units;
+    if (!quantity) break;
+  }
+  return picks;
+}
+
 export function allocateLine(line, products) {
   const product = products.get(line.product);
   const quantity = Number(line.qty);
@@ -146,7 +168,10 @@ export function checkoutTotal(allocations, discount) {
 export function checkoutItems(allocations) {
   return allocations.map(({ product, qty, parts }) => ({
     product: String(product.id).split(":")[0], qty, loose_sale_allowed: Boolean(product.batches[0].loose_sale_allowed),
-    expected: parts.map(({ batch, units }) => ({ batch: batch.id, qty: units, sale_price: batch.sale_price })),
+    expected: parts.map(({ batch, units }) => ({
+      batch: batch.id, qty: units, sale_price: batch.sale_price,
+      ...(batch.pick_locations && { picks: picksFor(batch, units) }),
+    })),
   }));
 }
 

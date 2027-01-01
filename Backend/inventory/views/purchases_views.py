@@ -73,6 +73,10 @@ class NewProductInput(serializers.Serializer):
 
 
 class PurchaseLine(serializers.Serializer):
+    location = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    storage = serializers.ChoiceField(
+        choices=["room", "cold", "restricted"], required=False
+    )
     product = serializers.IntegerField(min_value=1, required=False)
     new_product = NewProductInput(required=False)
     loose_sale_allowed = serializers.BooleanField(default=False)
@@ -608,15 +612,31 @@ class InvoiceUploadView(APIView):
         except signing.BadSignature:
             return Response({"detail": "Invalid or expired upload link."}, status=403)
 
-        scans = InvoiceScan.objects.filter(pk=scan_id, expires_at__gt=timezone.now(), claimed=False)
+        scans = InvoiceScan.objects.filter(
+            pk=scan_id, expires_at__gt=timezone.now(), claimed=False
+        )
         if not scans.exists():
-            return Response({"detail": "This link expired or was already used."}, status=410)
+            return Response(
+                {"detail": "This link expired or was already used."}, status=410
+            )
         pages = request.FILES.getlist("pages")
-        if not pages or len(pages) > MAX_PAGES or sum(page.size for page in pages) > MAX_BYTES:
-            return Response({"detail": "Upload up to five pages, 15 MB combined."}, status=400)
+        if (
+            not pages
+            or len(pages) > MAX_PAGES
+            or sum(page.size for page in pages) > MAX_BYTES
+        ):
+            return Response(
+                {"detail": "Upload up to five pages, 15 MB combined."}, status=400
+            )
         with transaction.atomic():
-            if not scans.update(claimed=True, result=PENDING, expires_at=timezone.now() + timedelta(minutes=15)):
-                return Response({"detail": "This link expired or was already used."}, status=410)
+            if not scans.update(
+                claimed=True,
+                result=PENDING,
+                expires_at=timezone.now() + timedelta(minutes=15),
+            ):
+                return Response(
+                    {"detail": "This link expired or was already used."}, status=410
+                )
             for page in pages:
                 SupplierInvoiceFile.objects.create(
                     scan_id=scan_id, filename=page.name, content=page.read()

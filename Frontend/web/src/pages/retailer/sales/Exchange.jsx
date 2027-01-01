@@ -1,3 +1,4 @@
+import PickLocations from "./PickLocations";
 import { Alert, Flex, Stack, Text } from "@chakra-ui/react";
 import { TextInput } from "../../../components/common";
 import SearchableSelect from "../../../components/common/inputs/SearchableSelect";
@@ -26,8 +27,9 @@ export function ExchangeReview({ review, sale, product }) {
     <Text fontWeight="bold">{sale.invoice_no} · {sale.customer_name || "Walk-in"} · {sale.branch_name}</Text>
     <Text>Return {review.qty} × {item.product_name} · Batch {item.batch_no} · {review.restock ? "Restock" : "Do not restock"}</Text>
     <Text fontWeight="bold">Replacement · {product.name}</Text>
-    {review.batches.map(batch => <Flex key={batch.id} justify="space-between" gap={2}>
+    {review.batches.map(batch => <Flex key={batch.id} wrap="wrap" justify="space-between" gap={2}>
       <Text>Batch {batch.name}</Text><Text>{batch.qty} × {money(batch.price)}</Text>
+      <PickLocations picks={batch.picks} unit={product.batches[0].loose_sale_allowed ? "piece" : "pack"} />
     </Flex>)}
     <Stack borderTopWidth="1px" pt={3}>
       {[["Return value", review.value], ["Applied to original balance", review.debt_reduction],

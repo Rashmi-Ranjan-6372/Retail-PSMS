@@ -23,7 +23,10 @@ const tableContainer = {
 export default tableContainer;
 
 // Keep sort controls accessible when each row switches to labeled fields.
-export function responsiveTableContainer(columnCount) {
+export function responsiveTableContainer(columnCount, containerName) {
+  const compact = containerName
+    ? `@container ${containerName} (width < ${Math.max(600, columnCount * 124)}px)`
+    : "@media screen and (width < 600px)";
   return {
     ...tableContainer,
     "& th button svg": { flexShrink: 0 },
@@ -37,7 +40,8 @@ export function responsiveTableContainer(columnCount) {
       "& th": { fontSize: "12px", letterSpacing: "normal" },
       "& th button svg": { ml: 1 },
     },
-    "@media screen and (width < 600px)": {
+    [compact]: {
+      "& > table": { minW: 0 },
       "& > table, & > table > thead, & > table > tbody": { display: "block" },
       "& thead tr": { display: "flex", flexWrap: "wrap", p: 2, gap: 1 },
       "& thead th": {

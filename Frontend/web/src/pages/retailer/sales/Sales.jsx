@@ -1,3 +1,4 @@
+import { Box, Text } from "@chakra-ui/react";
 import DueAmount from "../../../components/common/typography/DueAmount";
 import InsightLinks from "../../shared/insights/InsightLinks";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -8,7 +9,20 @@ import PlanSummary from "../inventory/PlanSummary";
 import { salesPages } from "./catalog";
 import SalesAction, { Entry } from "./SalesAction";
 
-const invoices = { ...salesPages["sales-list"], cells: { outstanding: ({ row }) => <DueAmount amount={row.outstanding} />, issuedAt: DateTimeCell, invoice_no: InvoiceButton } };
+function InvoiceWithPicks({ row }) {
+  return <>
+    <InvoiceButton row={row} />
+    {!!row.rack_picks?.length && <Box as="details" fontSize="xs" mt={1} sx={{ "@media print": { display: "none" } }}>
+      <Box as="summary" cursor="pointer" fontWeight="semibold">Pick locations</Box>
+      {row.rack_picks.map((pick, index) => <Box key={index} my={1} whiteSpace="normal">
+        <Text>{pick.product} · {pick.batch}</Text>
+        <Text fontWeight="semibold">{pick.code} × {pick.qty}</Text>
+      </Box>)}
+    </Box>}
+  </>;
+}
+
+const invoices = { ...salesPages["sales-list"], cells: { outstanding: ({ row }) => <DueAmount amount={row.outstanding} />, issuedAt: DateTimeCell, invoice_no: InvoiceWithPicks } };
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 const timeFormatter = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });

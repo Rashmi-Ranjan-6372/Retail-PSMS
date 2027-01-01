@@ -1,5 +1,6 @@
 import {
   FaTachometerAlt,
+  FaThLarge,
   FaWarehouse,
   FaBoxes,
   FaChartBar,
@@ -32,6 +33,12 @@ const staffSidebar = [
         label: "Stock Batches",
         icon: FaBoxes,
         path: "/inventory/batches",
+      },
+      {
+        id: "rack-management",
+        label: "Rack Management",
+        icon: FaThLarge,
+        path: "/inventory/racks",
       },
     ],
   },

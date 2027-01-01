@@ -1,5 +1,6 @@
 
 from rest_framework import serializers
+from racks.picking import pick_locations
 
 from django.utils import timezone
 from django.core.exceptions import ValidationError as ModelValidationError
@@ -8,6 +9,13 @@ from inventory.models.stock_batch_models import StockBatch
 
 
 class StockBatchSerializer(serializers.ModelSerializer):
+
+    pick_locations = serializers.SerializerMethodField()
+
+    def get_pick_locations(self, batch):
+        if hasattr(batch, "pos_allocations"):
+            return pick_locations(batch, batch.available_qty)
+        return None
 
     branch_name = serializers.CharField(source="branch.name", read_only=True, allow_null=True)
     product_active = serializers.BooleanField(source="product.is_active", read_only=True)

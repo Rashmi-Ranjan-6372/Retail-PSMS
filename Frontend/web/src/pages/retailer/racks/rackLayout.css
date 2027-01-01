@@ -1,0 +1,86 @@
+.rack-page {
+  container: rack-page / inline-size;
+}
+
+.rack-page .rack-tabs,
+.rack-page .rack-summary,
+.rack-page .rack-map {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+.rack-tabs { --columns: 6; }
+.rack-summary { --columns: 4; }
+.rack-map { --columns: 4; }
+.rack-page .rack-map { gap: 1rem; }
+.rack-page :is(.rack-tabs, .rack-summary, .rack-map) > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rack-page .rack-tabs button { min-height: 44px; }
+.rack-page .rack-filters button {
+  min-height: 36px;
+  height: auto;
+  white-space: normal;
+  padding-block: 6px;
+}
+@container rack-page (width < 84rem) {
+  .rack-page .rack-map { gap: 0.75rem; }
+  .rack-page :is(.rack-map, .rack-summary) > * { padding: 0.75rem; }
+}
+@container rack-page (55rem <= width < 84rem) {
+  .rack-page .rack-map { gap: 8px; }
+  .rack-page .rack-map > * { padding: 8px; font-size: 13px; }
+  .rack-map .rack-totals { font-size: 12px; padding-block: 5px; }
+  .rack-map .rack-shelf { padding: 6px; }
+  .rack-map .rack-shelf > button { gap: 4px; }
+  .rack-map .rack-shelf-title { font-size: 12px; gap: 4px; }
+  .rack-map .rack-bins {
+    grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .rack-map .rack-bins button {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 12px;
+    padding-inline: 2px;
+    gap: 2px;
+  }
+  .rack-map .rack-bins button > span { max-width: 100%; white-space: normal; }
+}
+@container rack-page (width < 55rem) {
+  .rack-map { --columns: 2; }
+}
+@container rack-page (width < 62rem) {
+  .rack-tabs { --columns: 3; }
+  .rack-page .rack-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rack-page .rack-filters button { min-height: 44px; }
+}
+@container rack-page (width < 52rem) {
+  .rack-summary { --columns: 2; }
+  .rack-page .rack-search {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .rack-page .rack-add { margin-inline-start: auto; }
+}
+@container rack-page (width < 39rem) {
+  .rack-map { --columns: 1; }
+  .rack-tabs { --columns: 2; }
+  .rack-page .rack-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .rack-page :is(.rack-map, .rack-filters, .rack-controls) button { min-height: 44px; }
+  .rack-page .rack-drag-tip { display: none; }
+}
+
+.rack-page .rack-map [data-located="true"] {
+  box-shadow: inset 0 0 0 3px var(--app-text-accent, #0d9488);
+  outline: 2px solid var(--app-text-accent, #0d9488);
+  outline-offset: 2px;
+}

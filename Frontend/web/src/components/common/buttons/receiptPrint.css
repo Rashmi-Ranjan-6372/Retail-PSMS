@@ -1,0 +1,42 @@
+.receipt-feed {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: rgb(5 18 25 / 46%);
+  backdrop-filter: blur(3px);
+}
+
+.receipt-feed-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(260px, 90vw);
+  padding: 24px;
+  background: #122e32;
+  border: 1px solid #326063;
+  border-radius: 22px;
+  box-shadow: 0 16px 52px #00171855;
+  color: white;
+}
+
+.receipt-feed-card small {
+  color: #9cece3;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-feed-paper {
+  animation: feed-receipt 800ms ease-out both;
+}
+
+@keyframes feed-receipt {
+  0% { transform: translateY(-82px); }
+  35%, 42% { transform: translateY(-47px); }
+  70%, 76% { transform: translateY(-18px); }
+  100% { transform: translateY(0); }
+}
+
+@media print, (prefers-reduced-motion: reduce) {
+  .receipt-feed { display: none !important; }
+}

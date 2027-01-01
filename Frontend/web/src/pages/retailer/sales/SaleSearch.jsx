@@ -1,3 +1,4 @@
+import PickLocations from "./PickLocations";
 import { useId, useState } from "react";
 import MatchText from "../../../components/common/search/MatchText";
 import { Box, Text } from "@chakra-ui/react";
@@ -74,6 +75,9 @@ export function SaleSearch({ name, label, placeholder, rows, title, query, onCha
         bg={i === index ? "var(--app-primary-bg)" : undefined} _hover={{ bg: "var(--app-primary-bg)" }}
         onMouseDown={event => event.preventDefault()} onClick={() => select(row)}>
         {quickAdd ? <MatchText query={query}>{title(row)}</MatchText> : title(row)}
+        {quickAdd && row.batches?.[0]?.pick_locations && <PickLocations
+          label={"First batch " + row.batches[0].batch_no} picks={row.batches[0].pick_locations}
+          unit={row.batches[0].loose_sale_allowed ? "piece" : "pack"} />}
       </Box>)}
       {!rows.length && <Text p={2} role="status" fontSize="sm">{emptyText || "No matching " + noun}</Text>}
     </Box>}

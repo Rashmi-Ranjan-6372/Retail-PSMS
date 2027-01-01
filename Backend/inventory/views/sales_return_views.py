@@ -40,7 +40,7 @@ class SalesReturnBaseView(BranchFilterMixin):
         "sales",
         "replacement_sale",
         "created_by",
-    ).prefetch_related("items__product", "items__batch")
+    ).prefetch_related("items__product", "items__batch", "rack_placements")
 
     serializer_class = SalesReturnSerializer
 

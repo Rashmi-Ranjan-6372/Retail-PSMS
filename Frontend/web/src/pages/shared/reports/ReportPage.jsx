@@ -7,7 +7,8 @@ import { restoreReportFilters } from "../../../utils/reporting";
 import SavedFilters from "../../../components/common/workspace/SavedFilters";
 import { Fragment, useEffect, useState } from "react";
 import { Box, Button, Flex } from "@chakra-ui/react";
-import { FaFileExport, FaPrint } from "react-icons/fa";
+import ReceiptPrintButton from "../../../components/common/buttons/ReceiptPrintButton";
+import { FaFileExport } from "react-icons/fa";
 import {
   Alert,
   DataTable,
@@ -156,15 +157,15 @@ function ReportContent({
     <Box minW={0}>
       {!embedded && <PageNavigation fallback={fallback} />}
       <ReportHeader title={embedded ? undefined : title} subtitle={report.subtitle}>
-        <Button
-          leftIcon={<FaPrint />}
+        <ReceiptPrintButton
+          animate={report.filename === "receipts"}
+          reference="Receipts report"
           variant="outline"
           colorScheme="teal"
-          onClick={() => window.print()}
           isDisabled={!matches.length}
         >
           Print Report
-        </Button>
+        </ReceiptPrintButton>
         <Button
           leftIcon={<FaFileExport />}
           variant="outline"

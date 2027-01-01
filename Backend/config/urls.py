@@ -10,6 +10,7 @@ urlpatterns = [
     path('branches/', include('branches.urls')),
     path('masters/', include('masters.urls')),
     path('inventory/', include('inventory.urls')),
+    path('racks/', include('racks.urls')),
     path('reports/', include('reports.urls')),
     path('settings/', include('settings.urls')),
     path('backups/', include('backups.urls')),

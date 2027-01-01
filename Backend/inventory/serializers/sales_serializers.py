@@ -121,7 +121,13 @@ class SalesSerializer(serializers.ModelSerializer):
 
         return super().create(validated_data)
 
+class PickPreview(serializers.Serializer):
+    code = serializers.CharField(allow_null=True, max_length=74)
+    qty = serializers.IntegerField(min_value=1)
+
+
 class BatchPreview(serializers.Serializer):
+    picks = PickPreview(many=True, required=False)
     batch = serializers.IntegerField(min_value=1)
     qty = serializers.IntegerField(min_value=1)
     sale_price = serializers.DecimalField(max_digits=10, decimal_places=2)

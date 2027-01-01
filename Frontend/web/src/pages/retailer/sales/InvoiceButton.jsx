@@ -1,10 +1,11 @@
+import ReceiptPrintButton from "../../../components/common/buttons/ReceiptPrintButton";
 import DownloadButton from "../../../components/common/buttons/DownloadButton";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Flex, Select, Stack, Text } from "@chakra-ui/react";
-import { FaEye, FaPrint } from "react-icons/fa";
+import { FaEye } from "react-icons/fa";
 import api from "../../../api/api";
 import defaultLogo from "../../../assets/pharmacy-icons/pharmacy-logo.svg?inline";
 import { ENDPOINTS } from "../../../api/endpoints";
@@ -84,8 +85,8 @@ export function SaleBill({ saleId }) {
         <option value="80">Thermal 80 mm</option>
         <option value="58">Thermal 58 mm</option>
       </Select>
-      <AccentButton sx={formButton} leftIcon={<FaPrint />} onClick={() => window.print()}
-        isDisabled={!bill || !logoReady}>Print / Save PDF</AccentButton>
+      <ReceiptPrintButton component={AccentButton} sx={formButton} reference={bill?.invoice_no}
+        isDisabled={!bill || !logoReady}>Print / Save PDF</ReceiptPrintButton>
     </Flex>
     {failed ? <Alert status="error" flexWrap="wrap" gap={2}>
       <Text>Could not load this bill. Retry here without repeating checkout.</Text>

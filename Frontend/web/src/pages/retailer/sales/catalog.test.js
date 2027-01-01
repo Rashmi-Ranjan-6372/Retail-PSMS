@@ -202,3 +202,28 @@ test("exchange credit is not counted as newly collected money", () => {
   assert.equal(rows[0].method, "Exchange credit, Cash");
   assert.equal(page.stats(rows)[2][1], money(1));
 });
+
+test("sales returns show original locations, relocation and unassigned quantities", () => {
+  const [row] = salesPages["sales-returns"].rows([{ items: [], status: "COMPLETED", rack_placements: [
+    { original_code: "R-1", destination_code: "R-1", quantity: 2, restocked: true },
+    { original_code: "R-2", destination_code: "R-3", quantity: 1, restocked: true },
+    { original_code: "R-4", destination_code: "", quantity: 1, restocked: true },
+    { original_code: "R-5", destination_code: "", quantity: 3, restocked: false },
+  ] }]);
+  assert.equal(row.placement, "2 · Back to R-1 | 1 · R-2 → R-3 | 1 · R-4 → Unassigned | 3 · R-5 → Not restocked");
+});
+
+test("checkout picks follow FEFO, split locations and unassigned stock", () => {
+  const base = { product: 1, product_name: "Test", branch: 2, available_qty: 4, sale_price: "8.00" };
+  const products = stockByProduct([
+    { ...base, id: 1, expiry_date: "2028-02-01", pick_locations: [{ code: "R-3", qty: 4 }] },
+    { ...base, id: 2, expiry_date: "2028-01-01", pick_locations: [
+      { code: "R-1", qty: 2 }, { code: "R-2", qty: 1 }, { code: null, qty: 1 },
+    ] },
+  ], "2", "2027-01-01");
+  const [item] = checkoutItems([allocateLine({ product: "1", qty: "6" }, products)]);
+  assert.deepEqual(item.expected.map(part => part.picks), [
+    [{ code: "R-1", qty: 2 }, { code: "R-2", qty: 1 }, { code: null, qty: 1 }],
+    [{ code: "R-3", qty: 2 }],
+  ]);
+});

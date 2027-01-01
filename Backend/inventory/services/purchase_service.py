@@ -182,6 +182,8 @@ def validate_purchase_item(item, retailer, branch):
 
     return {
         "product": product,
+        "location": item.get("location"),
+        "storage": item.get("storage", "room"),
         "units_per_pack": units_per_pack,
         "loose_sale_allowed": loose_sale,
         "qty": qty,
@@ -289,7 +291,9 @@ def validate_duplicate_batch_items(validated_items):
         existing = batch_items[key]
 
         if (
-            existing["units_per_pack"] != item["units_per_pack"]
+            existing.get("location") != item.get("location")
+            or existing.get("storage") != item.get("storage")
+            or existing["units_per_pack"] != item["units_per_pack"]
             or existing["loose_sale_allowed"] != item["loose_sale_allowed"]
             or existing["expiry_date"] != item["expiry_date"]
             or existing["manufacture_date"] != item["manufacture_date"]
@@ -561,6 +565,8 @@ def create_purchase(
         # CALCULATE PURCHASE TOTAL
         # =============================================
 
+        from racks.services import place_receipt
+        place_receipt(batch, item["location"], item["storage"], total_qty, created_by, purchase.pk)
         total_amount += item_total
 
         if total_amount >= Decimal("10000000000"):

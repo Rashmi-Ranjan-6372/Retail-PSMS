@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "branches",
     "masters",
     "inventory",
+    "racks",
     "reports.apps.ReportsConfig",
     "settings.apps.SettingsConfig",
     "backups",

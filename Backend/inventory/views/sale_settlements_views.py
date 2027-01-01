@@ -12,6 +12,8 @@ from rest_framework.views import APIView
 from accounts.permissions import IsAdmin
 from branches.mixins import BranchFilterMixin
 from inventory.access import check_inventory_write
+from racks.returns import place_return
+from racks.picking import pick_locations
 from inventory.models import (
     Receipt,
     Sales,
@@ -232,6 +234,13 @@ class PostSalesReturnView(InvoiceAction):
                 expiry_date=batch.expiry_date,
                 available_after=batch.available_qty,
             )
+        place_return(
+            record=record,
+            batch=batch,
+            quantity=qty,
+            previous=returned,
+            restock=data["restock"],
+        )
         return record
 
 
@@ -279,6 +288,7 @@ def exchange_quote(sale, data, amount, available, returned):
             {
                 "id": part["batch"],
                 "name": batches[part["batch"]].batch_no,
+                "picks": pick_locations(batches[part["batch"]], part["qty"]),
                 "qty": part["qty"],
                 "price": str(part["sale_price"]),
             }

@@ -1,3 +1,6 @@
+import { ReceiptLocation } from "../racks/RackTools";
+import { receivingOptions } from "../racks/rackApi";
+import { receiptPlan } from "../racks/storage";
 import { useCreateAction } from "../../../components/common/workspace/actions";
 import PriceHistory from "./PriceHistory";
 import { responsiveForm, fieldGrid, formActions } from "../../../styles/components/forms";
@@ -68,7 +71,7 @@ const ProductPicker = memo(function ProductPicker({ index, products, value, setL
 
 // Editing one line leaves the other rows and their inputs untouched.
 const InvoiceLine = memo(function InvoiceLine({
-  line, index: i, canRemove, branch, supplier, products, setLines, scan, today, setReviewed, createProduct,
+  plan, required, line, index: i, canRemove, branch, supplier, products, setLines, scan, today, setReviewed, createProduct,
 }) {
   const salePrice = packSalePrice(line);
 
@@ -145,6 +148,7 @@ const InvoiceLine = memo(function InvoiceLine({
           {line.loose_sale_allowed === "true" &&
             <TextInput label="Pieces per pack" type="number" min={2} max={10000} step={1} {...lineField(i, "units_per_pack")} />}
         </Grid>
+        <ReceiptLocation branch={branch} plan={plan} required={required} line={line} update={changes => updateLine(i, changes)} />
         {branch && line.product && <PriceHistory key={branch + "/" + line.product} line={line} branch={branch} supplier={supplier} />}
         {line.loose_sale_allowed === "true" && Number(line.units_per_pack) >= 2 && <Text fontSize="sm">
           Receive {(Number(line.qty) + Number(line.free_qty)) * Number(line.units_per_pack)} pieces
@@ -193,7 +197,7 @@ function SupplierReview({ scan, form, field, suppliers, createSupplier }) {
   );
 }
 
-function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct, createSupplier }) {
+function Invoice({ plans, required, duplicate, mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct, createSupplier }) {
   const navigate = useNavigate();
   const [today] = useState(() => localDay(Date.now()));
   const suppliers = options.suppliers.filter(s => s.branches.includes(Number(form.branch)));
@@ -259,7 +263,7 @@ function Invoice({ duplicate, mode, options, form, field, lines, setLines, scan,
     </Alert>}
     {!scan && form.branch && !suppliers.length && <Alert status="warning">No active supplier is assigned to this branch.</Alert>}
     {lines.map((line, index) => (
-      <InvoiceLine key={index} branch={form.branch} supplier={form.supplier} line={line} index={index} canRemove={lines.length > 1}
+      <InvoiceLine plan={plans[index]} required={required} key={index} branch={form.branch} supplier={form.supplier} line={line} index={index} canRemove={lines.length > 1}
         {...{ products, setLines, scan, today, setReviewed, createProduct }} />
     ))}
     <Flex align="center" justify="space-between" wrap="wrap" gap={2}>
@@ -290,6 +294,23 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
   const [lines, setLines] = useState([blankLine]);
   const [form, setForm] = useState(payment || purchase ? { payment_method: "CASH" } : { return_condition: "GOOD" });
   const [error, setError] = useState("");
+  const [rackData, setRackData] = useState(null);
+  useEffect(() => {
+    if (!purchase || !form.branch) return;
+    const controller = new AbortController();
+    receivingOptions(form.branch, controller.signal).then(data => {
+      if (!controller.signal.aborted) setRackData(data);
+    }).catch(err => {
+      if (!controller.signal.aborted) {
+        setRackData({ branch: form.branch });
+        setError(errorText(err));
+      }
+    });
+    return () => controller.abort();
+  }, [purchase, form.branch]);
+  const receiving = rackData?.branch === form.branch ? rackData : null;
+  const plans = useMemo(() => receiptPlan(receiving, lines), [receiving, lines]);
+  const required = receiving?.settings?.require_location_on_receipt;
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   useEffect(() => {
@@ -346,6 +367,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
         setForm(prev => ({ ...prev, supplierDraft: { ...prev.supplierDraft, [name]: value } }));
         return;
       }
+      if (name === "branch") setLines(rows => rows.map(row => ({ ...row, location: undefined })));
       setForm(prev => ({ ...prev, [name]: value, ...(name === "branch" && { supplier: "" }),
         ...(name === "payment" && { amount: "" }), ...(name === "batch" && { qty: "" }) }));
     },
@@ -385,7 +407,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
     };
   }, [checkParams]);
 
-  const blocked = Boolean(duplicate) || choosingMode || waitingForInvoice || !options || (requiresReview && (!reviewed || mismatch)) || (purchase ? !form.supplier : payment ? !bill : !batch);
+  const blocked = (purchase && form.branch && !receiving) || Boolean(duplicate) || choosingMode || waitingForInvoice || !options || (requiresReview && (!reviewed || mismatch)) || (purchase ? !form.supplier : payment ? !bill : !batch);
 
   async function submit(event) {
     event.preventDefault();
@@ -395,6 +417,9 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
     try {
       const endpoint = purchase ? report.endpoint : payment ? ENDPOINTS.PAYMENT_TRANSACTIONS : ENDPOINTS.POST_PURCHASE_RETURN;
       const data = purchase ? purchasePayload(form, lines, reviewId, reviewed) : form;
+      if (purchase) data.items.forEach((item, index) => {
+        item.location = plans[index]?.selected?.id ?? null;
+      });
       await api.post(endpoint, data);
       toast({ status: "success", title: purchase ? "Stock received" : payment ? "Payment recorded" : "Stock returned" });
       onSaved?.();
@@ -474,7 +499,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
       </PageHeader>
       {!options && !error && <Text role="status">Loading invoice…</Text>}
       {options && <Stack sx={responsiveForm} as="form" spacing={5} onSubmit={submit} onChangeCapture={() => setReviewed(false)}>
-        <Invoice duplicate={duplicate} createSupplier={() => setAddingSupplier(true)}
+        <Invoice plans={plans} required={required} duplicate={duplicate} createSupplier={() => setAddingSupplier(true)}
           {...{ mode, options, form, field, lines, setLines, scan, reviewed, setReviewed, createProduct }} />
         <Flex sx={formActions}>
           <Box flex="1 1 14rem" minW={0}>
@@ -512,7 +537,7 @@ export function PurchaseForm({ branchId, report, onSaved, close, reviewId }) {
         onChangeCapture={() => setReviewed(false)} spacing={4}>
         {!error && !options && <Text>Loading options…</Text>}
         {options && choosingMode && <EntryChoices onSelect={setMode} />}
-        {options && purchase && mode && <Invoice duplicate={duplicate} {...{
+        {options && purchase && mode && <Invoice plans={plans} required={required} duplicate={duplicate} {...{
           mode, options, form, field, lines, setLines, reviewed, setReviewed, createProduct,
         }} />}
         {options?.bills && (options.bills.length ? <>

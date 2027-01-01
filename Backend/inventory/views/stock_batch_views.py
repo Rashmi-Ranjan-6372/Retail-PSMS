@@ -1,4 +1,5 @@
 from django.db import transaction
+from racks.picking import with_pick_locations
 
 from rest_framework.generics import (
     ListCreateAPIView,
@@ -89,7 +90,7 @@ class StockBatchListCreateView(
     def get_queryset(self):
         queryset = super().get_queryset()
         if self.request.query_params.get("sellable") == "true":
-            return sellable_batches(queryset)
+            return with_pick_locations(sellable_batches(queryset))
         return queryset
 
     @transaction.atomic

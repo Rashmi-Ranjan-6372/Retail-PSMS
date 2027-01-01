@@ -113,6 +113,7 @@
         { "id": "stock-overview", "label": "Stock Overview", "path": "/inventory/overview" },
         { "id": "stock-transactions", "label": "Stock Transactions", "path": "/inventory/transactions" },
         { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" },
+        { "id": "rack-management", "label": "Rack Management", "path": "/inventory/racks" },
         { "id": "stock-adjustments", "label": "Stock Adjustments", "path": "/inventory/adjustments" },
         { "id": "stock-transfers", "label": "Stock Transfers", "path": "/inventory/transfers" },
         { "id": "expiry-damages", "label": "Expiry & Damage Management", "path": "/inventory/expiry-damages" }
@@ -261,6 +262,7 @@
         { "id": "stock-overview", "label": "Stock Overview", "path": "/inventory/overview" },
         { "id": "stock-transactions", "label": "Stock Transactions", "path": "/inventory/transactions" },
         { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" },
+        { "id": "rack-management", "label": "Rack Management", "path": "/inventory/racks" },
         { "id": "stock-adjustments", "label": "Stock Adjustments", "path": "/inventory/adjustments" },
         { "id": "stock-transfers", "label": "Stock Transfers", "path": "/inventory/transfers" },
         { "id": "expiry-damages", "label": "Expiry & Damage Management", "path": "/inventory/expiry-damages" }
@@ -417,7 +419,8 @@
       "label": "Inventory",
       "children": [
         { "id": "view-stock", "label": "View Stock", "path": "/inventory/view-stock" },
-        { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" }
+        { "id": "stock-batches", "label": "Stock Batches", "path": "/inventory/batches" },
+        { "id": "rack-management", "label": "Rack Management", "path": "/inventory/racks" }
       ]
     },
     {

@@ -1,6 +1,7 @@
 import { supportMenu } from "../support/menu";
 import {
   FaTachometerAlt,
+  FaThLarge,
   FaBoxes,
   FaCapsules,
   FaTruck,
@@ -129,6 +130,12 @@ const adminSidebar = [
         label: "Stock Batches",
         icon: FaBoxes,
         path: "/inventory/batches",
+      },
+      {
+        id: "rack-management",
+        label: "Rack Management",
+        icon: FaThLarge,
+        path: "/inventory/racks",
       },
       {
         id: "stock-adjustments",

@@ -6,9 +6,14 @@ import { inventoryMenu } from "../navigation/adminSidebar";
 const operationsPage = lazy(() => import("../inventory/Operations"));
 const inventoryPage = lazy(() => import("../inventory/Inventory"));
 
+const inventoryPages = {
+  operations: operationsPage,
+  "rack-management": lazy(() => import("../racks/RackManagement")),
+};
+
 export const inventoryRoutes = inventoryMenu.map(({ path, id, label }) => ({
-  path, component: id === "operations" ? operationsPage : inventoryPage, props: { section: id, title: label },
-  roles: [ROLES.ADMIN, ROLES.SUPER_ADMIN],
+  path, component: inventoryPages[id] ?? inventoryPage, props: { section: id, title: label },
+  roles: [ROLES.ADMIN, ROLES.SUPER_ADMIN, ...(id === "rack-management" ? [ROLES.STAFF] : [])],
 }));
 
 // Keep existing bookmarks pointing to the expired batches tab.

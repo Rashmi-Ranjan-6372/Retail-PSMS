@@ -27,7 +27,9 @@ import { errorText } from "../../shared/records/errorText";
 import { allRecords } from "../inventory/inventoryApi";
 import { list } from "../masters/masterApi";
 import CustomerSearch, { ProductSearch } from "./SaleSearch";
-import { estimatedProfit, addProduct, allocateLine, checkoutItems, checkoutMobile, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, quantityLimit, stockByProduct } from "./catalog";
+import ScanButton from "../racks/ScanButton";
+import PickLocations from "./PickLocations";
+import { picksFor, returnLocations, estimatedProfit, addProduct, allocateLine, checkoutItems, checkoutMobile, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, quantityLimit, stockByProduct } from "./catalog";
 
 const byId = (rows, id) => rows?.find(row => String(row.id) === id);
 const price = { type: "number", min: 0, step: "0.01" };
@@ -56,6 +58,18 @@ function PaymentMethod({ field }) {
     <option value="CASH">Cash</option><option value="UPI">UPI</option>
     <option value="CARD">Card</option><option value="BANK_TRANSFER">Bank transfer</option>
   </SelectInput>;
+}
+
+function VerifyPick({ branch, picks }) {
+  const [checked, setChecked] = useState([]);
+  const codes = picks.map(pick => pick.code).filter(Boolean);
+  return <Flex align="center" gap={2} wrap="wrap">
+    {checked.length < codes.length && <ScanButton label="Verify pick" branch={branch} onSelect={row => {
+      if (!codes.includes(row.full_code)) return "Wrong location. Scan one of the listed picking locations.";
+      setChecked(previous => [...new Set([...previous, row.full_code])]);
+    }} />}
+    {checked.length > 0 && <Text role="status">Verified · {checked.join(", ")}</Text>}
+  </Flex>;
 }
 
 function Checkout({ added, setAdded, options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect, children }) {
@@ -180,6 +194,9 @@ function Checkout({ added, setAdded, options, form, field, lines, setLines, quer
                 <Text>Batch {batch.batch_no}</Text>
                 <Text>Expires {batch.expiry_date}</Text>
                 <Text fontWeight="semibold">{strip ? units / product.stripSize : units} × {money(strip ? Math.round(Number(batch.sale_price) * 100) * product.stripSize / 100 : batch.sale_price)} per {unit}</Text>
+                <PickLocations picks={picksFor(batch, units)} unit={product.stripSize ? "tablet" : unit} />
+                {picksFor(batch, units)?.some(pick => pick.code) && <VerifyPick
+                  branch={form.branch} picks={picksFor(batch, units)} key={JSON.stringify(picksFor(batch, units))} />}
               </Flex>)}
               {!parts.length && <Alert status="error">Enter a whole quantity from 1 to {limit}.</Alert>}
             </Stack>
@@ -393,13 +410,14 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
           setSaving(false);
           return;
         }
-        toast({ status: "success", title: "Exchange saved · " + data.replacement_invoice });
+        toast({ status: "success", description: returnLocations(data), duration: 9000, isClosable: true, title: "Exchange saved · " + data.replacement_invoice });
         navigate("/sales/" + data.replacement_sale + "/bill");
         return;
       }
       const { data } = await api.post(checkout ? ENDPOINTS.SALES : receipt ? ENDPOINTS.COLLECT_RECEIPT : ENDPOINTS.POST_SALES_RETURN, payload);
       toast({ status: "success",
-        description: checkout && data.customer_created ? "New customer saved in Masters → Customers." : undefined,
+        description: checkout && data.customer_created ? "New customer saved in Masters → Customers." : returnLocations(data) || undefined,
+        ...(data.rack_placements?.length && { duration: 9000, isClosable: true }),
         title: checkout ? "Sale saved · " + data.data.invoice_no
         : receipt ? "Receipt saved · " + data.receipt_no : "Return saved · Refund " + money(data.refund_amount) });
       if (checkout) {

@@ -2,6 +2,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.db import transaction
 
+from racks.services import deduct_sale_allocations
+
 from inventory.models.sales_item_models import SalesItem
 from inventory.models.stock_batch_models import StockBatch
 
@@ -177,6 +179,7 @@ class LooseSaleService:
 
         # Deduct sold quantity and free quantity.
 
+        deduct_sale_allocations(batch=batch, quantity=total_quantity, sale=sales, user=created_by or sales.created_by)
         batch.available_qty -= total_quantity
         batch.quantity -= total_quantity
 

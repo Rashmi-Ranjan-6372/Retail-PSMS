@@ -8,7 +8,15 @@ from inventory.serializers.sales_return_item_serializers import (
 )
 
 
+class PlacementSerializer(serializers.Serializer):
+    original_code = serializers.CharField()
+    destination_code = serializers.CharField()
+    quantity = serializers.IntegerField()
+    restocked = serializers.BooleanField()
+
+
 class SalesReturnSerializer(serializers.ModelSerializer):
+    rack_placements = PlacementSerializer(many=True, read_only=True)
 
     items = SalesReturnItemSerializer(
         many=True,

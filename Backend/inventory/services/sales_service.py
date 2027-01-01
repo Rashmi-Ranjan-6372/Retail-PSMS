@@ -3,6 +3,9 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
+from racks.services import deduct_sale_allocations
+from racks.picking import pick_locations
+
 from inventory.models.sales_models import Sales
 from inventory.models.sales_item_models import SalesItem
 from inventory.models.stock_batch_models import StockBatch
@@ -107,6 +110,11 @@ def allocate_fefo(retailer, branch, items):
                 break
         if remaining:
             raise ValueError("Insufficient available stock. Refresh the product list and check quantities.")
+        for preview, part in zip(item.get("expected", []), parts):
+            if "picks" in preview:
+                part["picks"] = pick_locations(locked[part["batch"]], part["qty"])
+                if preview["picks"] != part["picks"]:
+                    raise ValueError("Rack locations changed. Reopen the sale to review the picking locations.")
         if "expected" in item and item["expected"] != parts:
             raise ValueError("Stock or prices changed. Reopen the sale to review the latest batches.")
         allocations.extend(parts)
@@ -345,6 +353,7 @@ def create_sale(
 
         total_required_qty = data["total_required_qty"]
 
+        deduct_sale_allocations(batch=batch, quantity=total_required_qty, sale=sale, user=created_by or sale.created_by)
         batch.quantity -= total_required_qty
         batch.available_qty -= total_required_qty
 

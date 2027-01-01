@@ -28,6 +28,7 @@ from inventory.services.invoice_ocr_service import (
     read_printed_page,
 )
 from inventory.models.sales_models import Sales
+from racks.picking import add_sale_picks
 from inventory.serializers.sales_serializers import CheckoutInput, SalesSerializer
 from inventory.services.sales_service import create_sale, previous_dues
 
@@ -428,6 +429,7 @@ class SalesListCreateView(SalesBaseView):
 
         rows = serializer.data
         add_payment_methods(queryset, rows)
+        add_sale_picks(rows)
         return Response(
             {
                 "success": True,

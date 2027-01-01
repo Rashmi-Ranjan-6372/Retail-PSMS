@@ -28,6 +28,7 @@ const DataTable = ({
   page = 1,
   paged = false,
   responsive = true,
+  containerName,
   pageSize,
   onSortChange,
   serverSort,
@@ -121,7 +122,7 @@ const DataTable = ({
         {columns.length > 1 && <ColumnSettings columns={ordered} settings={settings} save={save} failed={failed} />}
       </Flex>
     )}
-    <Box sx={responsive ? responsiveTableContainer(groups.length) : tableContainer}>
+    <Box sx={responsive ? responsiveTableContainer(groups.length, containerName) : tableContainer}>
       <Table sx={table}>
         <Thead>
           <Tr>

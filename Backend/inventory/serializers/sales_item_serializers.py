@@ -1,7 +1,9 @@
 
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError as ModelError
 from django.db import transaction
+from racks.services import deduct_sale_allocations
 from django.db.models import Sum
 
 from rest_framework import serializers
@@ -201,6 +203,16 @@ class SalesItemSerializer(serializers.ModelSerializer):
             "updated_at",
         ])
 
+    def deduct_racks(self, batch, quantity, sale, actor):
+        request = self.context.get("request")
+        try:
+            deduct_sale_allocations(
+                batch=batch, quantity=quantity, sale=sale,
+                user=getattr(request, "user", None) or actor or sale.created_by,
+            )
+        except ModelError as exc:
+            raise serializers.ValidationError({"stock": exc.messages}) from exc
+
     def update_batch_stock(self, batch, quantity, restore=False):
 
         if restore:
@@ -269,6 +281,7 @@ class SalesItemSerializer(serializers.ModelSerializer):
 
         total_qty = qty + free_qty
 
+        self.deduct_racks(batch, total_qty, sales, validated_data.get("created_by"))
         self.update_batch_stock(
             batch,
             total_qty
@@ -300,6 +313,7 @@ class SalesItemSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
 
+        instance = SalesItem.objects.select_for_update().get(pk=instance.pk)
         old_sales = instance.sales
 
         new_sales = validated_data.get(
@@ -374,6 +388,11 @@ class SalesItemSerializer(serializers.ModelSerializer):
                 "batch": "Cannot sell an expired batch."
             })
 
+        # Returned units await placement. Only pick the increase on same-batch edits.
+        extra = total_qty
+        if old_batch_id == new_batch_id:
+            extra -= instance.qty + instance.free_qty
+        self.deduct_racks(new_batch, extra, old_sales, instance.created_by)
         self.update_batch_stock(
             old_batch,
             instance.qty + instance.free_qty,
