@@ -1,9 +1,10 @@
 import { ReplacementFields, ExchangeReview } from "./Exchange";
 import SearchableSelect from "../../../components/common/inputs/SearchableSelect";
 import { CashCalculator, PosScreen } from "./PosTools";
+import { checkAvailability, getStatus, subscribe } from "../../../api/availability";
 import useBillDraft from "./useBillDraft";
 import { readDraft, clearDraft } from "./billDraft";
-import { useAccountKey } from "../../../components/common/workspace/preferences";
+import { accountKey, useAccountKey, usePreference } from "../../../components/common/workspace/preferences";
 import BillTools from "./BillTools";
 import useAuth from "../../../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
@@ -14,7 +15,7 @@ import DueAmount from "../../../components/common/typography/DueAmount";
 import PreviousDues from "./PreviousDues";
 import EntryChoices from "../inventory/EntryChoices";
 import PrescriptionScanner from "./PrescriptionScanner";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, AlertIcon, Box, Button, Checkbox, Flex, Grid, Input, Stack, Text, useToast } from "@chakra-ui/react";
 import { FaExchangeAlt, FaPlus } from "react-icons/fa";
 import api from "../../../api/api";
@@ -29,7 +30,7 @@ import { list } from "../masters/masterApi";
 import CustomerSearch, { ProductSearch } from "./SaleSearch";
 import ScanButton from "../racks/ScanButton";
 import PickLocations from "./PickLocations";
-import { picksFor, returnLocations, estimatedProfit, addProduct, allocateLine, checkoutItems, checkoutMobile, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, quantityLimit, stockByProduct } from "./catalog";
+import { belowCost, remainingStock, picksFor, returnLocations, estimatedProfit, addProduct, allocateLine, checkoutItems, checkoutMobile, checkoutTotal, previousTotal, invoiceDateTime, remainingInvoices, quantityLimit, stockByProduct } from "./catalog";
 
 const byId = (rows, id) => rows?.find(row => String(row.id) === id);
 const price = { type: "number", min: 0, step: "0.01" };
@@ -301,6 +302,77 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
   const [cash, setCash] = useState("");
   const [recovered, setRecovered] = useState("");
   const account = useAccountKey();
+  const [counter, setCounter] = usePreference("counter", "Main", true);
+  const status = useSyncExternalStore(subscribe, getStatus);
+  const queueKey = "pendingCash:" + account + ":";
+  const [pending, setPending] = useState([]);
+  const [syncError, setSyncError] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const syncingNow = useRef(false);
+
+  useEffect(() => {
+    if (!checkout || !options || mode !== "manual") return;
+    window.dispatchEvent(new CustomEvent("billing-ready", { detail: true }));
+    return () => window.dispatchEvent(new CustomEvent("billing-ready", { detail: false }));
+  }, [checkout, options, mode]);
+
+  const readQueue = useCallback(() => {
+    try {
+      const keys = Object.keys(localStorage).filter(key => key.startsWith(queueKey));
+      setPending(keys.map(key => JSON.parse(localStorage.getItem(key)))
+        .filter(Boolean).sort((a, b) => a.time - b.time));
+    } catch {
+      setSyncError("Cannot read saved bills. Check browser storage before billing.");
+    }
+  }, [queueKey]);
+
+  useEffect(() => {
+    if (!checkout) return;
+    queueMicrotask(readQueue);
+    window.addEventListener("storage", readQueue);
+    return () => window.removeEventListener("storage", readQueue);
+  }, [checkout, readQueue]);
+
+  const sync = useCallback(async () => {
+    if (syncingNow.current || !pending.length) return;
+    syncingNow.current = true;
+    setSyncing(true);
+    setSyncError("");
+    try {
+      for (const bill of pending) {
+        const user = JSON.parse(localStorage.getItem("user") || "null");
+        if (!user || accountKey(user) !== account) throw new Error("Account changed");
+        const key = queueKey + bill.checkout_id;
+        if (!localStorage.getItem(key)) continue;
+        const payload = { ...bill };
+        delete payload.summary;
+        delete payload.time;
+        const { data } = await api.post(ENDPOINTS.SALES, payload);
+        if (!data.data?.invoice_no) throw new Error("Invoice not confirmed");
+        localStorage.removeItem(key);
+        toast({ status: "success", title: bill.counter + " · Synced " + data.data.invoice_no });
+      }
+    } catch (err) {
+      setSyncError(err.message === "Account changed" ? "Reopen billing with the original account." :
+        errorText(err) + " Check the first pending bill before retrying.");
+    } finally {
+      try {
+        setOptions(await loadChoices(report.endpoint, undefined, branchId));
+      } catch {
+        setSyncError("Could not refresh stock. Reopen billing when connected.");
+      }
+      readQueue();
+      syncingNow.current = false;
+      setSyncing(false);
+    }
+  }, [account, pending, queueKey, readQueue, report.endpoint, branchId, toast]);
+
+  useEffect(() => {
+    if (!checkout || status || saving || syncError || !pending.length) return;
+    const timer = setTimeout(sync, 300);
+    return () => clearTimeout(timer);
+  }, [checkout, status, pending, saving, sync, syncError]);
+
   const prefix = "unfinishedBill:" + account + ":";
   const draftKey = checkout && form.branch ? prefix + form.branch : "";
   const storageFailed = useBillDraft(draftKey, form, lines, query, saving);
@@ -370,22 +442,27 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
 
   const original = exchange && byId(options?.invoices, form.sales);
   const stockBranch = exchange ? String(original?.branch || "") : form.branch;
-  const products = useMemo(() => stockByProduct(options?.batches || [], stockBranch, today), [options, stockBranch, today]);
+  const products = useMemo(() => stockByProduct(remainingStock(options?.batches || [], pending), stockBranch, today), [options, stockBranch, today, pending]);
   const replacement = products.get(form.replacement);
   const allocations = lines.map(line => allocateLine(line, products));
   const total = checkoutTotal(allocations, form.discount);
+  const losses = checkout ? belowCost(allocations, total) : [];
   const payable = Number((total + previousTotal(form.dues || [])).toFixed(2));
   const newMobile = checkout && form.branch && !form.customer ? checkoutMobile(form.search) : "";
   const collect = form.partial ? Number(form.paid_amount) : payable;
   const shortCash = form.payment_method === "CASH" && cash !== "" && Math.round(Number(cash) * 100) < Math.round(collect * 100);
   const needsReview = !!recovered && lines.length > 0;
-  const blocked = !options || (checkout ? shortCash || needsReview || !lines.length || !!query.trim() || !form.branch || allocations.some(row => !row.parts.length) || total < 0
+  const canQueue = checkout && mode === "manual" && !form.customer && !newMobile && !form.partial
+    && !form.dues && form.payment_method === "CASH" && !allocations.some(row => row.product?.prescriptionRequired);
+  const blocked = syncing || (checkout && !counter.trim()) || !options || (checkout ? shortCash || needsReview || !lines.length || !!query.trim() || !form.branch || allocations.some(row => !row.parts.length) || total < 0
     || Boolean(form.search?.trim() && !form.customer && !newMobile)
     : !form.sales || (!receipt && !form.item) || (exchange && !replacement));
 
   async function submit(event) {
     event.preventDefault();
     if (blocked || saving) return;
+    if (losses.length && !window.confirm("Below purchase cost: " + losses.join(", ") + ". Continue?")) return;
+    let queuedBill;
     setSaving(true);
     setError("");
     const { branch, customer, paid_amount, payment_method, discount, sales, remarks, item, qty, reason, restock } = form;
@@ -396,6 +473,24 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
         ...(form.dues && { include_dues: form.dues.map(({ invoice_no, outstanding }) => ({ invoice_no, outstanding })) }),
         paid_amount: (customer || newMobile) && form.partial ? paid_amount : payable.toFixed(2),
       } : receipt ? { sales, paid_amount, payment_method, remarks } : { sales, item, qty, reason, restock: Boolean(restock) };
+      if (checkout) {
+        payload.counter = counter.trim() || "Main";
+        if (crypto.randomUUID) payload.checkout_id = crypto.randomUUID();
+        else {
+          const bytes = crypto.getRandomValues(new Uint8Array(16));
+          const hex = Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+          payload.checkout_id = hex;
+        }
+        if (canQueue) queuedBill = payload;
+        if (status || !navigator.onLine) {
+          if (!canQueue) {
+            setError("Offline billing supports walk-in cash sales without prescriptions only.");
+            setSaving(false);
+            return;
+          }
+          throw new Error("offline");
+        }
+      }
       if (exchange) {
         const { data } = await api.post(ENDPOINTS.SALES_EXCHANGE, {
           ...payload, payment_method,
@@ -428,7 +523,19 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
       onSaved?.();
       close();
     } catch (err) {
-      setError(errorText(err));
+      if (queuedBill && (err.message === "offline" || ["ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"].includes(err.code))) {
+        try {
+          queuedBill.time = new Date().getTime();
+          queuedBill.summary = allocations.map(row => row.product.name + " × " + row.qty).join(", ");
+          localStorage.setItem(queueKey + queuedBill.checkout_id, JSON.stringify(queuedBill));
+          readQueue();
+          clearDraft(draftKey);
+          resetBill();
+          toast({ status: "warning", title: "Cash bill pending sync · No invoice confirmed yet" });
+        } catch {
+          setError("Could not save this bill locally. Check invoice history before retrying.");
+        }
+      } else setError(errorText(err));
       setSaving(false);
     }
   }
@@ -490,6 +597,28 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
         <OutlineButton sx={formButton} onClick={() => { setFull(false); setMode(null); }} isDisabled={saving}>Back</OutlineButton>
         <OutlineButton sx={formButton} onClick={close} isDisabled={saving}>Cancel</OutlineButton>
       </PageHeader>
+      <Flex gap={3} align="center" wrap="wrap" mb={3}>
+        <Text fontWeight="semibold">Billing counter</Text>
+        <Input aria-label="Billing counter" maxLength={30} value={counter} w="12rem"
+          onChange={event => setCounter(event.target.value)} isDisabled={saving || syncing} />
+        {status && <Button size="sm" onClick={() => checkAvailability()}>Check connection</Button>}
+      </Flex>
+      {status && <Alert status="warning" mb={3}>Offline · Walk-in cash only. Keep this screen open. Invoices are confirmed after sync.</Alert>}
+      {pending.length > 0 && <Stack mb={3} borderWidth="1px" borderRadius="lg" p={3}>
+        <Text fontWeight="bold">{pending.length} cash bills pending on this device</Text>
+        {pending.map(bill => <Flex key={bill.checkout_id} align="center" gap={3} wrap="wrap">
+          <Text>{bill.counter} · {new Date(bill.time).toLocaleString()} · {money(bill.paid_amount)} · {bill.checkout_id.slice(0, 8)} · {bill.summary}</Text>
+          {syncError && <Button size="xs" isDisabled={syncing} onClick={() => {
+            if (window.confirm("Remove this local bill only after checking invoice history and reconciling the cash and stock?")) {
+              localStorage.removeItem(queueKey + bill.checkout_id);
+              readQueue();
+              setSyncError("");
+            }
+          }}>Remove reconciled bill</Button>}
+        </Flex>)}
+        <Button size="sm" isLoading={syncing} isDisabled={saving || !!status} onClick={sync}>Sync now</Button>
+      </Stack>}
+      {syncError && <Alert status="error" mb={3}>{syncError}</Alert>}
       {!options && !error && <Text role="status">Loading options…</Text>}
       {!options && error && <Alert status="error">{error}</Alert>}
       {storageFailed && <Alert status="warning" mb={3}>Browser storage unavailable. Your bill may not be recovered.</Alert>}
@@ -504,9 +633,10 @@ export function Entry({ branchId, report, close, onSaved, exchange = false }) {
       {options && <Box as="form" sx={responsiveForm} onSubmit={submit}>
         <Box as="fieldset" disabled={saving} minW={0} border={0}>
           <Checkout {...{ added, setAdded, options, form, field, lines, setLines, query, setQuery, total, payable, products, allocations, onCustomer, onInclude, newMobile, cash, setCash, collect }}>
+            {losses.length > 0 && <Alert status="warning">Below purchase cost after discount · {losses.join(", ")}</Alert>}
             {error && <Alert status="error">{error}</Alert>}
             <AccentButton type="submit" sx={{ ...formButton, width: "100%" }} isDisabled={blocked} isLoading={saving}>
-              Complete sale · {money(payable)}
+              {status ? "Save pending bill" : "Complete sale"} · {money(payable)}
             </AccentButton>
           </Checkout>
         </Box>

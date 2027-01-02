@@ -1,3 +1,5 @@
+from inventory.serializers.stock_adjustment_serializers import StockAdjustmentSerializer
+from inventory.serializers.stock_transfer_serializers import StockTransferSerializer
 from reports.periods import resolve_year
 from config.pagination import paginate
 from django.conf import settings
@@ -44,9 +46,9 @@ from reports.serializers import (
     ProductLedgerSerializer,
     ProfitLossSerializer,
     PurchaseReportResponseSerializer,
-    PurchaseReturnReportSerializer,
+    PurchaseReturnReportResponseSerializer,
     SalesReportResponseSerializer,
-    SalesReturnReportSerializer,
+    SalesReturnReportResponseSerializer,
     StockReportResponseSerializer,
     SupplierLedgerSerializer,
 )
@@ -522,7 +524,7 @@ class PurchaseReturnReportView(BaseReportView):
         return self.report_response(
             data=data,
             message="Purchase return report retrieved successfully.",
-            serializer_class=PurchaseReturnReportSerializer,
+            serializer_class=PurchaseReturnReportResponseSerializer,
         )
 
 
@@ -622,7 +624,7 @@ class SalesReturnReportView(BaseReportView):
         return self.report_response(
             data=data,
             message="Sales return report retrieved successfully.",
-            serializer_class=SalesReturnReportSerializer,
+            serializer_class=SalesReturnReportResponseSerializer,
         )
 
 
@@ -653,6 +655,7 @@ class StockAdjustmentReportView(BaseReportView):
         return self.report_response(
             data=data,
             message="Stock adjustment report retrieved successfully.",
+            serializer_class=StockAdjustmentSerializer,
         )
 
 
@@ -713,6 +716,7 @@ class StockTransferReportView(BaseReportView):
         return self.report_response(
             data=data,
             message="Stock transfer report retrieved successfully.",
+            serializer_class=StockTransferSerializer,
         )
 
 

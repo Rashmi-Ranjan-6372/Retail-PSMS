@@ -2,7 +2,10 @@ import { createContext, useState } from "react";
 import useAuth from "../../../hooks/useAuth";
 
 export function useAccountKey() {
-  const { user } = useAuth();
+  return accountKey(useAuth().user);
+}
+
+export function accountKey(user) {
   return JSON.stringify([user?.id ?? user?.username ?? user?.email, user?.role, user?.retailer, user?.branch]);
 }
 

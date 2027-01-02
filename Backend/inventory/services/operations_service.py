@@ -88,7 +88,7 @@ def slow_stock(scope, today):
             sales__is_deleted=False,
             sales__created_at__date__range=(today - timedelta(days=89), today),
         )
-        .values("product_id", "batch__loose_sale_allowed")
+        .values("product_id", "product__name", "batch__loose_sale_allowed")
         .annotate(total=Sum("qty"))
     )
     sold = {
@@ -96,10 +96,19 @@ def slow_stock(scope, today):
         for line in lines
     }
     rows = []
-    for key, row in stock_totals(scope).items():
+    stock = stock_totals(scope)
+    # Keep fast sellers visible even when the last batch has sold out.
+    for line in lines:
+        key = line["product_id"], line["batch__loose_sale_allowed"]
+        if line["total"] >= 30 and key not in stock:
+            rows.append(dict(product=line["product__name"], unit=unit(key[1]), available=0,
+                             oldest=None, sold=line["total"], status="Fast moving"))
+    for key, row in stock.items():
         quantity = sold.get(key, 0)
         age = (today - row["oldest"]).days
-        if age >= 90 and not quantity:
+        if quantity >= 30:
+            status = "Fast moving"
+        elif age >= 90 and not quantity:
             status = "Dead stock"
         elif age >= 30 and quantity <= 5:
             status = "Slow moving"
@@ -428,25 +437,22 @@ def cash_summary(scope, date):
         .first()
     )
     opening = day.opening if day else previous.counted if previous else Decimal("0")
-    receipts = Receipt.objects.filter(
-        **scope, created_at__date=date, payment_method="CASH"
-    )
-    walk_ins = Sales.objects.filter(
-        **scope,
-        created_at__date=date,
-        customer=None,
-        is_deleted=False,
-        status="COMPLETED",
-        remarks__startswith="Walk-in · CASH",
-    )
-    income = total(receipts, "paid_amount") + total(walk_ins, "paid_amount")
-    # Walk-in invoices include exchange credit, which never enters the drawer.
-    income -= total(walk_ins, "exchange_return__exchange_credit")
+    sales = Sales.objects.filter(**scope, created_at__date=date, is_deleted=False, status="COMPLETED")
+    counters = list(sales.values("counter").annotate(amount=Sum("net_amount")).order_by("counter"))
+    receipts = Receipt.objects.filter(**scope, created_at__date=date)
+    walk_ins = sales.filter(customer=None)
+
+    def collected(entries, invoices):
+        # Exchange credit pays part of the bill without bringing in money.
+        return (total(entries, "paid_amount") + total(invoices, "paid_amount")
+                - total(invoices, "exchange_return__exchange_credit"))
+
+    income = collected(receipts.filter(payment_method="CASH"),
+                       walk_ins.filter(remarks__startswith="Walk-in · CASH"))
     expenses = ExpensePayment.objects.filter(
         expense__branch=scope["branch"],
         expense__retailer=scope["retailer"],
         payment_date=date,
-        payment_method="cash",
         status="completed",
     )
     payments = PaymentTransaction.objects.filter(
@@ -462,7 +468,7 @@ def cash_summary(scope, date):
         SalesReturn.objects.filter(**scope, created_at__date=date, status="COMPLETED"),
         "refund_amount",
     )
-    costs = total(expenses, "amount")
+    costs = total(expenses.filter(payment_method="cash"), "amount")
     return dict(
         date=date,
         opening=opening,
@@ -471,6 +477,12 @@ def cash_summary(scope, date):
         suppliers=paid,
         refunds=day.refunds if day and day.closed_at else refunds,
         refund_total=refunds,
+        counters=counters,
+        sales=sum((row["amount"] for row in counters), Decimal("0")),
+        purchases=total(StockTransaction.objects.filter(**scope, created_at__date=date,
+                        transaction_type="PURCHASE", status="POSTED"), "total_amount"),
+        collections=collected(receipts, walk_ins),
+        all_expenses=total(expenses, "amount"),
         before_refunds=opening + income - costs - paid,
         opened=bool(day),
         closed=bool(day and day.closed_at),

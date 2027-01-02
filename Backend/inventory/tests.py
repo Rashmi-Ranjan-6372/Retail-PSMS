@@ -1,7 +1,7 @@
 from datetime import timedelta
 from subscriptions.models import SubscriptionPlan, RetailerSubscription
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -15,6 +15,15 @@ from inventory.models.stock_transaction_models import StockTransaction
 from inventory.services.stock_service import process_stock_transfer
 
 
+# Keep API rate counters separate from other apps that reuse the same test user IDs.
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "inventory-tests",
+        }
+    }
+)
 class InventoryTests(TestCase):
     def setUp(self):
         shop = Retailer.objects.create(
@@ -881,11 +890,18 @@ class InventoryTests(TestCase):
 
     def test_receiving_uses_location_capacity_and_condition(self):
         from racks.models import RackSettings, StorageLocation
-        RackSettings.objects.create(branch=self.source, enabled=True, require_location_on_receipt=True)
-        loc = StorageLocation.objects.create(branch=self.source, kind="rack", capacity=4, storage="cold")
+
+        RackSettings.objects.create(
+            branch=self.source, enabled=True, require_location_on_receipt=True
+        )
+        loc = StorageLocation.objects.create(
+            branch=self.source, kind="rack", capacity=4, storage="cold"
+        )
         data = self.purchase_input()
+
         def receive():
             return self.client.post("/inventory/purchases/", data, format="json")
+
         self.assertEqual(receive().status_code, 400)
         data["items"][0]["location"] = loc.pk
         self.assertEqual(receive().status_code, 400)
@@ -918,7 +934,11 @@ class InventoryTests(TestCase):
         self.assertEqual(check.data["code"], "duplicate_reference")
         self.assertIn(response.data["transaction_no"], check.data["detail"])
         self.assertIn("41.00", check.data["detail"])
-        for change in ({"branch": self.target.pk}, {"reference_no": "INV-1"}, {"reference_no": "INV/01"}):
+        for change in (
+            {"branch": self.target.pk},
+            {"reference_no": "INV-1"},
+            {"reference_no": "INV/01"},
+        ):
             query = {**params, "reference_no": "INV-01", **change}
             self.assertEqual(self.client.get(url, query).data, {})
         duplicate = self.client.post(url, data, format="json")
@@ -1015,6 +1035,11 @@ class InventoryTests(TestCase):
         )
         self.assertEqual(response.status_code, 201, response.data)
         row = self.client.get("/inventory/payments/").data["results"][0]
+        history = self.client.get(
+            "/inventory/operations/", {"section": "payments"}
+        ).data["data"]
+        self.assertEqual(len(history), 2)
+        self.assertEqual(sum(entry["amount"] for entry in history), 65.5)
         self.assertEqual(row["paid_amount"], "65.50")
         self.assertEqual(row["due_amount"], "34.50")
         self.assertEqual(row["transactions"][0]["amount"], "25.50")
@@ -1044,6 +1069,80 @@ class InventoryTests(TestCase):
             items=[dict(batch=self.batch.pk, qty=4)],
             payment_method="UPI",
         )
+
+    def test_fast_moving_stock_and_supplier_delays(self):
+        from inventory.models import PurchaseOrder
+        from inventory.services.trade_insights_service import suppliers
+
+        StockBatch.objects.filter(pk=self.batch.pk).update(
+            quantity=30, available_qty=30
+        )
+        body = self.sale_input()
+        body["items"][0]["qty"] = 30
+        response = self.client.post("/inventory/sales/", body, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        movement = self.client.get("/inventory/operations/", {"section": "slow"})
+        self.assertEqual(movement.data["data"][0]["status"], "Fast moving")
+        scope = dict(branch=self.source, retailer=self.source.retailer)
+        PurchaseOrder.objects.create(
+            **scope,
+            supplier_id=self.purchase_input()["supplier"],
+            product=self.batch.product,
+            quantity=1,
+            price=5,
+            created_by=User.objects.get(username="manager"),
+            status="Ordered",
+            ordered_at=timezone.now() - timedelta(days=8),
+        )
+        self.assertEqual(suppliers(scope)[0]["delayed"], 1)
+
+    def test_checkout_retry_and_register(self):
+        body = self.sale_input()
+        body.update(
+            counter="Desk 2", checkout_id="cb98490f-bb85-4656-80c2-84cff057accc"
+        )
+        first = self.client.post("/inventory/sales/", body, format="json")
+        self.assertEqual(first.status_code, 201, first.data)
+        retry = self.client.post("/inventory/sales/", body, format="json")
+        self.assertEqual(
+            retry.data["data"]["invoice_no"], first.data["data"]["invoice_no"]
+        )
+        self.batch.refresh_from_db()
+        self.assertEqual(self.batch.available_qty, 6)
+        url = "/inventory/operations/"
+        cash = self.client.get(url, {"section": "cash"}).data["cash"]
+        self.assertEqual(cash["counters"][0]["counter"], "Desk 2")
+        self.assertEqual(cash["collections"], 5)
+        payments = self.client.get(url, {"section": "payments"}).data["data"]
+        self.assertEqual(payments[0]["bill"], first.data["data"]["invoice_no"])
+
+    def test_scheduled_health(self):
+        from unittest.mock import patch
+        from inventory.tasks import send_branch_reports
+
+        url = "/inventory/operations/"
+        payload = dict(
+            branch=self.source.pk, action="schedule", enabled=True, frequency="daily"
+        )
+        self.assertEqual(self.client.post(url, payload).status_code, 403)
+        owner = User.objects.create(
+            username="owner", role="superadmin", retailer=self.source.retailer
+        )
+        self.client.force_authenticate(owner)
+        self.assertEqual(self.client.post(url, payload).status_code, 200)
+        result = self.client.get(url, {"section": "health", "branch": self.source.pk})
+        self.assertIn("profit", result.data["health"])
+        with patch(
+            "email_config.services.email_service.send_retailer_email", return_value=1
+        ) as send:
+            send_branch_reports()
+            send_branch_reports()
+            send.assert_called_once()
+            payload["frequency"] = "monthly"
+            self.assertEqual(self.client.post(url, payload).status_code, 200)
+            send_branch_reports()
+            send_branch_reports()
+            self.assertEqual(send.call_count, 2)
 
     def test_daily_gross_profit(self):
         owner = User.objects.create(
@@ -2170,6 +2269,10 @@ Basic Amt    Discount   Bill Total
             self.assertEqual(
                 self.client.get(url).data["data"][0]["alert"], f"{band} days"
             )
+        self.assertEqual(self.client.get(url, {"window": "30 days"}).data["count"], 0)
+        self.assertEqual(
+            self.client.get(url, {"window": "90 days", "search": "A1"}).data["count"], 1
+        )
         StockBatch.objects.update(created_at=timezone.now() - timedelta(days=95))
         self.assertEqual(
             self.client.get(url, {"section": "slow"}).data["data"][0]["status"],

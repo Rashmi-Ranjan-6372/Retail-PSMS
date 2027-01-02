@@ -82,6 +82,12 @@ export function StatusPage({ type, preview = false }) {
 export function ServiceMonitor() {
   const status = useSyncExternalStore(subscribe, getStatus);
   const dialog = useRef(null);
+  const [billing, setBilling] = useState(false);
+  useEffect(() => {
+    const change = event => setBilling(event.detail);
+    window.addEventListener("billing-ready", change);
+    return () => window.removeEventListener("billing-ready", change);
+  }, []);
 
   useEffect(() => {
     const check = () => { void checkAvailability(); };
@@ -96,9 +102,9 @@ export function ServiceMonitor() {
 
   useEffect(() => {
     const node = dialog.current;
-    if (status) node.showModal();
+    if (status && (!billing || status === "maintenance")) node.showModal();
     return () => node.close();
-  }, [status]);
+  }, [billing, status]);
 
   return (
     <dialog ref={dialog} aria-label="Service availability" onCancel={event => event.preventDefault()}

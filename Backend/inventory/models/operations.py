@@ -59,6 +59,16 @@ class OrderSchedule(BranchRecord):
         constraints = [models.UniqueConstraint(fields=["branch"], name="one_order_schedule_per_branch")]
 
 
+class ReportSchedule(BranchRecord):
+    daily = models.BooleanField(default=False)
+    monthly = models.BooleanField(default=False)
+    last_daily = models.DateField(null=True)
+    last_monthly = models.DateField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["branch"], name="one_branch_report_schedule")]
+
+
 class LostSale(BranchRecord):
     product = models.CharField(max_length=160)
     quantity = models.PositiveIntegerField()

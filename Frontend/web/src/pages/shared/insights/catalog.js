@@ -9,7 +9,7 @@ export const retail = {
   dead: ["Dead stock recovery", "Batches held at least 90 days with no product sales in the same stock unit during that period."],
   recall: ["Batch recall lookup", "Enter an exact batch number to trace original sales. Stock repeats per invoice. Verify the product before acting. This lookup does not block sales."],
   lost: ["Lost sales", "Record unfilled demand without posting a sale or changing stock."],
-  suppliers: ["Supplier scorecard", "Latest comparable prices above the lowest cost, completed return value, and received share of placed orders. Delivery days use recorded order and receipt dates."],
+  suppliers: ["Supplier scorecard", "Latest comparable prices above the lowest cost, completed return value, and received share of placed orders. Delayed counts received or open orders taking over 7 days."],
 };
 
 export const owner = {

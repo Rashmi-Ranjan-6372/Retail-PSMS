@@ -10,7 +10,7 @@ from accounts.permissions import IsAdmin
 from config.pagination import paginate
 from inventory.access import active_branches, check_inventory_write
 from branches.models import Branch
-from inventory.models import CashDay, PurchaseOrder, StockCount, OrderSchedule
+from inventory.models import ReportSchedule, CashDay, PurchaseOrder, StockCount, OrderSchedule
 from inventory.services import operations_service as ops
 
 
@@ -55,6 +55,27 @@ def branch_scope(user, params):
 
 
 def table(section, scope, today):
+    if section == "health":
+        return []
+    if section == "payments":
+        rows = [dict(date=timezone.localdate(r.created_at), bill=r.reference_no,
+                     entry=r.receipt_no, method=r.payment_method, amount=r.paid_amount,
+                     kind="Collection") for r in ops.Receipt.objects.filter(**scope)]
+        for bill in ops.Payment.objects.filter(**scope).prefetch_related("transactions"):
+            opening = bill.paid_amount
+            for entry in bill.transactions.all():
+                value = entry.amount if entry.transaction_type == "PAYMENT" else -entry.amount
+                opening -= value
+                rows.append(dict(date=timezone.localdate(entry.transaction_date),
+                                 bill=bill.reference_no or bill.payment_no, reference=bill.remarks,
+                                 entry=entry.transaction_no, method=entry.payment_method,
+                                 amount=value, kind=entry.transaction_type))
+            if opening > 0:
+                rows.append(dict(date=timezone.localdate(bill.created_at),
+                                 bill=bill.reference_no or bill.payment_no, reference=bill.remarks,
+                                 entry=bill.payment_no, method=bill.payment_method,
+                                 amount=opening, kind="Opening payment"))
+        return sorted(rows, key=lambda row: row["date"], reverse=True)
     if section == "expiry":
         return ops.expiry_alerts(scope, today)
     if section == "slow":
@@ -152,6 +173,9 @@ def save_cash(scope, user, action, payload):
     if data["refunds"] > summary["refund_total"]:
         raise ValidationError("Cash refunds exceed recorded refunds.")
     day.closing_summary = {key: str(value) for key, value in summary.items() if value is not None}
+    day.closing_summary["counters"] = [
+        {"counter": row["counter"], "amount": str(row["amount"])} for row in summary["counters"]
+    ]
     day.closing_summary["opened"] = True
     day.refunds = data["refunds"]
     day.expected = summary["before_refunds"] - day.refunds
@@ -177,6 +201,9 @@ class OperationsView(APIView):
             return Response(dict(data=list(rows.values()), suppliers=suppliers, pending=pending,
                                  branches=branches, branch=scope["branch"].pk))
         rows = table(section, scope, today)
+        window = request.query_params.get("window")
+        if section == "expiry" and window:
+            rows = [row for row in rows if row["alert"] == window]
         search = request.query_params.get("search", "").strip().lower()
         if search:
             rows = [
@@ -186,6 +213,15 @@ class OperationsView(APIView):
             ]
         page, info = paginate(request, rows, always=True)
         result = dict(data=page, **info, branches=branches, branch=scope["branch"].pk)
+        if section == "health":
+            from inventory.services.trade_insights_service import performance
+            owner = request.user.role == "superadmin"
+            result["health"] = performance(scope, today.replace(day=1), today, owner)
+            result["health"]["expiry"] = len(ops.expiry_alerts(scope, today))
+            if owner:
+                result["schedule"] = ReportSchedule.objects.filter(**scope).values(
+                    "daily", "monthly", "last_daily", "last_monthly").first() or {}
+                result["email"] = scope["retailer"].email
         if section == "orders":
             result["automatic"] = OrderSchedule.objects.filter(**scope, enabled=True).exists()
         if section == "cash":
@@ -202,6 +238,15 @@ class OperationsView(APIView):
         branch = scope["branch"]
         Branch.objects.select_for_update().get(pk=branch.pk)
         action = request.data.get("action")
+        if action == "schedule":
+            if request.user.role != "superadmin":
+                raise PermissionDenied()
+            frequency = serializers.ChoiceField(choices=["daily", "monthly"]).run_validation(
+                request.data.get("frequency"))
+            enabled = serializers.BooleanField().run_validation(request.data.get("enabled"))
+            ReportSchedule.objects.update_or_create(**scope, defaults={
+                "created_by": request.user, frequency: enabled})
+            return Response({"message": "Email schedule updated."})
         if action == "count":
             form = CountInput(data=request.data)
             form.is_valid(raise_exception=True)

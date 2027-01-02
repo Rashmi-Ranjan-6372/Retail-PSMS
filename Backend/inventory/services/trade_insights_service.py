@@ -53,6 +53,8 @@ def suppliers(scope):
         orders[order.supplier_id][order.order_number or order.pk] = order
     returns = PurchaseReturn.objects.filter(**scope, status="COMPLETED", is_deleted=False)
     credits = dict(returns.values("supplier_id").annotate(value=Sum("total_amount")).values_list("supplier_id", "value"))
+    for supplier_id, name in returns.values_list("supplier_id", "supplier__name"):
+        names[supplier_id] = name
     rows = []
     for key, name in names.items():
         placed = list(orders[key].values())
@@ -61,6 +63,9 @@ def suppliers(scope):
                 if o.ordered_at and o.received_at]
         rows.append(dict(supplier=name, comparable_products=len(differences[key]),
                          above_lowest_pct=round(mean(differences[key]), 1) if differences[key] else None,
+                         delayed=sum(day > 7 for day in days) + sum(
+                             1 for o in placed if o.status == "Ordered" and o.ordered_at
+                             and (timezone.now() - o.ordered_at).total_seconds() > 7 * 86400),
                          placed=len(placed), received=len(received),
                          received_pct=round(100 * len(received) / len(placed)) if placed else None,
                          average_days=round(mean(days), 1) if days else None, returns=credits.get(key, 0)))

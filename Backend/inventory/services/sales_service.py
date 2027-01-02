@@ -130,6 +130,8 @@ def create_sale(
     items,
     paid_amount,
     created_by,
+    checkout_id=None,
+    counter="Main",
     previous_payment=0,
     discount=0,
     remarks=None,
@@ -323,6 +325,8 @@ def create_sale(
         Sales.objects.filter(retailer=retailer), customer.pk, branch.pk
     ) if customer else []
     sale = Sales.objects.create(
+        checkout_id=checkout_id,
+        counter=counter,
         previous_dues=dues,
         retailer=retailer,
         branch=branch,

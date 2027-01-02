@@ -29,7 +29,7 @@ export const salesPages = {
     extraFields: ["rack_picks", "date", "methods", "id", "created_at", "lines", "previous_dues", "combined_paid_at_checkout"],
     endpoint: ENDPOINTS.SALES, filename: "sales", action: "New sale",
     subtitle: "Select an invoice number to view or print the customer bill, or download a copy. Outstanding balances include return credits.",
-    columns: { issuedAt: "Invoice date", invoice_no: "Invoice", customer_name: "Customer", branch_name: "Branch",
+    columns: { issuedAt: "Invoice date", invoice_no: "Invoice", counter: "Counter", customer_name: "Customer", branch_name: "Branch",
       discount: "Discount", net_amount: "Invoice total", paid_amount: "Collected", method: "Method",
       outstanding: "Due", status: "Payment status" },
     currency: ["discount", "net_amount", "paid_amount", "outstanding"],
@@ -229,4 +229,29 @@ export function estimatedProfit(allocations, total) {
     }
   }
   return (Math.round(total * 100) - cost) / 100;
+}
+
+// Allocate the invoice discount proportionally so profitable items cannot hide a loss.
+export function belowCost(allocations, total) {
+  const subtotal = allocations.reduce((sum, row) => sum + row.paise, 0);
+  const paid = Math.round(total * 100);
+  return allocations.filter(row => row.parts.some(({ batch }) => {
+    const price = Math.round(Number(batch.sale_price) * 100);
+    const cost = Math.round(Number(batch.purchase_price) * 100);
+    return subtotal ? price * paid < cost * subtotal : price < cost;
+  })).map(row => row.product.name);
+}
+
+export function remainingStock(batches, pending) {
+  const reserved = new Map();
+  for (const bill of pending) {
+    for (const item of bill.items) {
+      for (const part of item.expected) {
+        reserved.set(part.batch, (reserved.get(part.batch) || 0) + part.qty);
+      }
+    }
+  }
+  return batches.map(batch => ({
+    ...batch, available_qty: batch.available_qty - (reserved.get(batch.id) || 0),
+  }));
 }

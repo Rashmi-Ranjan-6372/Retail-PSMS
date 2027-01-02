@@ -158,6 +158,8 @@ class DuePreview(serializers.Serializer):
 
 
 class CheckoutInput(serializers.Serializer):
+    checkout_id = serializers.UUIDField(required=False)
+    counter = serializers.CharField(max_length=30, default="Main")
     customer_mobile = serializers.RegexField(r"^[0-9]{10}$", required=False)
     customer_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     include_dues = DuePreview(many=True, required=False, allow_empty=False)

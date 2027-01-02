@@ -136,3 +136,45 @@ def daily_branch_checks():
                 message=f"{bill.supplier.name} · {bill.payment_no} · {bill.branch.name} · Due {due}",
                 defaults={"priority": "high" if days <= 0 else "normal"},
             )
+
+
+@shared_task
+def send_branch_reports():
+    """Send the last complete day or month once per branch."""
+    import logging
+    from django.db import transaction
+    from email_config.services.email_service import send_retailer_email
+    from inventory.access import check_inventory_write
+    from inventory.models import ReportSchedule
+    from inventory.services.trade_insights_service import performance
+
+    today = timezone.localdate()
+    yesterday = today - timedelta(days=1)
+    month_end = today.replace(day=1) - timedelta(days=1)
+    periods = [("daily", yesterday, yesterday),
+               ("monthly", month_end.replace(day=1), month_end)]
+    schedules = ReportSchedule.objects.filter(
+        branch__is_active=True, branch__deleted_at=None, created_by__role="superadmin",
+        created_by__is_active=True, created_by__is_deleted=False)
+    for frequency, start, end in periods:
+        last = "last_" + frequency
+        due = schedules.filter(**{frequency: True}).exclude(**{last: end})
+        for key in due.values_list("pk", flat=True):
+            try:
+                with transaction.atomic():
+                    schedule = due.select_for_update().filter(pk=key).first()
+                    if not schedule or schedule.created_by.retailer_id != schedule.retailer_id:
+                        continue
+                    check_inventory_write(schedule.created_by)
+                    shop = schedule.retailer
+                    scope = {"branch": schedule.branch, "retailer": shop}
+                    data = performance(scope, start, end, True)
+                    subject = f"{schedule.branch.name} · {frequency.title()} report · {start} to {end}"
+                    body = [subject, "Dues and stock reflect the current balance."]
+                    for name, value in data.items():
+                        body.append(f"{name.replace('_', ' ').title()}: {value if value is not None else 'Unavailable'}")
+                    if send_retailer_email(shop, subject, "\n".join(body), [shop.email]):
+                        setattr(schedule, last, end)
+                        schedule.save(update_fields=[last])
+            except Exception:
+                logging.exception("Could not deliver %s report for schedule %s", frequency, key)

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { estimatedProfit, addProduct, allocateLine, checkoutMobile, checkoutItems, checkoutTotal, customerMatches, invoiceDateTime, previousTotal, productMatches, remainingInvoices, salesPages, stockByProduct } from "./catalog.js";
+import { belowCost, remainingStock, estimatedProfit, addProduct, allocateLine, checkoutMobile, checkoutItems, checkoutTotal, customerMatches, invoiceDateTime, previousTotal, productMatches, remainingInvoices, salesPages, stockByProduct } from "./catalog.js";
 import { inventoryRows } from "../inventory/catalog.js";
 import { filterRows, money } from "../../shared/reports/metrics.js";
 
@@ -226,4 +226,18 @@ test("checkout picks follow FEFO, split locations and unassigned stock", () => {
     [{ code: "R-1", qty: 2 }, { code: "R-2", qty: 1 }, { code: null, qty: 1 }],
     [{ code: "R-3", qty: 2 }],
   ]);
+});
+
+test("discount warns on an individual loss even with profitable items", () => {
+  const rows = [9, 1].map(cost => ({ product: { name: String(cost) }, paise: 1000,
+    parts: [{ batch: { sale_price: 10, purchase_price: cost }, units: 1 }] }));
+  assert.deepEqual(belowCost(rows, 18), []);
+  assert.deepEqual(belowCost(rows, 17), ["9"]);
+});
+
+test("pending sales reserve only their selected batches", () => {
+  const batches = [{ id: 1, available_qty: 5 }, { id: 2, available_qty: 3 }];
+  const bill = { items: [{ expected: [{ batch: 1, qty: 2 }] }] };
+  assert.deepEqual(remainingStock(batches, [bill, bill]).map(row => row.available_qty), [1, 3]);
+  assert.equal(batches[0].available_qty, 5);
 });

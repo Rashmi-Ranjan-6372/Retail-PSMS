@@ -17,6 +17,8 @@ class Sales(models.Model):
 
     retailer = models.ForeignKey(Retailer, on_delete=models.CASCADE, related_name="sales")
     branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name="sales")
+    checkout_id = models.UUIDField(unique=True, null=True, editable=False)
+    counter = models.CharField(max_length=30, default="Main")
     invoice_no = models.CharField(max_length=50, unique=True, blank=True)
     customer = models.ForeignKey("masters.Customer",on_delete=models.SET_NULL,null=True,blank=True,related_name="sales",)
     total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])

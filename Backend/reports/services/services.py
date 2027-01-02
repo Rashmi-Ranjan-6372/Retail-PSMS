@@ -864,7 +864,7 @@ class StockAdjustmentReportService:
     def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
-            StockAdjustment.objects.all(),
+            StockAdjustment.objects.select_related("branch", "product", "batch"),
             retailer=retailer,
             branch=branch,
             year=year,
@@ -919,7 +919,7 @@ class StockTransferReportService:
     def get_report(retailer=None, branch=None, year=None):
 
         queryset = apply_report_scope(
-            StockTransfer.objects.all(),
+            StockTransfer.objects.select_related("branch", "product", "batch", "from_branch", "to_branch"),
             retailer=retailer,
             branch=branch,
             year=year,

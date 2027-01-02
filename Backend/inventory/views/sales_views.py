@@ -41,6 +41,7 @@ from masters.models import Customer, RetailerCustomer, Product
 from accounts.views import create_audit_log, logo_data_url
 from django.db.models import Q
 from branches.mixins import BranchFilterMixin
+from branches.models import Branch
 
 
 def add_payment_methods(sales, rows):
@@ -169,8 +170,6 @@ class SalesBaseView(BranchFilterMixin, APIView):
                 raise ValidationError(
                     {"branch": "Branch is required to create a sale."}
                 )
-
-            from branches.models import Branch
 
             branch = get_object_or_404(
                 Branch,
@@ -468,6 +467,15 @@ class SalesListCreateView(SalesBaseView):
         form = CheckoutInput(data=request.data)
         form.is_valid(raise_exception=True)
         data = form.validated_data
+        checkout_id = data.pop("checkout_id", None)
+        counter = data.pop("counter")
+        if checkout_id:
+            # Serialize a retry with the original checkout before allocating stock.
+            Branch.objects.select_for_update().get(pk=branch.pk)
+            previous = Sales.objects.filter(checkout_id=checkout_id, retailer=retailer,
+                                            branch=branch, created_by=user).first()
+            if previous:
+                return Response({"success": True, "data": SalesSerializer(previous).data})
         customer_id = data.pop("customer", None)
         mobile = data.pop("customer_mobile", None)
         name = data.pop("customer_name", "")
@@ -557,6 +565,8 @@ class SalesListCreateView(SalesBaseView):
                 data["paid_amount"] -= payment
         try:
             sale = create_sale(
+                checkout_id=checkout_id,
+                counter=counter,
                 previous_payment=sum(amount for invoice, amount in allocations),
                 retailer=retailer,
                 branch=branch,
